@@ -5,7 +5,6 @@
 #include "KeyboardInfo.hh"
 #include "MSXEventListener.hh"
 #include "StateChangeListener.hh"
-#include "UnicodeKeymap.hh"
 
 #include "EmuDuration.hh"
 #include "Event.hh"
@@ -90,7 +89,7 @@ public:
 	[[nodiscard]] bool isKeypadEnabled() const {
 		return hasKeypad || keyboardSettings.getAlwaysEnableKeypad();
 	}
-	[[nodiscard]] const UnicodeKeymap& getUnicodeKeymap() const { return unicodeKeymap; }
+	[[nodiscard]] const KeyboardInfo& getKeyboardInfo() const { return keyboardInfo; }
 
 	void transferHostKeyMatrix(const Keyboard& source);
 	void setFocus(bool newFocus, EmuTime time);
@@ -376,7 +375,6 @@ private:
 		void readBlock(unsigned start, std::span<uint8_t> output) override;
 	} keybDebuggable;
 
-	UnicodeKeymap unicodeKeymap;
 	KeyboardInfo keyboardInfo;
 	const Matrix matrixType;
 
