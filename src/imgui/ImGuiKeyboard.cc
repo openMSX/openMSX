@@ -8,6 +8,7 @@
 #include "ImGuiUtils.hh"
 
 #include "Keyboard.hh"
+#include "KeyboardInfo.hh"
 #include "MSXMotherBoard.hh"
 #include "UnicodeKeymap.hh"
 
@@ -313,9 +314,9 @@ static constexpr std::array segaKeys = {
 	Key{"↓",      {640,108}, {36,32}, KeyMatrixPosition{0x45}},
 };
 
-static std::optional<unsigned> getPrintable(const UnicodeKeymap& keymap, KeyMatrixPosition pos, uint8_t mods)
+static std::optional<unsigned> getPrintable(const KeyboardInfo& info, KeyMatrixPosition pos, uint8_t mods)
 {
-	auto u = keymap.getUnicode(pos, mods);
+	auto u = info.getUnicode(pos, mods);
 	if (u && (*u > 0x20) && (*u != 0x7f) && (*u != 0xa0)) return u;
 	return {};
 }
@@ -333,14 +334,14 @@ static std::optional<unsigned> getPrintable(const UnicodeKeymap& keymap, KeyMatr
 // (Known exception: the backslash key on international machines types nothing
 // with CODE, but rule 1 says it still types a backslash.)
 static std::optional<unsigned> getTypedCharacter(
-	std::span<const Key> keys, const UnicodeKeymap& keymap, KeyMatrixPosition pos, uint8_t mods)
+	std::span<const Key> keys, const KeyboardInfo& info, KeyMatrixPosition pos, uint8_t mods)
 {
 	using Mask = UnicodeKeymap::KeyInfo;
 	static constexpr uint8_t SHIFT_GRAPH = Mask::SHIFT_MASK | Mask::GRAPH_MASK;
 
 	// Rule 1: CODE/KANA makes no difference for keys that have no character
 	// with it at all. E.g. digits on Russian and Korean machines.
-	if (!(keymap.getRelevantMods({pos, 0}) & Mask::CODE_MASK)) {
+	if (!(info.getUnicodeKeymap().getRelevantMods({pos, 0}) & Mask::CODE_MASK)) {
 		mods &= ~Mask::CODE_MASK;
 	}
 	// Rule 2: CODE/KANA makes no difference together with GRAPH.
@@ -351,7 +352,7 @@ static std::optional<unsigned> getTypedCharacter(
 	// have no characters for SHIFT+GRAPH at all. E.g. Japanese machines.
 	if (((mods & SHIFT_GRAPH) == SHIFT_GRAPH) &&
 	    std::ranges::none_of(keys, [&](const auto& key) {
-	            return getPrintable(keymap, key.matrixPos, SHIFT_GRAPH).has_value();
+	            return getPrintable(info, key.matrixPos, SHIFT_GRAPH).has_value();
 	    })) {
 		mods &= ~Mask::SHIFT_MASK;
 	}
@@ -359,8 +360,8 @@ static std::optional<unsigned> getTypedCharacter(
 	// Rule 4: CAPS only makes a difference for the characters that are in the
 	// unicodemap both with and without it (kana), and for letters (see below).
 	auto find = [&](uint8_t modMask) {
-		auto u = getPrintable(keymap, pos, modMask);
-		return u ? u : getPrintable(keymap, pos, modMask ^ Mask::CAPS_MASK);
+		auto u = getPrintable(info, pos, modMask);
+		return u ? u : getPrintable(info, pos, modMask ^ Mask::CAPS_MASK);
 	};
 	auto result = find(mods);
 
@@ -381,25 +382,26 @@ static std::optional<unsigned> getTypedCharacter(
 }
 
 // The label of a key: for keys that type a character, what they type on this
-// machine (without and with SHIFT), according to the unicodemap of the
-// machine. That's also what the 'type' command and the CHARACTER mapping mode
-// use. While modifiers are active ('mods'): only what the key types with those,
-// empty if that's nothing. Other keys keep the label of the table.
+// machine (without and with SHIFT), according to the unicodemap (and the
+// character set) of the machine. That's also what the 'type' command and the
+// CHARACTER mapping mode use. While modifiers are active ('mods'): only what
+// the key types with those, empty if that's nothing. Other keys keep the label
+// of the table.
 static std::string getLabel(std::span<const Key> keys, const Key& key,
-                            const UnicodeKeymap& keymap, uint8_t mods)
+                            const KeyboardInfo& info, uint8_t mods)
 {
 	using Mask = UnicodeKeymap::KeyInfo;
-	auto base  = getPrintable(keymap, key.matrixPos, 0);
-	auto shift = getPrintable(keymap, key.matrixPos, Mask::SHIFT_MASK);
+	auto base  = getPrintable(info, key.matrixPos, 0);
+	auto shift = getPrintable(info, key.matrixPos, Mask::SHIFT_MASK);
 	auto toUtf8 = [](unsigned u) {
 		std::string result;
 		utf8::unchecked::append(u, std::back_inserter(result));
 		return result;
 	};
 	if (mods) {
-		if (auto u = getTypedCharacter(keys, keymap, key.matrixPos, mods)) return toUtf8(*u);
+		if (auto u = getTypedCharacter(keys, info, key.matrixPos, mods)) return toUtf8(*u);
 	}
-	if (keymap.isDeadKey(key.matrixPos)) return "Dead";
+	if (info.isDeadKey(key.matrixPos)) return "Dead";
 	if (!base && !shift) return key.label;
 	if (mods) return {}; // types nothing with these modifiers
 	if (!base) return toUtf8(*shift);
@@ -463,7 +465,7 @@ void ImGuiKeyboard::paint(MSXMotherBoard* motherBoard)
 	auto calcLabels = [&](std::vector<std::string>& result, uint8_t modMask) {
 		result.clear();
 		for (const auto& key : keys) {
-			result.push_back(getLabel(keys, key, keyboard->getUnicodeKeymap(), modMask));
+			result.push_back(getLabel(keys, key, keyboard->getKeyboardInfo(), modMask));
 		}
 	};
 	if (otherMachine) calcLabels(labels, 0);
