@@ -565,6 +565,7 @@ test_sources = files(
     'unittest/MidiConvert_test.cc',
     'unittest/MemoryBufferFile_test.cc',
     'unittest/ObjectPool_test.cc',
+    'unittest/ParseUtils_test.cc',
     'unittest/PlotterFont_test.cc',
     'unittest/ResampleHQ_test.cc',
     'unittest/ScopedAssign_test.cc',

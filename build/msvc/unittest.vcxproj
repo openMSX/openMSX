@@ -183,6 +183,7 @@
     <ClCompile Include="$(OpenMSXSrcDir)\unittest\MemoryBufferFile.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\unittest\MemoryBufferFile_test.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\unittest\ObjectPool_test.cc" />
+    <ClCompile Include="$(OpenMSXSrcDir)\unittest\ParseUtils_test.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\unittest\ResampleHQ_test.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\unittest\SMSVDPCore_test.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\unittest\ScopedAssign_test.cc" />
