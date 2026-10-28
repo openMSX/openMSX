@@ -69,8 +69,8 @@ modules:
     subdir: unix
     sources:
       - type: archive
-        url: https://downloads.sourceforge.net/tcl/tcl8.6.18-src.tar.gz
-        sha256: 14f9af32b1767ff718477a8f974ad03c34341097e6b43f4ce54644ee974e268e
+        url: https://downloads.sourceforge.net/tcl/tcl9.1.0-src.tar.gz
+        sha256: 536c45543f64d6eb11832d97ba3494aacff046fbc5040273bd55258d0e448ff1
     post-install:
       - chmod 755 ${FLATPAK_DEST}/lib/libtcl*.so
     cleanup:
