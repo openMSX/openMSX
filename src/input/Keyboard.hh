@@ -3,6 +3,7 @@
 
 #include "KeyboardSettings.hh"
 #include "KeyboardInfo.hh"
+#include "BooleanInput.hh"
 #include "MSXEventListener.hh"
 #include "StateChangeListener.hh"
 
@@ -12,6 +13,7 @@
 #include "RecordedCommand.hh"
 #include "Schedulable.hh"
 #include "SimpleDebuggable.hh"
+#include "StringSetting.hh"
 #include "serialize_meta.hh"
 
 #include <array>
@@ -19,6 +21,7 @@
 #include <deque>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -42,6 +45,7 @@ class MSXEventDistributor;
 class StateChangeDistributor;
 class TclObject;
 class Interpreter;
+class JoystickManager;
 
 struct KeyCodeMsxMapping {
 	SDL_Keycode hostKeyCode;
@@ -128,8 +132,13 @@ private:
 	void releaseKeyMatrixEvent(EmuTime time, KeyMatrixPosition pos);
 	void changeKeyMatrixEvent (EmuTime time, uint8_t row, uint8_t newValue);
 
-	void processCapslockEvent(EmuTime time, bool down);
-	void processKeypadEnterKey(EmuTime time, bool down);
+	void parseKeyMapping(const TclObject& value);
+	[[nodiscard]] KeyMatrixPosition getMappedKeyPosition(std::string_view name) const;
+	bool processKeyMapping(const Event& event, EmuTime time);
+	void setMappedInput(EmuTime time, KeyMatrixPosition pos, bool active);
+	void pressMappedKey(EmuTime time, KeyMatrixPosition pos, bool down);
+	void releaseMappedKeys(EmuTime time);
+	[[nodiscard]] std::pair<unsigned, UnicodeKeymap::KeyInfo> getCharacter(const KeyEvent& keyEvent) const;
 	void processSdlKey(EmuTime time, SDLKey key);
 	bool processQueuedEvent(const Event& event, EmuTime time);
 	bool processKeyEvent(EmuTime time, bool down, const KeyEvent& keyEvent);
@@ -169,12 +178,12 @@ private:
 	MSXEventDistributor& msxEventDistributor;
 	StateChangeDistributor& stateChangeDistributor;
 	EventDistributor& eventDistributor;
+	JoystickManager& joystickManager;
 
 	std::span<const KeyCodeMsxMapping> keyCodeTab;
 	// keyCodeTab adapted to the keyboard layout of this MSX, for CHARACTER mode
 	std::vector<KeyCodeMsxMapping> characterKeyCodeTab;
 	std::span<const ScanCodeMsxMapping> scanCodeTab;
-	bool combinedShiftFlag;
 
 	const array_with_enum_index<UnicodeKeymap::KeyInfo::Modifier, KeyMatrixPosition>& modifierPos;
 
@@ -295,6 +304,26 @@ private:
 #endif
 
 	KeyboardSettings keyboardSettings;
+
+	/** The mapping of host inputs to the MSX keys that have the same name
+	  * on all keyboards of this computer family (the
+	  * kbd_key_mapping_<family> setting). Not for a machine without a
+	  * keyboard. */
+	std::optional<StringSetting> keyMappingSetting;
+	struct KeyMapping {
+		struct Input {
+			BooleanInput input;
+			bool active = false;
+		};
+		std::string machineKeyName;
+		KeyMatrixPosition key;
+		std::vector<Input> inputs;
+	};
+	/** The entries of the setting for the keys that this MSX has. */
+	std::vector<KeyMapping> keyMappings;
+	/** Per matrix position: the number of active inputs of the key mapping
+	  * for that key (it's pressed while this isn't 0). */
+	std::array<std::array<unsigned, KeyMatrixPosition::NUM_COLS>, KeyMatrixPosition::NUM_ROWS> mappedInputCount = {};
 
 	class MsxKeyEventQueue final : public Schedulable {
 	public:
@@ -435,10 +464,6 @@ private:
 	HostKeyMap hostKeyMap = HostKeyMap::UNKNOWN;
 
 	bool focus = true;
-
-	/** Flag for tracking the combined state (OR) of left and right Shift keys */
-	bool leftShiftPressed= false;
-	bool rightShiftPressed = false;
 };
 SERIALIZE_CLASS_VERSION(Keyboard, 5);
 
