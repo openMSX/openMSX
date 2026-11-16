@@ -5,8 +5,6 @@
 
 #include "SDLSurfacePtr.hh"
 
-#include "MemBuffer.hh"
-
 #include <SDL3/SDL.h>
 
 namespace openmsx {
@@ -33,19 +31,14 @@ public:
 
 private:
 	void reInit();
-	[[nodiscard]] unsigned getBufferFilled() const;
-	[[nodiscard]] unsigned getBufferFree() const;
-	static void audioCallbackHelper(void* userdata, SDL_AudioStream* strm,
-	                                int additionalAmount, int totalAmount);
-	void audioCallback(SDL_AudioStream* strm, size_t len);
+	[[nodiscard]] unsigned getFree() const;
 
 private:
 	Reactor& reactor;
 	SDL_AudioStream* stream;
-	MemBuffer<StereoFloat> mixBuffer;
 	unsigned frequency;
 	unsigned fragmentSize;
-	unsigned readIdx = 0, writeIdx = 0;
+	unsigned maxQueued; // don't queue more than this many sample frames in the stream
 	bool muted = true;
 	[[no_unique_address]] SDLSubSystemInitializer<SDL_INIT_AUDIO> audioInitializer;
 };
