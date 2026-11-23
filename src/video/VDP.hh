@@ -79,7 +79,9 @@ public:
 	// Number of lines per frame.
 	static constexpr int PAL_LINES = 313;
 	static constexpr int NTSC_LINES = 262;
-	static constexpr int NUM_LINES_MAX = std::max(PAL_LINES, NTSC_LINES);
+	/** A field is longer than PAL_LINES when NT changes to 60 Hz after the
+	  * 60 Hz field end: the line counter then runs on to its wrap. */
+	static constexpr int NUM_LINES_MAX = 512;
 
 	explicit VDP(const DeviceConfig& config);
 	~VDP() override;
@@ -424,12 +426,14 @@ public:
 		return line;
 	}
 
-	/** Is PAL timing active?
-	  * This setting is fixed at start of frame.
-	  * @return True if PAL timing, false if NTSC timing.
+	/** Is this a PAL (50Hz) field, as far as where the picture goes in the
+	  * output is concerned? The VDP itself latches nothing for this: the
+	  * field's length follows NT (see 'linesPerFrame'), and the display
+	  * start takes NT at the line counter reset.
+	  * @return True for a field longer than an NTSC one.
 	  */
 	[[nodiscard]] bool isPalTiming() const {
-		return palTiming;
+		return linesPerFrame != NTSC_LINES;
 	}
 
 	/** Get interlace status.
@@ -612,7 +616,7 @@ public:
 	/** Gets the number of lines per frame.
 	  */
 	[[nodiscard]] int getLinesPerFrame() const {
-		return palTiming ? PAL_LINES : NTSC_LINES;
+		return linesPerFrame;
 	}
 
 	/** Gets the number of display lines per screen.
@@ -1419,12 +1423,19 @@ private:
 	  * earlier. See isSlotTableDisplayEnabled(). */
 	bool isSlotTableDisplayArea;
 
-	/** Is PAL timing active? False means NTSC timing.
-	  * This value is updated at the start of every frame,
-	  * to avoid problems with mid-screen PAL/NTSC switching.
-	  * @see isPalTiming.
+	/** The number of lines of this frame: usually 262 (NTSC_LINES) or 313
+	  * (PAL_LINES), exceptionally 512 (NUM_LINES_MAX).
+	  *
+	  * The VDP compares its line counter once per line with the last line
+	  * of a field of the rate that NT (R#9 bit 1) selects at that moment.
+	  * On a match the field ends. So the value is set from NT at the start
+	  * of the frame, and an NT write during the frame changes it (see
+	  * changeRegister()). When NT changes to 60Hz after line 262 the
+	  * compare comes too late: the 9-bit counter runs on to its wrap and
+	  * the field gets 512 lines.
+	  * See doc/internal/vdp-status-race/nt-field.md.
 	  */
-	bool palTiming;
+	int linesPerFrame;
 
 	/** Is interlace active?
 	  * @see isInterlaced.
@@ -1551,7 +1562,7 @@ private:
 	MSXCPU& cpu;
 	const uint8_t fixedVDPIOdelayCycles;
 };
-SERIALIZE_CLASS_VERSION(VDP, 15);
+SERIALIZE_CLASS_VERSION(VDP, 16);
 
 } // namespace openmsx
 
