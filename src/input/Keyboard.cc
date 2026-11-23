@@ -30,6 +30,7 @@
 #include "one_of.hh"
 #include "outer.hh"
 #include "ranges.hh"
+#include "static_vector.hh"
 #include "stl.hh"
 #include "unreachable.hh"
 #include "utf8_checked.hh"
@@ -166,30 +167,34 @@ static constexpr EmuDuration getTypeLockHold(Keyboard::Matrix matrix)
 	                                          : EmuDuration::zero();
 }
 
-using ModifierArray = array_with_enum_index<UnicodeKeymap::KeyInfo::Modifier, KeyMatrixPosition>;
-static constexpr array_with_enum_index<Keyboard::Matrix, ModifierArray> modifierPosForMatrix = {
-	ModifierArray{ // Matrix::MSX
-		KeyMatrixPosition(6, 0), // SHIFT
-		KeyMatrixPosition(6, 1), // CTRL
-		KeyMatrixPosition(6, 2), // GRAPH
-		KeyMatrixPosition(6, 3), // CAPS
-		KeyMatrixPosition(6, 4), // CODE
+// The names of the modifier keys in the keyboard_info files, per computer
+// family, in the order of KeyInfo::Modifier (SHIFT, CTRL, GRAPH, CAPS, CODE).
+// The first name that the keyboard of the machine has, gives the position.
+// (The key with the CODE function has another key cap per region.)
+using ModifierNames = array_with_enum_index<UnicodeKeymap::KeyInfo::Modifier, static_vector<MsxKeyName, 3>>;
+static constexpr array_with_enum_index<Keyboard::Matrix, ModifierNames> modifierNamesForMatrix = {
+	ModifierNames{ // Matrix::MSX
+		static_vector<MsxKeyName, 3>{MsxKeyName::SHIFT},
+		static_vector<MsxKeyName, 3>{MsxKeyName::CTRL},
+		static_vector<MsxKeyName, 3>{MsxKeyName::GRAPH},
+		static_vector<MsxKeyName, 3>{MsxKeyName::CAPSLOCK},
+		static_vector<MsxKeyName, 3>{MsxKeyName::CODE, MsxKeyName::KANA, MsxKeyName::RUS},
 	},
-	ModifierArray{ // Matrix::SVI
-		KeyMatrixPosition(6, 0), // SHIFT
-		KeyMatrixPosition(6, 1), // CTRL
-		KeyMatrixPosition(6, 2), // LGRAPH
-		KeyMatrixPosition(8, 3), // CAPS
-		KeyMatrixPosition(6, 3), // RGRAPH
+	ModifierNames{ // Matrix::SVI
+		static_vector<MsxKeyName, 3>{MsxKeyName::SHIFT},
+		static_vector<MsxKeyName, 3>{MsxKeyName::CTRL},
+		static_vector<MsxKeyName, 3>{MsxKeyName::LGRAPH},
+		static_vector<MsxKeyName, 3>{MsxKeyName::CAPSLOCK},
+		static_vector<MsxKeyName, 3>{MsxKeyName::RGRAPH},
 	},
-	ModifierArray{ // Matrix::CVJOY
+	ModifierNames{ // Matrix::CVJOY (no keyboard)
 	},
-	ModifierArray{ // Matrix::SEGA
-		KeyMatrixPosition(13, 3), // SHIFT
-		KeyMatrixPosition(13, 2), // CTRL
-		KeyMatrixPosition(13, 1), // GRAPH
-		KeyMatrixPosition(),      // CAPS
-		KeyMatrixPosition( 0, 4), // ENG/DIER'S
+	ModifierNames{ // Matrix::SEGA
+		static_vector<MsxKeyName, 3>{MsxKeyName::SHIFT},
+		static_vector<MsxKeyName, 3>{MsxKeyName::CTRL},
+		static_vector<MsxKeyName, 3>{MsxKeyName::GRAPH},
+		static_vector<MsxKeyName, 3>{}, // no CAPS key
+		static_vector<MsxKeyName, 3>{MsxKeyName::ENG_DIER_S, MsxKeyName::KANA},
 	},
 };
 
@@ -786,7 +791,6 @@ Keyboard::Keyboard(MSXMotherBoard& motherBoard,
 	, joystickManager(motherBoard.getReactor().getInputEventGenerator().getJoystickManager())
 	, keyCodeTab (defaultKeyCodeMappings [matrix_])
 	, scanCodeTab(defaultScanCodeMappings[matrix_])
-	, modifierPos(modifierPosForMatrix[matrix_])
 	, keyMatrixUpCmd  (commandController, stateChangeDistributor, scheduler_)
 	, keyMatrixDownCmd(commandController, stateChangeDistributor, scheduler_)
 	, keyPositionCmd(commandController)
@@ -815,6 +819,14 @@ Keyboard::Keyboard(MSXMotherBoard& motherBoard,
 		| (config.getChildDataAsBool("code_kana_locks", false) ? KeyInfo::CODE_MASK : 0)
 		| (config.getChildDataAsBool("graph_locks", false) ? KeyInfo::GRAPH_MASK : 0))
 {
+	for (auto [mod, keyNames] : enumerate(modifierNamesForMatrix[matrix_])) {
+		for (auto keyName : keyNames) {
+			if (auto pos = keyboardInfo.getMsxKeyPosition(keyName); pos.isValid()) {
+				modifierPos[KeyInfo::Modifier(mod)] = pos;
+				break;
+			}
+		}
+	}
 	characterKeyCodeTab = adaptToKeymap(keyCodeTab, keyboardInfo.getUnicodeKeymap());
 
 	std::ranges::fill(keyMatrix,     255);
