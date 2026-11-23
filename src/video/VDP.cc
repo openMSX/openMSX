@@ -1070,10 +1070,23 @@ void VDP::scheduleV99x8VramAccess(bool isRead, EmuTime time)
 
 	if (cpuRequestIsTooEarly(request)) [[unlikely]] {
 		if (!allowTooFastAccess) {
-			// The VDP has nowhere to put this request, so nothing at all
-			// happens for it: no VRAM access, and the VRAM pointer does
-			// not advance.
+			// The VDP has nowhere to put this request: there is no VRAM
+			// access for it, and the VRAM pointer does not advance. But
+			// the VDP has a single data register, which every write to
+			// the data port loads. So the write that is still waiting
+			// for its slot now stores this byte instead of its own:
+			// writing AAh and then 55h too quickly leaves one byte, 55h.
+			// See doc/internal/vdp-vram-timing/cpu-write-pairs/README.md.
 			tooFastCallback.execute();
+			if (!isRead && pendingCpuAccess) {
+				if (secondCpuSlot != EmuTime::infinity()) {
+					if (!secondCpuVramReqIsRead) {
+						secondCpuVramReqData = cpuVramData;
+					}
+				} else if (!cpuVramReqIsRead) {
+					cpuVramReqData = cpuVramData;
+				}
+			}
 			return;
 		}
 		// In 'ignore' mode no access may be lost, so free the buffer by
