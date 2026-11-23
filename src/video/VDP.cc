@@ -547,6 +547,8 @@ void VDP::execHorAdjust(EmuTime time)
 	int newHorAdjust = ((controlRegs[18] & 0x0F) ^ 0x07) + getYjkAdjust();
 	renderer->updateHorizontalAdjust(newHorAdjust, time);
 	horizontalAdjust = newHorAdjust;
+	// FH moves with the adjust, as HR does.
+	scheduleHScan(time);
 }
 
 int VDP::getScrollBurstTicks(EmuTime time) const
@@ -1254,16 +1256,25 @@ uint8_t VDP::peekStatusReg(uint8_t reg, EmuTime time) const
 			return statusReg1 | (irqHorizontal.getState() ? 1:0);
 		} else { // line int disabled
 			// FH goes up at the start of the right border of IL and
-			// goes down at the start of the next left border.
+			// goes down at the start of the next left border. That
+			// is: in the text modes. In the other modes it goes up
+			// FH_LEAD cycles before the right border (before HR),
+			// and the window is FH_SHORTEN cycles shorter. Measured
+			// on a V9958 by reading S#1 and S#2 at every Z80 cycle
+			// of the line, see doc/internal/vdp-status-race/fh-window.md.
 			// TODO: Precalc matchLength?
+			static constexpr int FH_LEAD = 28;
+			static constexpr int FH_SHORTEN = 5;
+			bool text = displayMode.isTextMode();
 			int afterMatch =
-			       getTicksThisFrame(time) - horizontalScanOffset;
+			       getTicksThisFrame(time) - horizontalScanOffset
+			       + (text ? 0 : FH_LEAD);
 			if (afterMatch < 0) {
 				afterMatch += getTicksPerFrame();
 				// afterMatch can still be negative at this
 				// point, see scheduleHScan()
 			}
-			int matchLength = (displayMode.isTextMode() ? 87 : 59)
+			int matchLength = (text ? 87 : 59 - FH_SHORTEN)
 			                  + 27 + 100 + 102;
 			return statusReg1 |
 			       (0 <= afterMatch && afterMatch < matchLength);
