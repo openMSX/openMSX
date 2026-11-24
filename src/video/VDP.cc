@@ -355,6 +355,7 @@ void VDP::resetInit()
 	blinkState = false;
 	blinkCount = 0;
 	horizontalAdjust = 7;
+	yjkAdjust = 0;
 	// Placeholders until the first display line counter reset latches the
 	// real values, see execLineCountReset().
 	displayStart = (8 + getVerticalAdjust()
@@ -544,10 +545,8 @@ void VDP::execHScan(EmuTime time)
 
 void VDP::execHorAdjust(EmuTime time)
 {
-	int newHorAdjust = (controlRegs[18] & 0x0F) ^ 0x07;
-	if (controlRegs[25] & 0x08) {
-		newHorAdjust += 4;
-	}
+	yjkAdjust = (controlRegs[25] & 0x08) ? 4 : 0;
+	int newHorAdjust = ((controlRegs[18] & 0x0F) ^ 0x07) + yjkAdjust;
 	renderer->updateHorizontalAdjust(newHorAdjust, time);
 	horizontalAdjust = newHorAdjust;
 }
@@ -555,16 +554,17 @@ void VDP::execHorAdjust(EmuTime time)
 int VDP::getScrollBurstTicks(EmuTime time) const
 {
 	// The new value is used from the first 8-pixel group that starts at
-	// least LEAD ticks after the write (the burst for that group is fetched
-	// ahead of the beam).
-	static constexpr int LEAD = 16;
+	// least "lead" ticks after the write (the burst for that group is fetched
+	// ahead of the beam). YJK delays the pixels by 4 more, not the fetch,
+	// so there the group comes that much later after the write.
+	int lead = 16 + getYjkAdjust() * 4;
 	static constexpr int GROUP = 8 * 4; // 8 pixels of 4 ticks
 	if (!isDisplayEnabled() || !getDisplayMode().isBitmapMode()) return -1;
 	int ticks = getTicksThisFrame(time);
 	int lineStart = ticks - ticks % TICKS_PER_LINE;
 	int x = ticks - lineStart - getLeftSprites(); // ticks into display
-	if (x + LEAD <= 0) return -1;
-	return lineStart + getLeftSprites() + (x + LEAD + GROUP - 1) / GROUP * GROUP;
+	if (x + lead <= 0) return -1;
+	return lineStart + getLeftSprites() + (x + lead + GROUP - 1) / GROUP * GROUP;
 }
 
 void VDP::execSetMode(EmuTime time)
@@ -630,7 +630,7 @@ void VDP::scheduleLineCountReset(EmuTime time)
 	// The reset happens at the start of the processing of the line, see
 	// syncAtNextLine().
 	int ticks = (8 + getVerticalAdjust()) * TICKS_PER_LINE
-	          + 144 + (horizontalAdjust - 7) * 4;
+	          + 144 + (getTimingAdjust() - 7) * 4;
 	EmuTime resetTime = frameStartTime + ticks;
 	if (resetTime <= time) {
 		// Moved behind us by an adjust change. If a reset is still
@@ -738,7 +738,7 @@ void VDP::scheduleHScan(EmuTime time)
 	// or after the next reset, the counter never gets there.
 	horizontalScanOffset = displayStart - (100 + 102)
 		+ ((controlRegs[19] - controlRegs[23]) & 0xFF) * TICKS_PER_LINE
-		+ getRightBorder();
+		+ getTimingRightBorder();
 	if (horizontalScanOffset < 0) {
 		// Before this frame, so already behind us. (Possible while the
 		// counter is still the previous frame's.)
@@ -1620,8 +1620,9 @@ void VDP::changeRegister(uint8_t reg, uint8_t val, EmuTime time)
 void VDP::syncAtNextLine(SyncBase& type, EmuTime time) const
 {
 	// The processing of a new line starts in the middle of the left erase,
-	// ~144 cycles after the sync signal. Adjust affects it. See issue #1310.
-	int offset = 144 + (horizontalAdjust - 7) * 4;
+	// ~144 cycles after the sync signal. R#18 moves it, YJK doesn't. See
+	// issue #1310.
+	int offset = 144 + (getTimingAdjust() - 7) * 4;
 	int line = (getTicksThisFrame(time) + TICKS_PER_LINE - offset) / TICKS_PER_LINE;
 	int ticks = line * TICKS_PER_LINE + offset;
 	EmuTime nextTime = frameStartTime + ticks;
@@ -2345,6 +2346,11 @@ void VDP::serialize(Archive& ar, unsigned serVersion)
 	             "dataLatch",            dataLatch,
 	             "registerDataStored",   registerDataStored,
 	             "paletteDataStored",    paletteDataStored);
+	if constexpr (Archive::IS_LOADER) {
+		// Not stored: it only differs from this for the rest of the line
+		// in which the YJK bit was written.
+		yjkAdjust = (controlRegs[25] & 0x08) ? 4 : 0;
+	}
 	if (ar.versionAtLeast(serVersion, 5)) {
 		ar.serialize("cpuVramData",      cpuVramData,
 		             "cpuVramReqIsRead", cpuVramReqIsRead);

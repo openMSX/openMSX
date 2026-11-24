@@ -649,10 +649,27 @@ public:
 	}
 
 	/** This is a combination of the (horizontal) set adjust register and
-	  * the YJK-mode bit.
+	  * the YJK-mode bit: where the picture is.
 	  */
 	[[nodiscard]] int getHorizontalAdjust() const {
 		return horizontalAdjust;
+	}
+
+	/** The YJK part of getHorizontalAdjust(): a YJK picture comes this
+	  * many pixels later (4, or 0 when YJK is off). Like R#18, a change of
+	  * the YJK bit is taken at the start of the next line.
+	  */
+	[[nodiscard]] int getYjkAdjust() const {
+		return yjkAdjust;
+	}
+
+	/** The (horizontal) set adjust register alone: where the VDP's timing
+	  * is (HR, FH, the line latch, the line counter reset). YJK delays the
+	  * pixels, but doesn't move the timing, see
+	  * doc/internal/vdp-status-race/yjk-timing.md.
+	  */
+	[[nodiscard]] int getTimingAdjust() const {
+		return horizontalAdjust - getYjkAdjust();
 	}
 
 	/** Gets the number of VDP clock ticks between start of line and the start
@@ -686,6 +703,13 @@ public:
 	[[nodiscard]] int getRightBorder() const {
 		return getLeftSprites()
 			+ (displayMode.isTextMode() ? 960 : 1024);
+	}
+
+	/** getRightBorder() without the YJK shift of the picture: where HR and
+	  * FH change, see getTimingAdjust().
+	  */
+	[[nodiscard]] int getTimingRightBorder() const {
+		return getRightBorder() - getYjkAdjust() * 4;
 	}
 
 	/** Gets the number of VDP clock ticks between start of line and the time
@@ -1031,7 +1055,7 @@ private:
 		  * ticks.
 		  */
 		static constexpr int HBLANK_LEN_GFX = 312;
-		return (ticksThisFrame + TICKS_PER_LINE - getRightBorder()) % TICKS_PER_LINE
+		return (ticksThisFrame + TICKS_PER_LINE - getTimingRightBorder()) % TICKS_PER_LINE
 		     < (displayMode.isTextMode() ? HBLANK_LEN_TXT : HBLANK_LEN_GFX);
 	}
 
@@ -1355,6 +1379,10 @@ private:
 	  * This value is update at the start of a line.
 	  */
 	int horizontalAdjust;
+
+	/** The YJK part of 'horizontalAdjust': 4 or 0, see getYjkAdjust().
+	  */
+	int yjkAdjust = 0;
 
 	/** Control registers.
 	  */
