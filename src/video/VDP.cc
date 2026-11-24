@@ -355,7 +355,6 @@ void VDP::resetInit()
 	blinkState = false;
 	blinkCount = 0;
 	horizontalAdjust = 7;
-	yjkAdjust = 0;
 	// Placeholders until the first display line counter reset latches the
 	// real values, see execLineCountReset().
 	displayStart = (8 + getVerticalAdjust()
@@ -545,8 +544,7 @@ void VDP::execHScan(EmuTime time)
 
 void VDP::execHorAdjust(EmuTime time)
 {
-	yjkAdjust = (controlRegs[25] & 0x08) ? 4 : 0;
-	int newHorAdjust = ((controlRegs[18] & 0x0F) ^ 0x07) + yjkAdjust;
+	int newHorAdjust = ((controlRegs[18] & 0x0F) ^ 0x07) + getYjkAdjust();
 	renderer->updateHorizontalAdjust(newHorAdjust, time);
 	horizontalAdjust = newHorAdjust;
 }
@@ -1508,7 +1506,15 @@ void VDP::changeRegister(uint8_t reg, uint8_t val, EmuTime time)
 			                  time);
 		}
 		if (change & 0x08) {
-			syncAtNextLine(syncHorAdjust, time);
+			// YJK shifts the picture 4 pixels to the right. Unlike an
+			// R#18 write, which waits for the next line, this takes
+			// effect at the write itself, together with the YJK decode:
+			// see doc/internal/vdp-status-race/yjk-timing.md.
+			// Only the YJK part changes here: an R#18 write that is
+			// still waiting for the next line is not taken early.
+			int newHorAdjust = horizontalAdjust + ((val & 0x08) ? 4 : -4);
+			renderer->updateHorizontalAdjust(newHorAdjust, time);
+			horizontalAdjust = newHorAdjust;
 		}
 		if (change & 0x02) {
 			renderer->updateBorderMask((val & 0x02) != 0, time);
@@ -2346,11 +2352,6 @@ void VDP::serialize(Archive& ar, unsigned serVersion)
 	             "dataLatch",            dataLatch,
 	             "registerDataStored",   registerDataStored,
 	             "paletteDataStored",    paletteDataStored);
-	if constexpr (Archive::IS_LOADER) {
-		// Not stored: it only differs from this for the rest of the line
-		// in which the YJK bit was written.
-		yjkAdjust = (controlRegs[25] & 0x08) ? 4 : 0;
-	}
 	if (ar.versionAtLeast(serVersion, 5)) {
 		ar.serialize("cpuVramData",      cpuVramData,
 		             "cpuVramReqIsRead", cpuVramReqIsRead);

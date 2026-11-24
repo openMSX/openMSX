@@ -656,11 +656,10 @@ public:
 	}
 
 	/** The YJK part of getHorizontalAdjust(): a YJK picture comes this
-	  * many pixels later (4, or 0 when YJK is off). Like R#18, a change of
-	  * the YJK bit is taken at the start of the next line.
+	  * many pixels later (4, or 0 when YJK is off).
 	  */
 	[[nodiscard]] int getYjkAdjust() const {
-		return yjkAdjust;
+		return (controlRegs[25] & 0x08) ? 4 : 0;
 	}
 
 	/** The (horizontal) set adjust register alone: where the VDP's timing
@@ -1379,10 +1378,6 @@ private:
 	  * This value is update at the start of a line.
 	  */
 	int horizontalAdjust;
-
-	/** The YJK part of 'horizontalAdjust': 4 or 0, see getYjkAdjust().
-	  */
-	int yjkAdjust = 0;
 
 	/** Control registers.
 	  */
