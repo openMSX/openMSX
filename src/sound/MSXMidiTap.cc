@@ -259,10 +259,10 @@ static void holdEvent(std::vector<midi::Event>& held, const midi::Event& e)
 			return (h.data[0] & 0xF0) == 0xB0 && h.data[1] == 101;
 		});
 		if (!hasRpn) {
-			for (uint8_t cc : {101, 100}) held.push_back({e.tick, {0xB0, cc, 0}, 3});
+			for (uint8_t cc : {uint8_t(101), uint8_t(100)}) held.push_back({e.tick, {0xB0, cc, 0}, 3});
 			held.push_back({e.tick, {0xB0, 6, uint8_t(BEND_RANGE)}, 3});
 			held.push_back({e.tick, {0xB0, 38, 0}, 3});
-			for (uint8_t cc : {101, 100}) held.push_back({e.tick, {0xB0, cc, 127}, 3});
+			for (uint8_t cc : {uint8_t(101), uint8_t(100)}) held.push_back({e.tick, {0xB0, cc, 127}, 3});
 		}
 		return;
 	}
