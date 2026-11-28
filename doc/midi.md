@@ -27,7 +27,7 @@ midi_record status
 midi_record detail full|simple ;# full (default): as the chips; simple: fewer, longer notes
 midi_record percussion on|off  ;# detect falling-tone drums and write them as drum hits (off)
 midi_record arpeggio on|off    ;# arpeggios as chords (default) or as fast notes
-midi_record volume psg|scc|opll 0-127  ;# channel volume of each chip (defaults 85, 120, 100)
+midi_record volume psg|scc|opll 0-127  ;# channel volume of each chip (defaults 85, 85, 100)
 midi_record live raw|clean     ;# real-time output only, see "Real-time output"
 ```
 
@@ -106,9 +106,14 @@ The chip state is sampled every 5 ms from the logged register writes.
   4 notes for 2 pitches, and always two full cycles) are written as one sustained chord, because a chip voice that
   cycles through a chord every frame is heard as that chord. Slow patterns and
   sweeps are left alone. `midi_record arpeggio off` writes every note instead.
-- **Channel volume (CC#7)** is set once per voice, per chip: PSG 85, SCC 120,
-  MSX-Music 100. The SCC waves are quieter than the PSG squares and the drums of
-  a General MIDI sound font, so the SCC gets more. Change it with
+- **Volume.** The volume of a voice gives the velocity of its notes and the
+  expression (CC#11). The PSG and the MSX-Music have volume steps of 3 dB; the
+  SCC volume and wave are linear, so the SCC amplitude (volume times the peak of
+  the wave) is converted to that same scale: an SCC at volume 6 is only 8 dB
+  below the maximum and plays like a PSG at volume 12, and a wave at half the
+  range is 6 dB (two steps) softer.
+- **Channel volume (CC#7)** is set once per voice, per chip: PSG 85, SCC 85,
+  MSX-Music 100. Change it with
   `midi_record volume` (in the real-time output the open channels are updated at
   once). The best balance also depends on the instruments your synthesizer
   plays on each channel.

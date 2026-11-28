@@ -745,6 +745,18 @@ unsigned envelopeLevel(unsigned shape, uint64_t step)
 	return up ? pos : 15 - pos;
 }
 
+unsigned sccLevel(unsigned vol, unsigned peak)
+{
+	// The output of an SCC channel is linear in the volume and in the wave,
+	// but the levels of the PSG, which decide the velocity and expression,
+	// are 3 dB apart. Convert the amplitude to that scale, so that an SCC at
+	// volume 6 (-8 dB) does not sound like a PSG at volume 6 (-27 dB).
+	if (vol == 0 || peak == 0) return 0;
+	double amplitude = (vol / 15.0) * (std::min(peak, 127u) / 127.0);
+	double db = 20.0 * std::log10(amplitude);
+	return unsigned(std::clamp(std::lround(15.0 + db / 3.0), 1L, 15L));
+}
+
 WaveInfo classifyWave(const uint8_t* raw)
 {
 	std::array<int, 32> w;
@@ -853,9 +865,7 @@ void SccConverter::step(uint32_t tick, float clock, const std::array<Track*, 5>&
 		unsigned period = effPeriod[c];
 		unsigned vol = regs[0xAA + c] & 0x0F;
 		bool enabled = regs[0xAF] & (1u << c);
-		// quiet wave forms sound softer
-		unsigned level = (vol * wave[c].peak + 64) / 128;
-		if (vol > 0 && wave[c].peak > 0) level = std::max(level, 1u);
+		unsigned level = sccLevel(vol, wave[c].peak);
 		bool active = enabled && level > 0 && period >= 8;
 		double fine = 0.0;
 		if (active) {

@@ -136,6 +136,26 @@ TEST_CASE("MidiConvert: classifyWave")
 	}
 }
 
+TEST_CASE("MidiConvert: sccLevel")
+{
+	// silent
+	CHECK(sccLevel(0, 127) == 0);
+	CHECK(sccLevel(15, 0) == 0);
+	// full scale
+	CHECK(sccLevel(15, 127) == 15);
+	CHECK(sccLevel(15, 128) == 15);
+	// the SCC volume is linear, the levels are 3 dB apart:
+	// volume 6 is -8 dB, almost three levels below the maximum
+	CHECK(sccLevel(6, 127) == 12);
+	// half the volume or half the wave: -6 dB, two levels
+	CHECK(sccLevel(15, 64) == 13);
+	// never 0 for a sounding channel
+	CHECK(sccLevel(1, 4) == 1);
+	for (unsigned v = 2; v <= 15; ++v) {
+		CHECK(sccLevel(v, 127) >= sccLevel(v - 1, 127));
+	}
+}
+
 TEST_CASE("MidiConvert: drumForNoise")
 {
 	CHECK(drumForNoise(0) == 42);
@@ -495,6 +515,28 @@ TEST_CASE("MidiConvert: SccConverter")
 		scc.write(0xA0, 0xFD);
 		for (unsigned n = 10; n < 20; ++n) scc.step(uint32_t(n * 5), 3579545.0f, tp);
 		CHECK(notesOn(t[0]).size() == 1);
+	}
+
+	SECTION("a wave at half the range is two levels (6 dB) softer") {
+		for (unsigned i = 0; i < 32; ++i) scc.write(32 + i, uint8_t(i < 16 ? 50 : -50));
+		scc.write(0xA2, 253);
+		scc.write(0xAB, 15);
+		scc.write(0xAF, 3);
+		for (unsigned n = 10; n < 20; ++n) scc.step(uint32_t(n * 5), 3579545.0f, tp);
+		auto on1 = notesOn(t[1]);
+		REQUIRE(on1.size() == 1);
+		CHECK(on[0].data[2] == velocityForLevel(sccLevel(15, 100)));
+		CHECK(on1[0].data[2] == velocityForLevel(sccLevel(15, 50)));
+		CHECK(sccLevel(15, 50) == 12);
+	}
+
+	SECTION("a flat wave is silent") {
+		for (unsigned i = 0; i < 32; ++i) scc.write(32 + i, uint8_t(i & 1 ? 2 : -2));
+		scc.write(0xA2, 253);
+		scc.write(0xAB, 15);
+		scc.write(0xAF, 3);
+		for (unsigned n = 10; n < 20; ++n) scc.step(uint32_t(n * 5), 3579545.0f, tp);
+		CHECK(notesOn(t[1]).empty());
 	}
 }
 

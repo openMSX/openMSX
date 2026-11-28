@@ -85,11 +85,10 @@ inline constexpr size_t ARP_MIN_NOTES = 4;           // at least this many notes
 inline constexpr size_t ARP_MAX_PITCHES = 4;         // at most this many different pitches
 // Number of MIDI channels available for melodic voices (16 minus drums).
 inline constexpr size_t MELODIC_CHANNELS = 15;
-/** Default channel volume (CC#7) for the PSG, SCC and MSX-Music. The SCC is
-  * mixed louder than the PSG in the MIDI output because its waves are not
-  * as loud as the PSG square waves and the drums of a General MIDI sound
-  * font. */
-inline constexpr std::array<uint8_t, 3> DEFAULT_CHANNEL_VOLUME = {85, 120, 100};
+/** Default channel volume (CC#7) for the PSG, SCC and MSX-Music. The levels
+  * of the PSG and the SCC are on the same scale (see sccLevel()), so they get
+  * the same channel volume. */
+inline constexpr std::array<uint8_t, 3> DEFAULT_CHANNEL_VOLUME = {85, 85, 100};
 inline constexpr uint8_t DRUM_CHANNEL = 9;
 // Real-time 'clean' mode: every event is sent this long after it happened, so
 // that arpeggios and glitches can be recognized first.
@@ -192,6 +191,9 @@ struct Track {
 
 /** Time in seconds to MIDI ticks. */
 [[nodiscard]] uint32_t toTick(double seconds);
+/** Level 0..15, on the 3 dB per step scale of the PSG, of an SCC channel
+  * with volume 'vol' (0..15) and a wave with peak 'peak' (0..128). */
+[[nodiscard]] unsigned sccLevel(unsigned vol, unsigned peak);
 /** Chip volume 0..15 (15 = loudest) to MIDI expression (CC#11). */
 [[nodiscard]] uint8_t exprForLevel(unsigned level);
 /** Chip volume 0..15 to MIDI note-on velocity. */

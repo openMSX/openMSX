@@ -144,7 +144,7 @@ public:
 		       "midi_record percussion ?on|off?  detect drums made with a fast falling tone and\n"
 		       "                              write them as drum hits (default: off, plain notes)\n"
 		       "midi_record volume psg|scc|opll ?0-127?  channel volume (CC#7) of the voices of a\n"
-		       "                              chip, to balance them (defaults 85, 120, 100)\n"
+		       "                              chip, to balance them (defaults 85, 85, 100)\n"
 		       "midi_record live ?raw|clean?  real-time output of the MIDI Tap: raw (default) sends\n"
 		       "                              every note at once; clean sends it 0.3 s late, without\n"
 		       "                              glitches and with arpeggios as chords (if arpeggio is on)\n"
