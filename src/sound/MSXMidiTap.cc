@@ -138,7 +138,14 @@ MSXMidiTap::~MSXMidiTap()
 			replaced = true;
 		}
 	}
-	if (!replaced) allNotesOff(getCurrentTime());
+	if (!replaced) {
+		try {
+			allNotesOff(getCurrentTime());
+		} catch (...) {
+			// a destructor must not throw: the notes stay on, but the
+			// machine is gone anyway
+		}
+	}
 }
 
 void MSXMidiTap::findPredecessor()
@@ -305,7 +312,9 @@ void MSXMidiTap::flushClean(EmuTime time, uint32_t now, bool all)
 		}
 		for (size_t i = 0; i < n; ++i) {
 			bool isDrums = i >= chip->tracks.size();
-			auto& track = isDrums ? *chip->drums : chip->tracks[i];
+			auto* trackPtr = isDrums ? chip->drums : &chip->tracks[i];
+			if (!trackPtr) continue; // n counts the drums only if there are some
+			auto& track = *trackPtr;
 			auto& lane = chip->lanes[i];
 			lane.cleaner.setArpeggio(getMotherBoard().getMidiRecorder().getArpeggioChords());
 			for (const auto& e : track.events) lane.cleaner.push(e);
