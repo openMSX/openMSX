@@ -132,13 +132,13 @@ void CassettePlayer::getMediaInfo(TclObject& result)
 void CassettePlayer::setMedia(const TclObject& info, EmuTime time)
 {
 	// This restores the tape. It does not restore the position in the tape
-	// or the state of the cassetteplayer.
+	// or the state of the cassetteplayer, and it does not autorun the tape.
 	auto target = info.getOptionalDictValue(TclObject("target"));
 	if (!target) return;
 	if (auto trgt = target->getString(); trgt.empty()) {
 		removeTape(time);
 	} else {
-		playTape(Filename(trgt), time);
+		playTape(Filename(trgt), time, false);
 	}
 }
 
@@ -430,7 +430,7 @@ void CassettePlayer::insertTape(const Filename& filename, EmuTime time)
 	setImageName(filename);
 }
 
-void CassettePlayer::playTape(const Filename& filename, EmuTime time)
+void CassettePlayer::playTape(const Filename& filename, EmuTime time, bool doAutoRun)
 {
 	// Temporally go to STOP state:
 	// RECORD: First close the recorded image. Otherwise it goes wrong
@@ -439,17 +439,17 @@ void CassettePlayer::playTape(const Filename& filename, EmuTime time)
 	//       (tapePos can be beyond end-of-tape).
 	setState(State::STOP, getImageName(), time); // keep current image
 	insertTape(filename, time);
-	rewind(time); // sets PLAY mode
+	rewind(time, doAutoRun); // sets PLAY mode
 }
 
-void CassettePlayer::rewind(EmuTime time)
+void CassettePlayer::rewind(EmuTime time, bool doAutoRun)
 {
 	sync(time); // before tapePos changes
 	assert(getState() != State::RECORD);
 	tapePos = EmuTime::zero();
 	audioPos = 0;
 	wind(time);
-	autoRun();
+	if (doAutoRun) autoRun();
 }
 
 void CassettePlayer::wind(EmuTime time)

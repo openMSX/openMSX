@@ -76,6 +76,9 @@ public:
 	virtual void getMediaInfo(TclObject& result) = 0;
 
 	/** Insert media, based on the result from a previous getMediaInfo() call.
+	 * This only restores the media state, like loading a savestate does:
+	 * it doesn't do what inserting the media by the user does on top of
+	 * that, such as automatically running a tape.
 	 */
 	virtual void setMedia(const TclObject& info, EmuTime time) = 0;
 

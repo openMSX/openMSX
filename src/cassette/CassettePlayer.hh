@@ -85,9 +85,9 @@ private:
 	void setImageName(const Filename& newImage);
 	void checkInvariants() const;
 
-	/** Insert a tape for use in PLAY mode.
+	/** Insert a tape for use in PLAY mode, rewound, see rewind().
 	 */
-	void playTape(const Filename& filename, EmuTime time);
+	void playTape(const Filename& filename, EmuTime time, bool doAutoRun = true);
 	void insertTape(const Filename& filename, EmuTime time);
 
 	/** Removes tape (possibly stops recording). And go to STOP mode.
@@ -102,8 +102,10 @@ private:
 	/** Rewinds the tape. Also sets PLAY mode, because you can't record
 	  * over an existing tape. (And it won't be useful to implement that
 	  * anyway.)
+	  * Then the tape is automatically run (see autoRun()), unless
+	  * 'doAutoRun' is false.
 	  */
-	void rewind(EmuTime time);
+	void rewind(EmuTime time, bool doAutoRun = true);
 	void wind(EmuTime time);
 
 	/** Enable or disable motor control.
