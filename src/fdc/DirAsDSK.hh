@@ -114,7 +114,7 @@ private:
 	[[nodiscard]] unsigned readFAT(unsigned cluster);
 	void writeFAT12(unsigned cluster, unsigned val);
 	void exportFileFromFATChange(unsigned cluster, std::span<SectorBuffer> oldFAT);
-	std::pair<unsigned, unsigned> getChainStart(unsigned cluster);
+	[[nodiscard]] std::optional<std::pair<unsigned, unsigned>> getChainStart(unsigned cluster);
 	[[nodiscard]] std::optional<DirIndex> isDirSector(unsigned sector);
 
 	struct DirEntryForClusterResult {

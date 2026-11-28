@@ -1103,8 +1103,11 @@ void DirAsDSK::writeFATSector(unsigned sector, const SectorBuffer& buf)
 
 void DirAsDSK::exportFileFromFATChange(unsigned cluster, std::span<SectorBuffer> oldFAT)
 {
-	// Get first cluster in the FAT chain that contains 'cluster'.
-	auto [startCluster, chainLength] = getChainStart(cluster);
+	// Get first cluster in the FAT chain that contains 'cluster'. Without
+	// one (a cycle), start at 'cluster' itself: the loop below then finds
+	// the cycle.
+	auto chainStart = getChainStart(cluster);
+	unsigned startCluster = chainStart ? chainStart->first : cluster;
 
 	// Copy this whole chain from FAT1 to FAT2 (so that the loop in
 	// writeFATSector() sees this part is already handled).
@@ -1112,7 +1115,11 @@ void DirAsDSK::exportFileFromFATChange(unsigned cluster, std::span<SectorBuffer>
 	unsigned tmp = startCluster;
 	while ((FIRST_CLUSTER <= tmp) && (tmp < maxCluster)) {
 		if (visited[tmp]) {
-			// detected cycle, don't export file
+			// Detected a cycle: a corrupt FAT, don't export the file.
+			cliComm.printWarning(
+				"The FAT on the virtual disk contains a cycle "
+				"(cluster ", tmp, "), the file with this chain "
+				"is not synced to the host.");
 			return;
 		}
 		visited[tmp] = true;
@@ -1129,22 +1136,35 @@ void DirAsDSK::exportFileFromFATChange(unsigned cluster, std::span<SectorBuffer>
 	}
 }
 
-std::pair<unsigned, unsigned> DirAsDSK::getChainStart(unsigned cluster)
+std::optional<std::pair<unsigned, unsigned>> DirAsDSK::getChainStart(unsigned cluster)
 {
 	// Search for the first cluster in the chain that contains 'cluster'
 	// Note: worst case (this implementation of) the search is O(N^2), but
 	// because usually FAT chains are allocated in ascending order, this
 	// search is fast O(N).
+	// Returns the first cluster and the position of 'cluster' in the chain,
+	// or nullopt when the chain contains a cycle (a corrupt FAT): then
+	// clusters in the chain have no well-defined position.
+	std::vector<bool> visited(maxCluster, false);
+	visited[cluster] = true;
 	unsigned chainLength = 0;
 	for (unsigned i = FIRST_CLUSTER; i < maxCluster; ++i) { // note: i changed in loop!
 		if (readFAT(i) == cluster) {
 			// Found a predecessor.
+			if (visited[i]) return std::nullopt;
+			visited[i] = true;
 			cluster = i;
 			++chainLength;
 			i = FIRST_CLUSTER - 1; // restart search
 		}
 	}
-	return {cluster, chainLength};
+	// The part after the original 'cluster' can also contain a cycle.
+	std::ranges::fill(visited, false);
+	for (unsigned tmp = cluster; (FIRST_CLUSTER <= tmp) && (tmp < maxCluster); tmp = readFAT(tmp)) {
+		if (visited[tmp]) return std::nullopt;
+		visited[tmp] = true;
+	}
+	return std::pair{cluster, chainLength};
 }
 
 // Generic helper function that walks over the whole MSX directory tree
@@ -1487,9 +1507,13 @@ void DirAsDSK::writeDataSector(unsigned sector, const SectorBuffer& buf)
 	// Buffer the write, whether the sector is mapped to a file or not.
 	sectors[sector] = buf;
 
-	// Get first cluster in the FAT chain that contains this sector.
+	// Get first cluster in the FAT chain that contains this sector. There
+	// is none when the chain contains a cycle (a corrupt FAT): then the
+	// sector isn't written to a host file.
 	auto [cluster, offset] = sectorToClusterOffset(sector);
-	auto [startCluster, chainLength] = getChainStart(cluster);
+	auto chainStart = getChainStart(cluster);
+	if (!chainStart) return;
+	auto [startCluster, chainLength] = *chainStart;
 	offset += narrow<unsigned>((sizeof(buf) * sectorsPerCluster) * chainLength);
 
 	// Get corresponding directory entry.
