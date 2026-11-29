@@ -5,6 +5,7 @@
 #include "DiskChanger.hh"
 #include "File.hh"
 #include "FileException.hh"
+#include "MsxChar2Unicode.hh"
 #include "ReadDir.hh"
 #include "Scheduler.hh"
 
@@ -13,6 +14,7 @@
 #include "one_of.hh"
 #include "ranges.hh"
 #include "stl.hh"
+#include "utf8_core.hh"
 #include "xrange.hh"
 
 #include <algorithm>
@@ -263,13 +265,23 @@ bool DirAsDSK::checkFileUsedInDSK(std::string_view hostName) const
 	return dirIndex.sector != unsigned(-1);
 }
 
-static std::array<char, 11> hostToMsxName(std::string hostName)
+static std::array<char, 11> hostToMsxName(std::string_view hostName, const MsxChar2Unicode& msxChars)
 {
+	// Convert the UTF-8 host name to MSX characters. A host name that is
+	// not valid UTF-8 is used byte for byte.
+	std::string msxName;
+	if (utf8::is_valid(hostName.begin(), hostName.end())) {
+		auto msx = msxChars.utf8ToMsx(hostName, '_');
+		msxName.assign(msx.begin(), msx.end());
+	} else {
+		msxName = hostName;
+	}
+
 	// Create an MSX filename 8.3 format. TODO use vfat-like abbreviation
-	transform_in_place(hostName, [](char a) {
-		return (a == ' ') ? '_' : ::toupper(a);
+	transform_in_place(msxName, [](char a) {
+		return (a == ' ') ? '_' : char(::toupper(uint8_t(a)));
 	});
-	auto [file, ext] = StringOp::splitOnLast(hostName, '.');
+	auto [file, ext] = StringOp::splitOnLast(msxName, '.');
 	if (file.empty()) std::swap(file, ext);
 
 	std::array<char, 8 + 3> result;
@@ -287,19 +299,20 @@ static std::array<char, 11> hostToMsxName(std::string hostName)
 	return result;
 }
 
-static std::string msxToHostName(std::span<const char, 11> msxName)
+static std::string msxToHostName(std::span<const char, 11> msxName, const MsxChar2Unicode& msxChars)
 {
-	std::string result;
+	std::vector<uint8_t> result;
 	for (unsigned i = 0; (i < 8) && (msxName[i] != ' '); ++i) {
-		result += char(tolower(msxName[i]));
+		result.push_back(uint8_t(::tolower(uint8_t(msxName[i]))));
 	}
 	if (msxName[8] != ' ') {
-		result += '.';
+		result.push_back('.');
 		for (unsigned i = 8; (i < (8 + 3)) && (msxName[i] != ' '); ++i) {
-			result += char(tolower(msxName[i]));
+			result.push_back(uint8_t(::tolower(uint8_t(msxName[i]))));
 		}
 	}
-	return result;
+	// Convert to UTF-8, MSX characters without a Unicode equivalent become '_'.
+	return msxChars.msxToUtf8(result, '_');
 }
 
 
@@ -973,11 +986,11 @@ DirAsDSK::DirIndex DirAsDSK::fillMSXDirEntry(
 		DirIndex dirIndex = getFreeDirEntry(msxDirSector);
 
 		// Create correct MSX filename.
-		auto msxFilename = hostToMsxName(hostName);
+		auto msxFilename = hostToMsxName(hostName, diskChanger.getMsxChar2Unicode());
 		if (checkMSXFileExists(msxFilename, msxDirSector)) {
 			// TODO: actually should increase vfat abbreviation if possible!!
 			throw MSXException(
-				"MSX name ", msxToHostName(msxFilename),
+				"MSX name ", msxToHostName(msxFilename, diskChanger.getMsxChar2Unicode()),
 				" already exists");
 		}
 
@@ -1344,7 +1357,7 @@ void DirAsDSK::exportToHost(DirIndex dirIndex, DirIndex dirDirIndex)
 			assert(!hostSubDir.ends_with('/'));
 			hostSubDir += '/';
 		}
-		hostName = hostSubDir + msxToHostName(msxName);
+		hostName = hostSubDir + msxToHostName(msxName, diskChanger.getMsxChar2Unicode());
 		// Don't overwrite a host file that isn't on the virtual disk
 		// (also with a name in a different case, on a case-insensitive
 		// host file system).
@@ -1352,6 +1365,15 @@ void DirAsDSK::exportToHost(DirIndex dirIndex, DirIndex dirDirIndex)
 		    notImported.contains(hostName)) {
 			cliComm.printWarning("MSX file ", hostName, " not written to the host: "
 			                     "that would overwrite a host file that isn't on the virtual disk.");
+			return;
+		}
+		// Different MSX names can give the same host name, e.g. when
+		// they differ in an MSX character without a Unicode equivalent.
+		// Don't let them share one host file.
+		if (std::ranges::any_of(mapDirs, [&](const auto& p) {
+			return StringOp::casecmp()(p.second.hostName, hostName); })) {
+			cliComm.printWarning("MSX file ", hostName, " not written to the host: "
+			                     "another MSX file already has that host name.");
 			return;
 		}
 		mapDirs[dirIndex].hostName = hostName;

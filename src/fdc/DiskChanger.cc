@@ -15,6 +15,8 @@
 #include "FileException.hh"
 #include "FileOperations.hh"
 #include "FilePool.hh"
+#include "Keyboard.hh"
+#include "MSXException.hh"
 #include "MSXMotherBoard.hh"
 #include "Reactor.hh"
 #include "Scheduler.hh"
@@ -34,26 +36,28 @@
 
 namespace openmsx {
 
-DiskChanger::DiskChanger(MSXMotherBoard& board,
+DiskChanger::DiskChanger(MSXMotherBoard& board_,
                          std::string driveName_,
                          bool createCmd,
                          bool doubleSidedDrive_,
                          unsigned nominalTracks_,
                          std::function<void()> preChangeCallback_)
-	: reactor(board.getReactor())
-	, controller(board.getCommandController())
-	, stateChangeDistributor(&board.getStateChangeDistributor())
-	, scheduler(&board.getScheduler())
+	: reactor(board_.getReactor())
+	, board(&board_)
+	, controller(board_.getCommandController())
+	, stateChangeDistributor(&board_.getStateChangeDistributor())
+	, scheduler(&board_.getScheduler())
 	, preChangeCallback(std::move(preChangeCallback_))
 	, driveName(std::move(driveName_))
 	, doubleSidedDrive(doubleSidedDrive_)
 	, nominalTracks(nominalTracks_)
 {
-	init(tmpStrCat(board.getMachineID(), "::"), createCmd);
+	init(tmpStrCat(board_.getMachineID(), "::"), createCmd);
 }
 
 DiskChanger::DiskChanger(Reactor& reactor_, std::string driveName_)
 	: reactor(reactor_)
+	, board(nullptr)
 	, controller(reactor.getCommandController())
 	, stateChangeDistributor(nullptr)
 	, scheduler(nullptr)
@@ -62,6 +66,20 @@ DiskChanger::DiskChanger(Reactor& reactor_, std::string driveName_)
 	, nominalTracks(80) // irrelevant, but needs a value
 {
 	init({}, true);
+}
+
+const MsxChar2Unicode& DiskChanger::getMsxChar2Unicode() const
+{
+	if (board) {
+		try {
+			if (const auto* keyb = board->getKeyboard()) {
+				return keyb->getMsxChar2Unicode();
+			}
+		} catch (MSXException&) {
+			// no character set for this machine, use the default below
+		}
+	}
+	return reactor.getMsxChar2Unicode();
 }
 
 void DiskChanger::init(std::string_view prefix, bool createCmd)
