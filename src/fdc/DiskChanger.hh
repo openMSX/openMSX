@@ -19,6 +19,7 @@ class CommandController;
 class StateChangeDistributor;
 class Scheduler;
 class MSXMotherBoard;
+class MsxChar2Unicode;
 class Reactor;
 class Disk;
 class DiskChanger;
@@ -75,6 +76,8 @@ public:
 	[[nodiscard]] Scheduler* getScheduler() const { return scheduler; }
 	[[nodiscard]] bool isDoubleSidedDrive() const { return doubleSidedDrive; }
 	[[nodiscard]] unsigned getNominalTracks() const { return nominalTracks; }
+	/** The MSX character set of the machine this drive belongs to. */
+	[[nodiscard]] const MsxChar2Unicode& getMsxChar2Unicode() const;
 
 	template<typename Archive>
 	void serialize(Archive& ar, unsigned version);
@@ -92,6 +95,7 @@ private:
 
 private:
 	Reactor& reactor;
+	MSXMotherBoard* board; // nullptr for virtual_drive
 	CommandController& controller;
 	StateChangeDistributor* stateChangeDistributor;
 	Scheduler* scheduler;
