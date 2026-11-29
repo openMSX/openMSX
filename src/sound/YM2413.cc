@@ -7,6 +7,8 @@
 
 #include "DeviceConfig.hh"
 #include "MSXException.hh"
+#include "MSXMotherBoard.hh"
+#include "MidiRecorder.hh"
 #include "serialize.hh"
 
 #include "cstd.hh"
@@ -80,6 +82,8 @@ static constexpr static_string_view typeDescription(YM2413::Type type)
 YM2413::YM2413(const std::string& name_, const DeviceConfig& config, Type type, Output output)
 	: ResampledSoundDevice(config.getMotherBoard(), name_, typeDescription(type), 9 + 5, INPUT_RATE, output)
 	, core(createCore(config, type))
+	, midiRecorder(config.getMotherBoard().getMidiRecorder())
+	, midiRecorderId(midiRecorder.registerChip(MidiRecorder::Chip::OPLL))
 	, debuggable(config.getMotherBoard(), getName(), typeDescription(type))
 {
 	registerSound(config);
@@ -88,17 +92,20 @@ YM2413::YM2413(const std::string& name_, const DeviceConfig& config, Type type, 
 YM2413::~YM2413()
 {
 	unregisterSound();
+	midiRecorder.unregisterChip(midiRecorderId);
 }
 
 void YM2413::reset(EmuTime time)
 {
 	updateStream(time);
 	core->reset();
+	midiRecorder.opllReset(midiRecorderId, time);
 }
 
 void YM2413::writePort(bool port, uint8_t value, EmuTime time)
 {
 	updateStream(time);
+	midiRecorder.opllWritePort(midiRecorderId, port, value, time);
 
 	auto [integral, fractional] = getEmuClock().getTicksTillAsIntFloat(time);
 	auto offset = narrow_cast<int>(18 * fractional);
@@ -112,6 +119,7 @@ void YM2413::writePort(bool port, uint8_t value, EmuTime time)
 void YM2413::pokeReg(uint8_t reg, uint8_t value, EmuTime time)
 {
 	updateStream(time);
+	midiRecorder.opllWriteReg(midiRecorderId, reg, value, time);
 	core->pokeReg(reg, value);
 }
 
@@ -142,6 +150,9 @@ template<typename Archive>
 void YM2413::serialize(Archive& ar, unsigned /*version*/)
 {
 	ar.serializePolymorphic("ym2413", *core);
+	if constexpr (Archive::IS_LOADER) {
+		midiRecorder.syncRegisters(midiRecorderId, core->peekRegs());
+	}
 }
 INSTANTIATE_SERIALIZE_METHODS(YM2413);
 

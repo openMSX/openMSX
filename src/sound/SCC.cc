@@ -99,6 +99,8 @@
 #include "SCC.hh"
 
 #include "DeviceConfig.hh"
+#include "MSXMotherBoard.hh"
+#include "MidiRecorder.hh"
 
 #include "cstd.hh"
 #include "enumerate.hh"
@@ -129,6 +131,8 @@ SCC::SCC(const std::string& name_, const DeviceConfig& config,
 	, debuggable(config.getMotherBoard(), getName())
 	, deformTimer(time)
 	, currentMode(mode)
+	, midiRecorder(config.getMotherBoard().getMidiRecorder())
+	, midiRecorderId(midiRecorder.registerChip(MidiRecorder::Chip::SCC))
 {
 	// Make valgrind happy
 	std::ranges::fill(orgPeriod, 0);
@@ -140,6 +144,7 @@ SCC::SCC(const std::string& name_, const DeviceConfig& config,
 SCC::~SCC()
 {
 	unregisterSound();
+	midiRecorder.unregisterChip(midiRecorderId);
 }
 
 void SCC::powerUp(EmuTime time)
@@ -174,8 +179,9 @@ void SCC::powerUp(EmuTime time)
 	}
 }
 
-void SCC::reset(EmuTime /*time*/)
+void SCC::reset(EmuTime time)
 {
+	midiRecorder.sccReset(midiRecorderId, time);
 	if (currentMode != Mode::Real) {
 		setMode(Mode::Compatible);
 	}
@@ -200,8 +206,8 @@ uint8_t SCC::readMem(uint8_t addr, EmuTime time)
 	//   SCC_Real:       0xE0..0xFF
 	//   SCC_Compatible: 0xC0..0xDF
 	//   SCC_plusmode:   0xC0..0xDF
-	if (((currentMode == Mode::Real) && (addr >= 0xE0)) ||
-	    ((currentMode != Mode::Real) && (0xC0 <= addr) && (addr < 0xE0))) {
+	if (isDeformAddress(addr)) {
+		midiRecorder.sccWriteReg(midiRecorderId, 0xB0, 0xFF, time); // a read acts as a write of 0xFF
 		setDeformReg(0xFF, time);
 	}
 	return peekMem(addr, time);
@@ -286,9 +292,40 @@ uint8_t SCC::getFreqVol(unsigned address) const
 	}
 }
 
+// Report a write to the MIDI recorder, in a layout that doesn't depend on the
+// SCC mode: 0x00..0x9F wave forms, 0xA0..0xAF frequency/volume/enable and
+// 0xB0 the deformation register.
+void SCC::reportToMidiRecorder(uint8_t address, uint8_t value, EmuTime time)
+{
+	bool plus = currentMode == Mode::Plus;
+	unsigned freqVolBase = plus ? 0xA0 : 0x80;
+	if (address < freqVolBase) {
+		midiRecorder.sccWriteReg(midiRecorderId, address, value, time);
+		if (!plus && address >= 0x60) {
+			// in these modes channel 5 uses the wave form of channel 4
+			midiRecorder.sccWriteReg(midiRecorderId, address + 0x20, value, time);
+		}
+	} else if (address < freqVolBase + 0x20) {
+		midiRecorder.sccWriteReg(midiRecorderId, 0xA0 + (address & 0x0F), value, time);
+	} else if (isDeformAddress(address)) {
+		midiRecorder.sccWriteReg(midiRecorderId, 0xB0, value, time);
+	}
+}
+
+bool SCC::isDeformAddress(uint8_t address) const
+{
+	// Deform-register locations:
+	//   SCC_Real:       0xE0..0xFF
+	//   SCC_Compatible: 0xC0..0xDF
+	//   SCC_plusmode:   0xC0..0xDF
+	return (currentMode == Mode::Real) ? (address >= 0xE0)
+	                                   : (0xC0 <= address && address < 0xE0);
+}
+
 void SCC::writeMem(uint8_t address, uint8_t value, EmuTime time)
 {
 	updateStream(time);
+	reportToMidiRecorder(address, value, time);
 
 	switch (currentMode) {
 	case Mode::Real:
@@ -600,6 +637,21 @@ void SCC::serialize(Archive& ar, unsigned /*version*/)
 			setFreqVol(2 * channel + 0, (per & 0x0FF) >> 0, time);
 			setFreqVol(2 * channel + 1, (per & 0xF00) >> 8, time);
 		}
+
+		// the MIDI recorder did not see the writes that led to this state
+		// (layout: see reportToMidiRecorder())
+		std::array<uint8_t, 0xB1> r = {};
+		for (auto channel : xrange(5)) {
+			for (auto p : xrange(32)) {
+				r[32 * channel + p] = uint8_t(wave[channel][p]);
+			}
+			r[0xA0 + 2 * channel] = uint8_t(orgPeriod[channel] & 0xFF);
+			r[0xA1 + 2 * channel] = uint8_t((orgPeriod[channel] >> 8) & 0x0F);
+			r[0xAA + channel] = volume[channel];
+		}
+		r[0xAF] = ch_enable;
+		r[0xB0] = deformValue;
+		midiRecorder.syncRegisters(midiRecorderId, r);
 	}
 
 	// call to setFreqVol() modifies these variables, see above
