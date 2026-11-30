@@ -62,6 +62,11 @@ jobs:
             cpu: x86_64
             os: linux
             flavour: unittest
+          - image: windows-latest
+            name: Unit Tests (on Windows-VC)
+            cpu: x64
+            os: windows-vc
+            flavour: unittest
           - image: ubuntu-latest
             name: Flatpak
             cpu: x86_64

@@ -22,6 +22,11 @@ jobs:
             cpu: x86_64
             os: linux
             flavour: unittest
+          - image: windows-latest
+            name: Unit Tests (on Windows-VC)
+            cpu: x64
+            os: windows-vc
+            flavour: unittest
           - image: ubuntu-26.04
             name: Linux (native, super-opt)
             cpu: x86_64

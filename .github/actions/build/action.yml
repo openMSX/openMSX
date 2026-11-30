@@ -116,13 +116,19 @@ runs:
           --state-dir=derived/flatpak/state --repo=derived/flatpak/repo \
           derived/flatpak/build build/package-flatpak/org.openmsx.openMSX.yaml
     - name: msbuild
-      if: ${{ inputs.os == 'windows-vc' }}
+      if: ${{ inputs.os == 'windows-vc' && inputs.flavour != 'unittest' }}
       shell: pwsh
       run: |
         msbuild /m /p:Configuration=Release /p:Platform=x64 build\3rdparty\3rdparty.sln /m
         msbuild /m /p:Configuration=Release /p:Platform=x64 build\msvc\openmsx.sln /m
+    - name: msbuild unittests
+      if: ${{ inputs.os == 'windows-vc' && inputs.flavour == 'unittest' }}
+      shell: pwsh
+      run: |
+        msbuild /m /p:Configuration=Developer /p:Platform=x64 build\3rdparty\3rdparty.sln
+        msbuild /m /p:Configuration=Developer /p:Platform=x64 build\msvc\unittest.vcxproj
     - name: Download wxCatapult release artifact
-      if: ${{ inputs.os == 'windows-vc' }}
+      if: ${{ inputs.os == 'windows-vc' && inputs.flavour != 'unittest' }}
       shell: bash
       run: |
         mkdir -p derived/wxcatapult
@@ -132,7 +138,7 @@ runs:
 
     # Install WiX so we can build the MSI; only for windows-vc runs
     - name: Install WiX Toolset 3.11
-      if: ${{ inputs.os == 'windows-vc' }}
+      if: ${{ inputs.os == 'windows-vc' && inputs.flavour != 'unittest' }}
       shell: pwsh
       run: |
         choco install wixtoolset --version=3.11.2.4516 -y
@@ -141,7 +147,7 @@ runs:
     # Normalize the downloaded Catapult artifact into the legacy layout used
     # by the packaging scripts (derived/.../install/catapult.exe etc.)
     - name: Prepare Catapult artifact for packaging
-      if: ${{ inputs.os == 'windows-vc' }}
+      if: ${{ inputs.os == 'windows-vc' && inputs.flavour != 'unittest' }}
       shell: bash
       run: |
         # Use the repo-local helper to normalize the wxCatapult artifact
@@ -150,13 +156,13 @@ runs:
 
     # Generate MSI installer only (will use the normalized catapult staging tree)
     - name: Generate MSI installer (with Catapult)
-      if: ${{ inputs.os == 'windows-vc' }}
+      if: ${{ inputs.os == 'windows-vc' && inputs.flavour != 'unittest' }}
       shell: pwsh
       run: |
         cmd /c "build\\package-windows\\package.cmd" x64 release build\\package-windows\\catapult-staging MSIONLY
 
     - name: Create ZIP package of VC build (without Catapult)
-      if: ${{ inputs.os == 'windows-vc' }}
+      if: ${{ inputs.os == 'windows-vc' && inputs.flavour != 'unittest' }}
       shell: pwsh
       run: cmd /c "build\\package-windows\\package.cmd" x64 release NOCATAPULT ZIPONLY
     - name: Determine version and redistributable paths and names
@@ -180,9 +186,13 @@ runs:
         echo "target_file_base=$TARGET_BASE" >> $GITHUB_OUTPUT
         echo "target_file_pdb=openmsx-$OPENMSX_VERSION-${{ inputs.os }}-${{ inputs.cpu }}-pdb" >> $GITHUB_OUTPUT
     - name: Run unittests
-      if: ${{ inputs.flavour == 'unittest' }}
+      if: ${{ inputs.os != 'windows-vc' && inputs.flavour == 'unittest' }}
       shell: bash
       run: derived/${{ inputs.cpu }}-${{ inputs.os }}-${{ inputs.flavour }}/bin/openmsx
+    - name: Run unittests (Windows VC)
+      if: ${{ inputs.os == 'windows-vc' && inputs.flavour == 'unittest' }}
+      shell: pwsh
+      run: derived\x64-VC-Developer\unittest\unittest.exe
     - name: Create Flatpak bundle for upload
       if: ${{ inputs.os == 'flatpak' }}
       shell: bash
