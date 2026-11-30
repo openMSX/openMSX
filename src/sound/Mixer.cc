@@ -166,6 +166,12 @@ void Mixer::uploadBuffer(MSXMixer& /*msxMixer*/, std::span<const StereoFloat> bu
 	driver->uploadBuffer(buffer);
 }
 
+std::optional<double> Mixer::getQueuedDuration() const
+{
+	if (!driver) return {};
+	return driver->getQueuedDuration();
+}
+
 void Mixer::update(const Setting& setting) noexcept
 {
 	if (&setting == &muteSetting) {

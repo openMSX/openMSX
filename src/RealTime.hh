@@ -72,6 +72,7 @@ private:
 	void update(const ThrottleManager& throttleManager) noexcept override;
 
 	void internalSync(EmuTime time, bool allowSleep);
+	[[nodiscard]] int64_t calcSoundCorrection(EmuTime time) const;
 
 	MSXMotherBoard& motherBoard;
 	EventDistributor& eventDistributor;
@@ -83,6 +84,7 @@ private:
 
 	uint64_t idealRealTime;
 	EmuTime emuTime = EmuTime::zero();
+	EmuTime lastSleepTime = EmuTime::zero(); // last sync where we could sleep
 	double sleepAdjust;
 	bool enabled = true;
 };

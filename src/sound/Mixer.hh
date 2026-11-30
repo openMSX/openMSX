@@ -9,6 +9,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <vector>
 
 namespace openmsx {
@@ -54,6 +55,9 @@ public:
 	/** Upload new sample data
 	 */
 	void uploadBuffer(MSXMixer& msxMixer, std::span<const StereoFloat> buffer);
+
+	/** See SoundDriver::getQueuedDuration(). */
+	[[nodiscard]] std::optional<double> getQueuedDuration() const;
 
 	[[nodiscard]] IntegerSetting& getMasterVolume() { return masterVolume; }
 	[[nodiscard]] BooleanSetting& getMuteSetting() { return muteSetting; }

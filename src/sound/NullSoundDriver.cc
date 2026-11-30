@@ -24,4 +24,9 @@ void NullSoundDriver::uploadBuffer(std::span<const StereoFloat> /*buffer*/)
 {
 }
 
+std::optional<double> NullSoundDriver::getQueuedDuration() const
+{
+	return {};
+}
+
 } // namespace openmsx

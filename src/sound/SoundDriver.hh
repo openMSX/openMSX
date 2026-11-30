@@ -2,6 +2,7 @@
 #define SOUNDDRIVER_HH
 
 #include "Mixer.hh"
+#include <optional>
 #include <span>
 
 namespace openmsx {
@@ -30,6 +31,15 @@ public:
 	[[nodiscard]] virtual unsigned getSamples() const = 0;
 
 	virtual void uploadBuffer(std::span<const StereoFloat> buffer) = 0;
+
+	/** How much sound is waiting to be played? That's what was uploaded
+	  * but not yet played by the sound device, expressed as a duration
+	  * (in seconds).
+	  * Returns nothing when this isn't known, e.g. because there is no
+	  * sound device or it isn't playing.
+	  * RealTime uses this to keep this amount at a constant level.
+	  */
+	[[nodiscard]] virtual std::optional<double> getQueuedDuration() const = 0;
 
 protected:
 	SoundDriver() = default;

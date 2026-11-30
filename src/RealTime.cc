@@ -5,7 +5,9 @@
 #include "EventDelay.hh"
 #include "EventDistributor.hh"
 #include "GlobalSettings.hh"
+#include "MSXMixer.hh"
 #include "MSXMotherBoard.hh"
+#include "Mixer.hh"
 #include "Reactor.hh"
 #include "ThrottleManager.hh"
 #include "Timer.hh"
@@ -13,11 +15,18 @@
 #include "narrow.hh"
 #include "unreachable.hh"
 
+#include <algorithm>
+
 namespace openmsx {
 
 const double   SYNC_INTERVAL = 0.08;  // s
 const int64_t  MAX_LAG       = 200000; // us
 const uint64_t ALLOWED_LAG   =  20000; // us
+
+// See RealTime::calcSoundCorrection()
+const double   SOUND_MARGIN         = 10000.0; // us
+const double   SOUND_GAIN           = 0.2;
+const double   MAX_SOUND_CORRECTION = 2000.0;  // us
 
 RealTime::RealTime(
 		MSXMotherBoard& motherBoard_, GlobalSettings& globalSettings,
@@ -84,12 +93,53 @@ void RealTime::sync(EmuTime time, bool allowSleep)
 	}
 }
 
+int64_t RealTime::calcSoundCorrection(EmuTime time) const
+{
+	// The emulation is synchronized with the system clock, but the sound
+	// is played at the speed of the clock of the sound device. These two
+	// are never exactly the same. So the amount of sound that's queued for
+	// the sound device (generated, but not yet played) slowly grows or
+	// shrinks: till the queue is full and SoundDriver has to wait (the
+	// maximum delay in the sound), or till it's empty (gaps in the sound).
+	//
+	// To avoid both we shift our schedule a little: later when there's
+	// more sound queued than we want, earlier when there's less. So in the
+	// long run the emulation follows the clock of the sound device.
+	//
+	// How much do we want? Between two sleeps we emulate (and generate
+	// sound) as fast as possible, during the sleep the sound device plays
+	// that. So right before the sleep, which is now, there must be enough
+	// for the whole interval till the next sleep, plus a margin.
+	if (!motherBoard.isActive()) return 0;
+	if (motherBoard.getMSXMixer().isSynchronousMode()) return 0; // recording
+	auto queued = motherBoard.getReactor().getMixer().getQueuedDuration(); // in seconds
+	if (!queued) return 0;
+
+	auto interval = std::min(getRealDuration(lastSleepTime, time), SYNC_INTERVAL); // in seconds
+	auto target = interval * 1e6 + SOUND_MARGIN; // us
+	auto error = *queued * 1e6 - target; // us, positive: too much is queued
+	// Only correct a part of the error per sync: the queued amount is an
+	// estimate with some noise, and the frames should stay evenly spaced.
+	return int64_t(std::clamp(SOUND_GAIN * error, -MAX_SOUND_CORRECTION, MAX_SOUND_CORRECTION));
+}
+
 void RealTime::internalSync(EmuTime time, bool allowSleep)
 {
 	if (throttleManager.isThrottled()) {
+		if (allowSleep) {
+			// Generate the sound up to this moment and pass it to the
+			// sound driver, so that it can be played while we sleep.
+			// (Otherwise the last part, up to one fragment, would
+			// only be generated after the sleep.)
+			motherBoard.getMSXMixer().updateStream(time);
+		}
 		auto realDuration = static_cast<uint64_t>(
 		        getRealDuration(emuTime, time) * 1000000ULL);
 		idealRealTime += realDuration;
+		if (allowSleep) {
+			idealRealTime += calcSoundCorrection(time);
+			lastSleepTime = time;
+		}
 		auto currentRealTime = Timer::getTime();
 		auto sleep = narrow_cast<int64_t>(idealRealTime - currentRealTime);
 		if (allowSleep) {
@@ -170,6 +220,7 @@ void RealTime::resync()
 	sleepAdjust = 0.0;
 	removeSyncPoint();
 	emuTime = getCurrentTime();
+	lastSleepTime = emuTime;
 	setSyncPoint(emuTime + getEmuDuration(SYNC_INTERVAL));
 }
 

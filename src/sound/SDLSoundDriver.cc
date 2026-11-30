@@ -7,7 +7,6 @@
 #include "MSXException.hh"
 #include "MSXMotherBoard.hh"
 #include "Reactor.hh"
-#include "RealTime.hh"
 #include "ThrottleManager.hh"
 #include "Timer.hh"
 
@@ -36,13 +35,15 @@ SDLSoundDriver::SDLSoundDriver(Reactor& reactor_,
 	// stream, SDL takes it from there whenever the device needs it (and
 	// plays silence when there's not enough). SDL converts the data to the
 	// format and frequency of the device, if needed.
+	// The callback doesn't provide data, it only notes when the device
+	// takes data, see getQueuedDuration().
 	// With wantedFreq 0 (auto), SDL chooses the format (the one of the
 	// device), and we produce the sound at that frequency: so that SDL
 	// doesn't have to resample it (on top of the resampling we already do
 	// from the frequencies of the sound chips).
 	stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,
 	                                   wantedFreq ? &spec : nullptr,
-	                                   nullptr, nullptr); // no callback
+	                                   pullCallback, this); // must be a static method
 	if (!stream) {
 		throw MSXException("Unable to open SDL audio: ", SDL_GetError());
 	}
@@ -66,7 +67,10 @@ SDLSoundDriver::SDLSoundDriver(Reactor& reactor_,
 	// typically 10ms), but our buffer must still absorb the hiccups of the
 	// main thread. A larger device buffer would add latency on top of ours.
 	fragmentSize = wantedFrames;
-	maxQueued = 3 * fragmentSize;
+	// Normally RealTime keeps the amount of queued sound at a much lower
+	// level (see RealTime::internalSync()). This limit is only reached
+	// when that doesn't work, e.g. because no frames are drawn.
+	maxQueued = fragmentSize + frequency / 10; // one fragment + 100ms
 	reInit();
 }
 
@@ -78,6 +82,7 @@ SDLSoundDriver::~SDLSoundDriver()
 void SDLSoundDriver::reInit()
 {
 	SDL_ClearAudioStream(stream); // drop what is still queued
+	lastPullTime = 0;
 }
 
 void SDLSoundDriver::mute()
@@ -107,30 +112,62 @@ unsigned SDLSoundDriver::getSamples() const
 	return fragmentSize;
 }
 
-unsigned SDLSoundDriver::getFree() const
+void SDLSoundDriver::pullCallback(void* userdata, SDL_AudioStream* /*strm*/,
+                                  int /*additionalAmount*/, int totalAmount)
+{
+	// Called (on the audio thread of SDL) right before the device takes
+	// 'totalAmount' bytes from the stream. The sound is already in the
+	// stream (or it's too late), so there's nothing to provide here.
+	auto& self = *static_cast<SDLSoundDriver*>(userdata);
+	self.lastPullFrames = narrow_cast<unsigned>(totalAmount) / unsigned(sizeof(StereoFloat));
+	self.lastPullTime = Timer::getTime();
+}
+
+unsigned SDLSoundDriver::getQueued() const
 {
 	// The number of sample frames that are queued in the stream, so not
 	// yet taken by the device. (This function is thread safe.)
 	// SDL returns -1 on failure: then act as if nothing is queued, so that
 	// we never keep waiting for a stream that doesn't work.
-	auto queued = unsigned(std::max(0, SDL_GetAudioStreamQueued(stream))) / unsigned(sizeof(StereoFloat));
-	return (queued < maxQueued) ? (maxQueued - queued) : 0;
+	return unsigned(std::max(0, SDL_GetAudioStreamQueued(stream))) / unsigned(sizeof(StereoFloat));
+}
+
+std::optional<double> SDLSoundDriver::getQueuedDuration() const
+{
+	if (muted) return {};
+
+	// What's queued in the stream only changes when the device takes data,
+	// so in steps of (typically) 10-20ms. In between the device plays
+	// what it took. To get a value that changes smoothly, subtract what
+	// was (in effect) played since the last pull: the time since then, but
+	// not more than what was taken.
+	auto frames = double(getQueued());
+	if (auto pullTime = lastPullTime.load()) {
+		auto played = double(Timer::getTime() - pullTime) * 1e-6 * double(frequency);
+		frames -= std::min(played, double(lastPullFrames.load()));
+	}
+	return std::max(0.0, frames) / double(frequency);
 }
 
 void SDLSoundDriver::uploadBuffer(std::span<const StereoFloat> buffer)
 {
 	if (buffer.empty()) return;
 
+	auto getFree = [&] {
+		auto queued = getQueued();
+		return (queued < maxQueued) ? (maxQueued - queued) : 0;
+	};
 	unsigned free = getFree();
 	if (buffer.size() > free) {
 		auto* board = reactor.getMotherBoard();
 		if (board && !board->getMSXMixer().isSynchronousMode() && // when not recording
 		    reactor.getGlobalSettings().getThrottleManager().isThrottled()) {
-			// The emulation runs ahead of the sound device: wait
-			// till the device has taken enough.
+			// The emulation runs too far ahead of the sound device:
+			// wait till the device has taken enough. (RealTime will
+			// notice that the emulation is behind on its schedule,
+			// and then it doesn't sleep.)
 			do {
 				Timer::sleep(5000); // 5ms
-				board->getRealTime().resync();
 				free = getFree();
 			} while (buffer.size() > free);
 		} else {
