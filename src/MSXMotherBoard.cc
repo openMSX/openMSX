@@ -1,5 +1,6 @@
 #include "MSXMotherBoard.hh"
 
+#include "AY8910WriteLogger.hh"
 #include "BooleanSetting.hh"
 #include "CartridgeSlotManager.hh"
 #include "CassettePort.hh"
@@ -227,6 +228,7 @@ MSXMotherBoard::MSXMotherBoard(Reactor& reactor_)
 	, msxMixer(std::make_unique<MSXMixer>(
 		reactor.getMixer(), *this,
 		reactor.getGlobalSettings()))
+	, ay8910WriteLogger(std::make_unique<AY8910WriteLogger>(*this))
 	, videoSourceSetting(*msxCommandController)
 	, suppressMessagesSetting(*msxCommandController, "suppressmessages",
 		"Suppress info, warning and error messages for this machine. "

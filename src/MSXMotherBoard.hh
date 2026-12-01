@@ -18,6 +18,7 @@
 
 namespace openmsx {
 
+class AY8910WriteLogger;
 class AddRemoveUpdate;
 class CartridgeSlotManager;
 class CassettePortInterface;
@@ -312,6 +313,7 @@ private:
 	std::unique_ptr<RealTime> realTime;
 	std::unique_ptr<Debugger> debugger;
 	std::unique_ptr<MSXMixer> msxMixer;
+	std::unique_ptr<AY8910WriteLogger> ay8910WriteLogger; // proof of concept
 	// machineMediaInfo must be BEFORE PluggingController!
 	std::vector<MediaProviderInfo> mediaProviders; // unsorted, there will only be a few
 	std::unique_ptr<MachineMediaInfo> machineMediaInfo;

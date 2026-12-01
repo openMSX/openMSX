@@ -690,6 +690,7 @@
     <ClCompile Include="$(OpenMSXSrcDir)\sound\AudioInputConnector.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\sound\AudioInputDevice.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\sound\AY8910.cc" />
+    <ClCompile Include="$(OpenMSXSrcDir)\sound\AY8910WriteLogger.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\sound\BlipBuffer.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\sound\DACSound16S.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\sound\DACSound8U.cc" />
@@ -1337,6 +1338,7 @@
     <None Include="$(OpenMSXSrcDir)\sound\AudioInputConnector.hh" />
     <None Include="$(OpenMSXSrcDir)\sound\AudioInputDevice.hh" />
     <None Include="$(OpenMSXSrcDir)\sound\AY8910.hh" />
+    <None Include="$(OpenMSXSrcDir)\sound\AY8910WriteLogger.hh" />
     <None Include="$(OpenMSXSrcDir)\sound\AY8910Periphery.hh" />
     <None Include="$(OpenMSXSrcDir)\sound\BlipBuffer.hh" />
     <None Include="$(OpenMSXSrcDir)\sound\BlipConfig.hh" />

@@ -1056,6 +1056,9 @@
     <ClCompile Include="$(OpenMSXSrcDir)\sound\AY8910.cc">
       <Filter>sound</Filter>
     </ClCompile>
+    <ClCompile Include="$(OpenMSXSrcDir)\sound\AY8910WriteLogger.cc">
+      <Filter>sound</Filter>
+    </ClCompile>
     <ClCompile Include="$(OpenMSXSrcDir)\sound\BlipBuffer.cc">
       <Filter>sound</Filter>
     </ClCompile>
@@ -2721,6 +2724,9 @@
       <Filter>sound</Filter>
     </None>
     <None Include="$(OpenMSXSrcDir)\sound\AY8910.hh">
+      <Filter>sound</Filter>
+    </None>
+    <None Include="$(OpenMSXSrcDir)\sound\AY8910WriteLogger.hh">
       <Filter>sound</Filter>
     </None>
     <None Include="$(OpenMSXSrcDir)\sound\AY8910Periphery.hh">
