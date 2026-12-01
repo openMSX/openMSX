@@ -569,6 +569,7 @@ test_sources = files(
     'unittest/ScopedAssign_test.cc',
     'unittest/SimpleHashSet_test.cc',
     'unittest/StringOp_test.cc',
+    'unittest/Subject_test.cc',
     'unittest/TclArgParser.cc',
     'unittest/TclObject_test.cc',
     'unittest/TigerTree_test.cc',

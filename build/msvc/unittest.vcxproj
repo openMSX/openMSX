@@ -187,6 +187,7 @@
     <ClCompile Include="$(OpenMSXSrcDir)\unittest\ScopedAssign_test.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\unittest\SimpleHashSet_test.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\unittest\StringOp_test.cc" />
+    <ClCompile Include="$(OpenMSXSrcDir)\unittest\Subject_test.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\unittest\StringReplacer_test.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\unittest\SymbolManager_test.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\unittest\TclArgParser.cc" />
