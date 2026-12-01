@@ -13,7 +13,7 @@ bool DummyDrive::isDiskInserted() const
 
 bool DummyDrive::isWriteProtected() const
 {
-	return true;
+	return writeProtected;
 }
 
 bool DummyDrive::isDoubleSided()

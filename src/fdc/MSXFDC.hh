@@ -27,9 +27,13 @@ public:
 	void serialize(Archive& ar, unsigned version);
 
 protected:
+	/** @param missingDriveWriteProtected What the write protect signal
+	  *        reads as for a drive that isn't connected, see DummyDrive.
+	  */
 	explicit MSXFDC(DeviceConfig& config, const std::string& romId = {},
 	                bool needROM = true,
-	                DiskDrive::TrackMode trackMode = DiskDrive::TrackMode::NORMAL);
+	                DiskDrive::TrackMode trackMode = DiskDrive::TrackMode::NORMAL,
+	                bool missingDriveWriteProtected = true);
 
 	void parseRomVisibility(DeviceConfig& config, unsigned defaultBase, unsigned defaultSize);
 

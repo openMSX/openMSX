@@ -107,6 +107,13 @@ public:
 class DummyDrive final : public DiskDrive
 {
 public:
+	/** @param writeProtected What the write protect signal reads as without
+	  *        a drive. That depends on the interface board, e.g. a pull-up
+	  *        resistor makes it read as not write protected.
+	  */
+	explicit DummyDrive(bool writeProtected_ = true)
+		: writeProtected(writeProtected_) {}
+
 	[[nodiscard]] bool isDiskInserted() const override;
 	[[nodiscard]] bool isWriteProtected() const override;
 	[[nodiscard]] bool isDoubleSided() override;
@@ -128,6 +135,9 @@ public:
 	[[nodiscard]] bool isDummyDrive() const override;
 	void applyWd2793ReadTrackQuirk() override;
 	void invalidateWd2793ReadTrackQuirk() override;
+
+private:
+	bool writeProtected;
 };
 
 } // namespace openmsx

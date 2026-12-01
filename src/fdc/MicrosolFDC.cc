@@ -7,8 +7,14 @@
 
 namespace openmsx {
 
+// Wiring of the Microsol CDX-2 and DDX 3.0 boards (see their schematics):
+// - The READY input of the WD2793 is connected to the latched motor bit
+//   (bit 5 of port 4), the READY signal of the drives isn't connected.
+// - Pull-up resistors on the signals from the drives, so without a drive
+//   the write protect signal is inactive.
 MicrosolFDC::MicrosolFDC(DeviceConfig& config)
-	: WD2793BasedFDC(config)
+	: WD2793BasedFDC(config, {}, true, DiskDrive::TrackMode::NORMAL,
+	                 {.missingDriveWriteProtected = false, .readyFromMotor = true})
 {
 }
 
