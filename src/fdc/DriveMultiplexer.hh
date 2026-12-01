@@ -23,8 +23,18 @@ public:
 		NUM
 	};
 
+	/** How the interface board connects the drive signals to the FDC. */
+	struct Wiring {
+		/** What the write protect signal reads as for a drive that
+		  * isn't connected, see DummyDrive. */
+		bool missingDriveWriteProtected = true;
+		/** The READY input of the FDC is connected to the motor latch
+		  * instead of to the READY signal of the selected drive. */
+		bool readyFromMotor = false;
+	};
+
 	// Multiplexer interface
-	explicit DriveMultiplexer(std::span<std::unique_ptr<DiskDrive>, 4> drv);
+	DriveMultiplexer(std::span<std::unique_ptr<DiskDrive>, 4> drv, Wiring wiring);
 
 	void selectDrive(Drive num, EmuTime time);
 	[[nodiscard]] Drive getSelectedDrive() const { return selected; }
@@ -65,6 +75,7 @@ private:
 	Drive selected = Drive::NONE;
 	bool motor = false;
 	bool side = false;
+	bool readyFromMotor;
 };
 
 } // namespace openmsx

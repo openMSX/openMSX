@@ -20,7 +20,8 @@ public:
 protected:
 	explicit WD2793BasedFDC(DeviceConfig& config, const std::string& romId = {},
 	                        bool needROM = true,
-	                        DiskDrive::TrackMode mode = DiskDrive::TrackMode::NORMAL);
+	                        DiskDrive::TrackMode mode = DiskDrive::TrackMode::NORMAL,
+	                        DriveMultiplexer::Wiring wiring = {});
 	~WD2793BasedFDC() override = default;
 
 	DriveMultiplexer multiplexer;
