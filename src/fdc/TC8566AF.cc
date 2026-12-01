@@ -761,7 +761,10 @@ void TC8566AF::doSeek(int n)
 	case Seek::RECALIBRATE:
 		if (currentDrive.isTrack00() || (si.seekValue == 0)) {
 			if (si.seekValue == 0) {
-				status0 |= ST0_EC;
+				// Track 0 never reached: Equipment Check with
+				// IC=01 (abnormal termination). The turboR disk
+				// ROM counts drives via IC, FastCopy via EC.
+				status0 |= ST0_EC | ST0_IC0;
 			}
 			si.currentTrack = 0;
 			endSeek();
