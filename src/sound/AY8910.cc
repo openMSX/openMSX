@@ -664,6 +664,8 @@ void AY8910::wrtReg(unsigned reg, uint8_t value, EmuTime time)
 		}
 		break;
 	}
+
+	notify(uint8_t(reg), value, time);
 }
 
 [[nodiscard]] static inline float calc(bool b, float f)

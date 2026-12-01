@@ -5,20 +5,29 @@
 
 #include "FloatSetting.hh"
 #include "SimpleDebuggable.hh"
+#include "Subject.hh"
 
 #include <array>
 #include <cstdint>
 
 namespace openmsx {
 
+class AY8910;
 class AY8910Periphery;
 class DeviceConfig;
+
+/** Observers get notified of every register write (also the ones that are the
+  * result of a reset). The notification is sent after the write is processed.
+  */
+using AY8910RegWriteSubject  = Subject <AY8910, uint8_t /*reg*/, uint8_t /*value*/, EmuTime /*time*/>;
+using AY8910RegWriteObserver = Observer<AY8910, uint8_t /*reg*/, uint8_t /*value*/, EmuTime /*time*/>;
 
 /** This class implements the AY-3-8910 sound chip.
   * Only the AY-3-8910 is emulated, no surrounding hardware,
   * use the class AY8910Periphery to connect peripherals.
   */
 class AY8910 final : public ResampledSoundDevice
+                   , public AY8910RegWriteSubject
 {
 public:
 	enum class Type : uint8_t { AY8910, YM2149 };
