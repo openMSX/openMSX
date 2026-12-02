@@ -46,6 +46,7 @@ public:
 	void writeRegister(unsigned reg, uint8_t value, EmuTime time);
 	void reset(EmuTime time);
 	void setClockFrequency(float frequency, EmuTime time);
+	[[nodiscard]] float getClockFrequency() const { return outputFreq * 8.0f; }
 
 	template<typename Archive>
 	void serialize(Archive& ar, unsigned version);
