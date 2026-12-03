@@ -10,6 +10,7 @@
 #include "serialize.hh"
 
 #include "cstd.hh"
+#include "enumerate.hh"
 #include "narrow.hh"
 #include "outer.hh"
 
@@ -77,10 +78,11 @@ static constexpr static_string_view typeDescription(YM2413::Type type)
 	                                     : static_string_view("MSX-MUSIC");
 }
 
-YM2413::YM2413(const std::string& name_, const DeviceConfig& config, Type type, Output output)
-	: ResampledSoundDevice(config.getMotherBoard(), name_, typeDescription(type), 9 + 5, INPUT_RATE, output)
-	, core(createCore(config, type))
-	, debuggable(config.getMotherBoard(), getName(), typeDescription(type))
+YM2413::YM2413(const std::string& name_, const DeviceConfig& config, Type type_, Output output)
+	: ResampledSoundDevice(config.getMotherBoard(), name_, typeDescription(type_), 9 + 5, INPUT_RATE, output)
+	, core(createCore(config, type_))
+	, type(type_)
+	, debuggable(config.getMotherBoard(), getName(), typeDescription(type_))
 {
 	registerSound(config);
 }
@@ -94,6 +96,9 @@ void YM2413::reset(EmuTime time)
 {
 	updateStream(time);
 	core->reset();
+	for (auto [reg, value] : enumerate(core->peekRegs())) {
+		notify(uint8_t(reg), value, time);
+	}
 }
 
 void YM2413::writePort(bool port, uint8_t value, EmuTime time)
@@ -107,12 +112,20 @@ void YM2413::writePort(bool port, uint8_t value, EmuTime time)
 	assert(offset < 18);
 
 	core->writePort(port, value, offset);
+
+	if (port == 0) {
+		// The Y8960 also has the registers 0x40..0x48.
+		latch = (type == Type::Y8960) ? value : (value & 0x3F);
+	} else {
+		notify(latch, value, time);
+	}
 }
 
 void YM2413::pokeReg(uint8_t reg, uint8_t value, EmuTime time)
 {
 	updateStream(time);
 	core->pokeReg(reg, value);
+	notify(reg, value, time);
 }
 
 std::span<const uint8_t, 64> YM2413::peekRegs() const
@@ -138,10 +151,15 @@ float YM2413::getAmplificationFactorImpl() const
 }
 
 
+// version 1: initial version
+// version 2: added 'latch'
 template<typename Archive>
-void YM2413::serialize(Archive& ar, unsigned /*version*/)
+void YM2413::serialize(Archive& ar, unsigned version)
 {
 	ar.serializePolymorphic("ym2413", *core);
+	if (ar.versionAtLeast(version, 2)) {
+		ar.serialize("latch", latch);
+	}
 }
 INSTANTIATE_SERIALIZE_METHODS(YM2413);
 
