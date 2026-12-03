@@ -17,6 +17,10 @@ class ImGuiMsxMusicViewer final : public ImGuiPart
 {
 public:
 	explicit ImGuiMsxMusicViewer(ImGuiManager& manager);
+
+	[[nodiscard]] zstring_view iniName() const override { return "MSX-Music viewer"; }
+	void save(ImGuiTextBuffer& buf) override;
+	void loadLine(std::string_view name, zstring_view value) override;
 	void paint(MSXMotherBoard* motherBoard) override;
 
 private:
@@ -69,6 +73,10 @@ public:
 	bool show = false;
 
 private:
+	static constexpr auto persistentElements = std::tuple{
+		PersistentElement{"show", &ImGuiMsxMusicViewer::show}
+	};
+
 	std::map<std::string, ChipState, std::less<>> chips;
 };
 

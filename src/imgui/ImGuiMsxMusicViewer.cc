@@ -20,6 +20,16 @@ ImGuiMsxMusicViewer::ImGuiMsxMusicViewer(ImGuiManager& manager_)
 {
 }
 
+void ImGuiMsxMusicViewer::save(ImGuiTextBuffer& buf)
+{
+	savePersistent(buf, *this, persistentElements);
+}
+
+void ImGuiMsxMusicViewer::loadLine(std::string_view name, zstring_view value)
+{
+	loadOnePersistent(name, value, *this, persistentElements);
+}
+
 bool ImGuiMsxMusicViewer::match(const HoverList& list, Hovers hovers)
 {
 	return std::ranges::any_of(list, [&](Hovers h){ return hovers.match(h); });

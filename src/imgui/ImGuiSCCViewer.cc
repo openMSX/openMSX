@@ -15,6 +15,16 @@ ImGuiSCCViewer::ImGuiSCCViewer(ImGuiManager& manager_)
 {
 }
 
+void ImGuiSCCViewer::save(ImGuiTextBuffer& buf)
+{
+	savePersistent(buf, *this, persistentElements);
+}
+
+void ImGuiSCCViewer::loadLine(std::string_view name, zstring_view value)
+{
+	loadOnePersistent(name, value, *this, persistentElements);
+}
+
 static void paintSCC(const SCC& scc)
 {
 	im::TreeNode(scc.getName().c_str(), ImGuiTreeNodeFlags_DefaultOpen, [&] {
