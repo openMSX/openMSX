@@ -21,7 +21,7 @@
       <ROM id="C-BIOS Main ROM JP">
         <mem base="0x0000" size="0x8000"/>
         <rom>
-          <sha1>a606818e966b4be92ae23331f05b39493511309a</sha1>
+          <sha1>dadbf537c9a2dcca654bcf2dfa51fc65fbf56f27</sha1>
           <filename>cbios_main_msx2_jp.rom</filename>
         </rom>
       </ROM>
@@ -29,7 +29,7 @@
       <ROM id="C-BIOS Logo ROM">
         <mem base="0x8000" size="0x4000"/>
         <rom>
-          <sha1>d293cf2d50ac057bea93701a7d3f0a5505cc7dfd</sha1>
+          <sha1>273151192734ca15b283a5496815b1433584a04b</sha1>
           <filename>cbios_logo_msx2.rom</filename>
         </rom>
       </ROM>
@@ -45,7 +45,7 @@
         <ROM id="C-BIOS Sub ROM">
           <mem base="0x0000" size="0x4000"/>
           <rom>
-            <sha1>1e0e312e072c409b23abbbe24806e6b59b303ade</sha1>
+            <sha1>92158390accc6706516f5156960d22f889455143</sha1>
             <filename>cbios_sub.rom</filename>
           </rom>
         </ROM>

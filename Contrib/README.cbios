@@ -1,8 +1,9 @@
-C-BIOS 0.32
+C-BIOS 0.33
 ===========
 
 This software is a substitute BIOS which is can be used for running MSX
-emulators. It currently supports only execution of cartridge image ("ROMs").
+emulators. It runs cartridge images ("ROMs"), and on the machines with a disk
+drive it boots MSX-DOS 1 from disk.
 Before you use it, you should read and accept the license (see below).
 
 On the C-BIOS web site, you can download newer versions, download the source
@@ -20,7 +21,7 @@ Copyright (c) 2004-2006,2008-2010 Maarten ter Huurne.  All rights reserved.
 Copyright (c) 2004-2006,2008-2011 Albert Beevendorp.  All rights reserved.
 Copyright (c) 2004-2005 Patrick van Arkel.  All rights reserved.
 Copyright (c) 2004,2010-2011 Manuel Bilderbeek.  All rights reserved.
-Copyright (c) 2004-2006 Joost Yervante Damad.  All rights reserved.
+Copyright (c) 2004-2006,2026 Joost Yervante Damad.  All rights reserved.
 Copyright (c) 2004-2006 Jussi Pitkänen.  All rights reserved.
 Copyright (c) 2004-2007 Eric Boon.  All rights reserved.
 
@@ -229,10 +230,20 @@ ver 0.31  2026-11-11(CET) "rodent infestation"
           * More BIOS fixes; see CHANGELOG.md for the full list
 ver 0.31a 2026-11-12(CET)
           * openMSX configs: connect the PSG as in openMSX 19 and newer
-ver 0.32  2026-11-22(CET)
-          * Cassette support: TAPION/TAPIN/TAPOON/TAPOUT read and write
-            tapes at 1200 and 2400 baud, and STMOTR controls the motor
-          * Function key line, BEEP and background PLAY music
+ver 0.32  2026-11-22(CET) "rustic plastic"
+          * Cassette tape: reading and writing (1200 and 2400 baud)
+          * Background music: PLAY's queued music plays from the timer
+            interrupt; BEEP sounds
+          * The function keys type their texts, and the function key line
+            is drawn
+          * More BIOS fixes, measured against real MSX machines and
+            checked by zerobas's test suite; see CHANGELOG.md for the full
+            list
+ver 0.33  2026-12-03(CET) "purring rust"
+          * Disk drive: zerobas's disk ROM boots MSX-DOS 1, and a
+            C-BIOS_*_DISK openMSX machine sits beside each of the 12
+            others; there is no Disk BASIC
+          * The boot leaves the memory layout a disk ROM expects
           * More BIOS fixes; see CHANGELOG.md for the full list
 
 Special Thanks

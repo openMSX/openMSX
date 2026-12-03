@@ -199,9 +199,9 @@ or download it directly from the
 
 <p>
 C-BIOS can be used to run most MSX1, MSX2 and MSX2+ cartridge-based games.
-It does not include support for MSX-BASIC or disk drives yet, 
-so software that comes on tape, disk or any other media than ROM cartridges
-will not run on standard openMSX C-BIOS machines.
+It does not include MSX-BASIC, so software that comes on tape or needs
+(Disk) BASIC will not run on openMSX C-BIOS machines.
+The machines with a disk drive (see below) do boot MSX-DOS 1 from a disk.
 </p>
 
 <p>
@@ -217,6 +217,9 @@ mentioned machines have a US English (international) keyboard layout and
 character set and run at 60Hz (like NTSC) interrupt frequency. Since C-BIOS
 0.25, some localized versions are also available: Japanese, European (like US,
 but 50Hz), and Brazilian. You can easily recognize them.
+Since C-BIOS 0.33, each of these machines also has a variant with a disk
+drive, which has <code>_DISK</code> at the end of its name, for example
+<code>C-BIOS_MSX2+_DISK</code>.
 </p>
 
 <p>

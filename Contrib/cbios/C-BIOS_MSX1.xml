@@ -19,7 +19,7 @@
       <ROM id="C-BIOS Main ROM">
         <mem base="0x0000" size="0x8000"/>
         <rom>
-          <sha1>a368d90318e6e77750c4a30bd6bccb19c15ce99a</sha1>
+          <sha1>467bb2521eb227f49524b5b4889abd22f38f861e</sha1>
           <filename>cbios_main_msx1.rom</filename>
         </rom>
       </ROM>
@@ -27,7 +27,7 @@
       <ROM id="C-BIOS Logo ROM">
         <mem base="0x8000" size="0x4000"/>
         <rom>
-          <sha1>427e9f97c0db5648a591506c764c6d233ad4719d</sha1>
+          <sha1>2e46b95095c150e74606a55c841cfbaef26929dd</sha1>
           <filename>cbios_logo_msx1.rom</filename>
         </rom>
       </ROM>
