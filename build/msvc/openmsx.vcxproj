@@ -699,6 +699,7 @@
     <ClCompile Include="$(OpenMSXSrcDir)\sound\EmuTimer.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\sound\KeyClick.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\sound\Mixer.cc" />
+    <ClCompile Include="$(OpenMSXSrcDir)\sound\MidiConvert.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\sound\MSXMakoto.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\sound\YM2608.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\sound\MSXAudio.cc" />
@@ -1351,6 +1352,7 @@
     <None Include="$(OpenMSXSrcDir)\sound\EmuTimer.hh" />
     <None Include="$(OpenMSXSrcDir)\sound\KeyClick.hh" />
     <None Include="$(OpenMSXSrcDir)\sound\Mixer.hh" />
+    <None Include="$(OpenMSXSrcDir)\sound\MidiConvert.hh" />
     <None Include="$(OpenMSXSrcDir)\sound\MSXAudio.hh" />
     <None Include="$(OpenMSXSrcDir)\sound\MSXFmPac.hh" />
     <None Include="$(OpenMSXSrcDir)\sound\MSXMixer.hh" />
