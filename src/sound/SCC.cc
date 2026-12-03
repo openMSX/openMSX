@@ -160,6 +160,9 @@ void SCC::powerUp(EmuTime time)
 	for (auto& w1 : wave) {
 		std::ranges::fill(w1, ~0);
 	}
+	for (auto i : xrange(5 * 32)) {
+		notify(uint8_t(i), 0xFF, time);
+	}
 	// Initialize volume (initialize this before period)
 	for (auto i : xrange(5)) {
 		setFreqVol(i + 10, 15, time);
@@ -174,14 +177,14 @@ void SCC::powerUp(EmuTime time)
 	}
 }
 
-void SCC::reset(EmuTime /*time*/)
+void SCC::reset(EmuTime time)
 {
 	if (currentMode != Mode::Real) {
 		setMode(Mode::Compatible);
 	}
 
-	setDeformRegHelper(0);
-	ch_enable = 0;
+	setDeformRegHelper(0, time);
+	setFreqVol(0x0F, 0, time); // ch_enable = 0
 }
 
 void SCC::setMode(Mode newMode)
@@ -266,6 +269,22 @@ uint8_t SCC::readWave(unsigned channel, unsigned address, EmuTime time) const
 }
 
 
+uint8_t SCC::debugRead(unsigned address, EmuTime time) const
+{
+	if (address < 0xA0) {
+		// read wave form 1..5
+		return readWave(address >> 5, address, time);
+	} else if (address < 0xC0) {
+		// freq volume block
+		return getFreqVol(address);
+	} else if (address < 0xE0) {
+		// peek deformation register
+		return deformValue;
+	} else {
+		return 0xFF;
+	}
+}
+
 uint8_t SCC::getFreqVol(unsigned address) const
 {
 	address &= 0x0F;
@@ -294,7 +313,7 @@ void SCC::writeMem(uint8_t address, uint8_t value, EmuTime time)
 	case Mode::Real:
 		if (address < 0x80) {
 			// 0x00..0x7F : write wave form 1..4
-			writeWave(address >> 5, address, value);
+			writeWave(address >> 5, address, value, time);
 		} else if (address < 0xA0) {
 			// 0x80..0x9F : freq volume block
 			setFreqVol(address, value, time);
@@ -308,7 +327,7 @@ void SCC::writeMem(uint8_t address, uint8_t value, EmuTime time)
 	case Mode::Compatible:
 		if (address < 0x80) {
 			// 0x00..0x7F : write wave form 1..4
-			writeWave(address >> 5, address, value);
+			writeWave(address >> 5, address, value, time);
 		} else if (address < 0xA0) {
 			// 0x80..0x9F : freq volume block
 			setFreqVol(address, value, time);
@@ -324,7 +343,7 @@ void SCC::writeMem(uint8_t address, uint8_t value, EmuTime time)
 	case Mode::Plus:
 		if (address < 0xA0) {
 			// 0x00..0x9F : write wave form 1..5
-			writeWave(address >> 5, address, value);
+			writeWave(address >> 5, address, value, time);
 		} else if (address < 0xC0) {
 			// 0xA0..0xBF : freq volume block
 			setFreqVol(address, value, time);
@@ -353,7 +372,7 @@ static constexpr float adjust(int8_t wav, uint8_t vol)
 	return float((int(wav) * vol) >> 4);
 }
 
-void SCC::writeWave(unsigned channel, unsigned address, uint8_t value)
+void SCC::writeWave(unsigned channel, unsigned address, uint8_t value, EmuTime time)
 {
 	// write to channel 5 only possible in SCC+ mode
 	assert(channel < 5);
@@ -364,10 +383,12 @@ void SCC::writeWave(unsigned channel, unsigned address, uint8_t value)
 		auto sValue = narrow_cast<int8_t>(value);
 		wave[channel][p] = sValue;
 		volAdjustedWave[channel][p] = adjust(sValue, volume[channel]);
+		notify(uint8_t(32 * channel + p), value, time);
 		if ((currentMode != Mode::Plus) && (channel == 3)) {
 			// copy waveform 4 -> waveform 5
 			wave[4][p] = wave[3][p];
 			volAdjustedWave[4][p] = adjust(sValue, volume[4]);
+			notify(uint8_t(32 * 4 + p), value, time);
 		}
 	}
 }
@@ -413,6 +434,7 @@ void SCC::setFreqVol(unsigned address, uint8_t value, EmuTime time)
 		// change enable-bits
 		ch_enable = value;
 	}
+	notify(uint8_t(0xA0 + address), getFreqVol(address), time);
 }
 
 void SCC::setDeformReg(uint8_t value, EmuTime time)
@@ -421,10 +443,10 @@ void SCC::setDeformReg(uint8_t value, EmuTime time)
 		return;
 	}
 	deformTimer.advance(time);
-	setDeformRegHelper(value);
+	setDeformRegHelper(value, time);
 }
 
-void SCC::setDeformRegHelper(uint8_t value)
+void SCC::setDeformRegHelper(uint8_t value, EmuTime time)
 {
 	deformValue = value;
 	if (currentMode != Mode::Real) {
@@ -462,6 +484,7 @@ void SCC::setDeformRegHelper(uint8_t value)
 	default:
 		UNREACHABLE;
 	}
+	notify(0xC0, deformValue, time);
 }
 
 void SCC::generateChannels(std::span<float*> bufs, unsigned num)
@@ -512,18 +535,7 @@ SCC::Debuggable::Debuggable(MSXMotherBoard& motherBoard_, const std::string& nam
 uint8_t SCC::Debuggable::read(unsigned address, EmuTime time)
 {
 	const auto& scc = OUTER(SCC, debuggable);
-	if (address < 0xA0) {
-		// read wave form 1..5
-		return scc.readWave(address >> 5, address, time);
-	} else if (address < 0xC0) {
-		// freq volume block
-		return scc.getFreqVol(address);
-	} else if (address < 0xE0) {
-		// peek deformation register
-		return scc.deformValue;
-	} else {
-		return 0xFF;
-	}
+	return scc.debugRead(address, time);
 }
 
 void SCC::Debuggable::write(unsigned address, uint8_t value, EmuTime time)
@@ -539,7 +551,7 @@ void SCC::Debuggable::write(unsigned address, uint8_t value, EmuTime time)
 			channel = 3;
 		}
 		scc.updateStream(time);
-		scc.writeWave(channel, address, value);
+		scc.writeWave(channel, address, value, time);
 	} else if (address < 0xC0) {
 		// freq volume block
 		scc.setFreqVol(address, value, time);
@@ -586,15 +598,16 @@ void SCC::serialize(Archive& ar, unsigned /*version*/)
 			}
 		}
 
+		// Don't use current time, but instead use deformTimer, to
+		// avoid changing the value of deformTimer.
+		EmuTime time = deformTimer.getTime();
+
 		// recalculate rotate[5] and readOnly[5]
-		setDeformRegHelper(deformValue);
+		setDeformRegHelper(deformValue, time);
 
 		// recalculate incr[5] and period[5]
 		//  this also (possibly) changes count[5], pos[5] and out[5]
 		//  as an unwanted side-effect, so (de)serialize those later
-		// Don't use current time, but instead use deformTimer, to
-		// avoid changing the value of deformTimer.
-		EmuTime time = deformTimer.getTime();
 		for (auto channel : xrange(5)) {
 			unsigned per = orgPeriod[channel];
 			setFreqVol(2 * channel + 0, (per & 0x0FF) >> 0, time);

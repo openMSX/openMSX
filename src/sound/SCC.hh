@@ -5,13 +5,34 @@
 
 #include "Clock.hh"
 #include "SimpleDebuggable.hh"
+#include "Subject.hh"
 
 #include <array>
 #include <cstdint>
 
 namespace openmsx {
 
+class SCC;
+
+/** Observers get notified of every register write (also the ones that are the
+  * result of a reset or of a read of the deformation register). The
+  * notification is sent after the write is processed. The registers have the
+  * same layout in all modes, the one of the SCC+ (also used by debugRead()):
+  *   0x00..0x9F  wave forms of channel 1..5 (32 bytes each)
+  *   0xA0..0xA9  frequency (2 bytes per channel)
+  *   0xAA..0xAE  volume
+  *   0xAF        channel enable
+  *   0xC0        deformation register
+  * The value is the new content of the register (e.g. only the lower 4 bits of
+  * a volume). Writes to a read-only wave form are not reported. In the modes
+  * other than SCC+, channel 4 and 5 share their wave form: a write to it is
+  * reported for both channels.
+  */
+using SCCRegWriteSubject  = Subject <SCC, uint8_t /*reg*/, uint8_t /*value*/, EmuTime /*time*/>;
+using SCCRegWriteObserver = Observer<SCC, uint8_t /*reg*/, uint8_t /*value*/, EmuTime /*time*/>;
+
 class SCC final : public ResampledSoundDevice
+              , public SCCRegWriteSubject
 {
 public:
 	enum class Mode : uint8_t {Real, Compatible, Plus};
@@ -30,6 +51,9 @@ public:
 
 	// public getters for classes interested to show SCC data
 	[[nodiscard]] const std::array<std::array<int8_t, 32>, 5>& getWaveData() const { return wave; }
+	/** Read a register (0x00..0xFF) in the SCC+ layout, without side effects.
+	  * This is what the debugger shows. */
+	[[nodiscard]] uint8_t debugRead(unsigned address, EmuTime time) const;
 
 	template<typename Archive>
 	void serialize(Archive& ar, unsigned version);
@@ -40,9 +64,9 @@ private:
 	void generateChannels(std::span<float*> bufs, unsigned num) override;
 
 	[[nodiscard]] uint8_t readWave(unsigned channel, unsigned address, EmuTime time) const;
-	void writeWave(unsigned channel, unsigned address, uint8_t value);
+	void writeWave(unsigned channel, unsigned address, uint8_t value, EmuTime time);
 	void setDeformReg(uint8_t value, EmuTime time);
-	void setDeformRegHelper(uint8_t value);
+	void setDeformRegHelper(uint8_t value, EmuTime time);
 	void setFreqVol(unsigned address, uint8_t value, EmuTime time);
 	[[nodiscard]] uint8_t getFreqVol(unsigned address) const;
 
