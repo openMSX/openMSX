@@ -19,6 +19,8 @@ class Scheduler;
 class CommandController;
 class EventDistributor;
 class MSXEventDistributor;
+class MSXMotherBoard;
+class BooleanSetting;
 class ReverseManager;
 
 /** This class is responsible for translating host events into MSX events.
@@ -31,6 +33,7 @@ public:
 	EventDelay(Scheduler& scheduler, CommandController& commandController,
 	           EventDistributor& eventDistributor,
 	           MSXEventDistributor& msxEventDistributor,
+	           MSXMotherBoard& motherBoard,
 	           ReverseManager& reverseManager);
 	~EventDelay();
 
@@ -47,6 +50,8 @@ private:
 private:
 	EventDistributor& eventDistributor;
 	MSXEventDistributor& msxEventDistributor;
+	const MSXMotherBoard& motherBoard;
+	const BooleanSetting& pauseSetting;
 
 	std::vector<Event> toBeScheduledEvents;
 	std::deque<Event> scheduledEvents;
