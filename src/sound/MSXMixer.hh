@@ -8,6 +8,7 @@
 #include "Schedulable.hh"
 
 #include "Observer.hh"
+#include "Subject.hh"
 #include "dynarray.hh"
 
 #include <memory>
@@ -29,7 +30,15 @@ class BooleanSetting;
 class Setting;
 class AviRecorder;
 
-class MSXMixer final : private Schedulable, private Observer<Setting>
+/** Observers get notified when a sound device is added (registerSound()) or
+  * removed (unregisterSound()). Usually this happens in the constructor or the
+  * destructor of the device.
+  */
+using SoundDeviceSubject  = Subject <MSXMixer, SoundDevice& /*device*/, bool /*added*/>;
+using SoundDeviceObserver = Observer<MSXMixer, SoundDevice& /*device*/, bool /*added*/>;
+
+class MSXMixer final : public SoundDeviceSubject
+                     , private Schedulable, private Observer<Setting>
                      , private Observer<SpeedManager>
                      , private Observer<ThrottleManager>
 {

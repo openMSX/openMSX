@@ -114,6 +114,7 @@ void MSXMixer::registerSound(SoundDevice& device, float volume,
 	updateVolumeParams(i);
 
 	commandController.getCliComm().update(CliComm::UpdateType::SOUND_DEVICE, device.getName(), "add");
+	notify(device, true);
 }
 
 void MSXMixer::unregisterSound(SoundDevice& device)
@@ -127,6 +128,7 @@ void MSXMixer::unregisterSound(SoundDevice& device)
 	}
 	move_pop_back(infos, it);
 	commandController.getCliComm().update(CliComm::UpdateType::SOUND_DEVICE, device.getName(), "remove");
+	notify(device, false);
 }
 
 void MSXMixer::setSynchronousMode(bool synchronous)

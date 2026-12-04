@@ -5,6 +5,8 @@
 
 #include "EmuTime.hh"
 #include "SimpleDebuggable.hh"
+#include "Subject.hh"
+#include "serialize_meta.hh"
 
 #include <cstdint>
 #include <memory>
@@ -13,9 +15,19 @@
 
 namespace openmsx {
 
+class YM2413;
 class YM2413Core;
 
+/** Observers get notified of every register write (also the ones that are the
+  * result of a reset). The notification is sent after the write is processed.
+  * The register is 0x00..0x3F. A Y8960 also has the registers 0x40..0x48:
+  * there the register is the full value that was written to the address port.
+  */
+using YM2413RegWriteSubject  = Subject <YM2413, uint8_t /*reg*/, uint8_t /*value*/, EmuTime /*time*/>;
+using YM2413RegWriteObserver = Observer<YM2413, uint8_t /*reg*/, uint8_t /*value*/, EmuTime /*time*/>;
+
 class YM2413 final : public ResampledSoundDevice
+                   , public YM2413RegWriteSubject
 {
 public:
 	/** YM2413: the MSX-MUSIC chip, with the core the config asks for.
@@ -44,6 +56,8 @@ private:
 
 private:
 	const std::unique_ptr<YM2413Core> core;
+	const Type type;
+	uint8_t latch = 0; // the register selected via the address port
 
 	struct Debuggable final : SimpleDebuggable {
 		Debuggable(MSXMotherBoard& motherBoard, const std::string& name,
@@ -52,6 +66,7 @@ private:
 		void write(unsigned address, uint8_t value, EmuTime time) override;
 	} debuggable;
 };
+SERIALIZE_CLASS_VERSION(YM2413, 2);
 
 } // namespace openmsx
 
