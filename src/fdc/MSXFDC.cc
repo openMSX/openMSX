@@ -18,7 +18,8 @@ namespace openmsx {
 
 MSXFDC::MSXFDC(DeviceConfig& config, const std::string& romId, bool needROM,
                DiskDrive::TrackMode trackMode,
-               bool missingDriveWriteProtected)
+               bool missingDriveWriteProtected,
+               std::function<void(EmuTime)> indexCallback)
 	: MSXDevice(config)
 	, rom(needROM
 		? std::optional<Rom>(std::in_place, getName() + " ROM", "rom", config, romId)
@@ -48,7 +49,8 @@ MSXFDC::MSXFDC(DeviceConfig& config, const std::string& romId, bool needROM,
 	for (/**/; i < numDrives; ++i) {
 		drives[i] = std::make_unique<RealDrive>(
 			getMotherBoard(), motorTimeout, signalsNeedMotorOn,
-			!singleSided, narrow<unsigned>(nominalTracks), trackMode);
+			!singleSided, narrow<unsigned>(nominalTracks), trackMode,
+			indexCallback);
 	}
 	for (/**/; i < 4; ++i) {
 		drives[i] = std::make_unique<DummyDrive>(missingDriveWriteProtected);

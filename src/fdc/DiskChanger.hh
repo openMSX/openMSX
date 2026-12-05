@@ -47,7 +47,8 @@ public:
 	            bool createCmd = true,
 	            bool doubleSidedDrive = true,
 	            unsigned nominalTracks = 80,
-	            std::function<void()> preChangeCallback = {});
+	            std::function<void()> preChangeCallback = {},
+	            std::function<void(EmuTime)> postChangeCallback = {});
 	DiskChanger(Reactor& reactor,
 	            std::string driveName); // for virtual_drive
 	~DiskChanger() override;
@@ -95,6 +96,7 @@ private:
 	StateChangeDistributor* stateChangeDistributor;
 	Scheduler* scheduler;
 	std::function<void()> preChangeCallback;
+	std::function<void(EmuTime)> postChangeCallback;
 
 	const std::string driveName;
 	std::unique_ptr<Disk> disk;

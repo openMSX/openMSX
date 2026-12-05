@@ -13,6 +13,7 @@
 #include "outer.hh"
 
 #include <bitset>
+#include <functional>
 #include <optional>
 
 namespace openmsx {
@@ -27,9 +28,14 @@ public:
 	static std::shared_ptr<DrivesInUse> getDrivesInUse(MSXMotherBoard& motherBoard);
 
 public:
+	/** @param indexCallback Called when the index pulses may have started
+	  *        or stopped (motor started or stopped, setMotor() called, disk
+	  *        inserted or ejected), with the moment of that change.
+	  */
 	RealDrive(MSXMotherBoard& motherBoard, EmuDuration motorTimeout,
 	          bool signalsNeedMotorOn, bool doubleSided, unsigned nominalTracks,
-	          DiskDrive::TrackMode trackMode);
+	          DiskDrive::TrackMode trackMode,
+	          std::function<void(EmuTime)> indexCallback = {});
 	~RealDrive() override;
 
 	// DiskDrive interface
@@ -117,6 +123,7 @@ private:
 	const DiskDrive::TrackMode trackMode;
 
 	std::shared_ptr<DrivesInUse> drivesInUse;
+	std::function<void(EmuTime)> indexCallback;
 
 	RawTrack track;
 	bool trackValid = false;

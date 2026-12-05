@@ -39,12 +39,14 @@ DiskChanger::DiskChanger(MSXMotherBoard& board,
                          bool createCmd,
                          bool doubleSidedDrive_,
                          unsigned nominalTracks_,
-                         std::function<void()> preChangeCallback_)
+                         std::function<void()> preChangeCallback_,
+                         std::function<void(EmuTime)> postChangeCallback_)
 	: reactor(board.getReactor())
 	, controller(board.getCommandController())
 	, stateChangeDistributor(&board.getStateChangeDistributor())
 	, scheduler(&board.getScheduler())
 	, preChangeCallback(std::move(preChangeCallback_))
+	, postChangeCallback(std::move(postChangeCallback_))
 	, driveName(std::move(driveName_))
 	, doubleSidedDrive(doubleSidedDrive_)
 	, nominalTracks(nominalTracks_)
@@ -131,7 +133,10 @@ void DiskChanger::signalStateChange(const StateChange& event)
 	const auto* commandEvent = std::get_if<MSXCommandEvent>(&event);
 	if (!commandEvent) return;
 
-	execute(commandEvent->getTokens());
+	const auto& tokens = commandEvent->getTokens();
+	if (tokens[0] != getDriveName()) return;
+	execute(tokens);
+	if (postChangeCallback) postChangeCallback(commandEvent->getTime());
 }
 
 void DiskChanger::execute(std::span<const TclObject> tokens)

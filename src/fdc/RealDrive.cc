@@ -30,7 +30,8 @@ std::shared_ptr<RealDrive::DrivesInUse> RealDrive::getDrivesInUse(MSXMotherBoard
 
 RealDrive::RealDrive(MSXMotherBoard& motherBoard_, EmuDuration motorTimeout_,
                      bool signalsNeedMotorOn_, bool doubleSided, unsigned nominalTracks,
-                     DiskDrive::TrackMode trackMode_)
+                     DiskDrive::TrackMode trackMode_,
+                     std::function<void(EmuTime)> indexCallback_)
 	: syncLoadingTimeout(motherBoard_.getScheduler())
 	, syncMotorTimeout  (motherBoard_.getScheduler())
 	, motherBoard(motherBoard_)
@@ -41,6 +42,7 @@ RealDrive::RealDrive(MSXMotherBoard& motherBoard_, EmuDuration motorTimeout_,
 	, doubleSizedDrive(doubleSided)
 	, signalsNeedMotorOn(signalsNeedMotorOn_)
 	, trackMode(trackMode_)
+	, indexCallback(std::move(indexCallback_))
 {
 	drivesInUse = getDrivesInUse(motherBoard);
 
@@ -58,7 +60,8 @@ RealDrive::RealDrive(MSXMotherBoard& motherBoard_, EmuDuration motorTimeout_,
 	}
 	motherBoard.getMSXCliComm().update(CliComm::UpdateType::HARDWARE, driveName, "add");
 	changer.emplace(motherBoard, driveName, true, doubleSizedDrive, nominalTracks,
-	                [this]() { invalidateTrack(); });
+	                [this]() { invalidateTrack(); },
+	                indexCallback);
 	motherBoard.registerMediaProvider(changer->getDriveName(), *this);
 }
 
@@ -69,6 +72,7 @@ RealDrive::~RealDrive()
 	} catch (MSXException&) {
 		// ignore
 	}
+	indexCallback = {}; // the FDC may already be destroyed
 	doSetMotor(false, getCurrentTime()); // to send LED event
 
 	motherBoard.unregisterMediaProvider(*this);
@@ -263,6 +267,11 @@ bool RealDrive::isTrack00() const
 
 void RealDrive::setMotor(bool status, EmuTime time)
 {
+	// This drive may have just been selected, so the index pulses of its
+	// (possibly still spinning) motor may now reach the FDC. Starting and
+	// stopping the motor itself is reported by doSetMotor().
+	if (indexCallback) indexCallback(time);
+
 	// If status = true, motor is immediately turned on. If status = false,
 	// the motor is only turned off after some (configurable) amount of
 	// time (can be zero). Let's call the last passed status parameter the
@@ -345,6 +354,7 @@ void RealDrive::doSetMotor(bool status, EmuTime time)
 	startAngle = getCurrentAngle(time);
 	motorStatus = status;
 	motorTimer.advance(time);
+	if (indexCallback) indexCallback(time);
 
 	// TODO The following is a hack to emulate the drive LED behaviour.
 	//      This should be moved to the FDC mapping code.
