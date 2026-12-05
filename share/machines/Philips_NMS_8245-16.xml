@@ -102,6 +102,7 @@
       <secondary slot="3">
         <WD2793 id="Memory Mapped FDC">
           <connectionstyle>Philips</connectionstyle>
+          <ready>always</ready> <!-- READY of the WD2793 tied to +5V (service manual NMS 8245/00/16) -->
           <mem base="0x4000" size="0x8000"/>
           <!-- Verified on real 8245: rom only visible in page1, FDC registers
                in both page 1 and 2. This is different from a 8250! -->
