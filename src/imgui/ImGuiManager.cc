@@ -414,10 +414,14 @@ void ImGuiManager::updateMouseCapture()
 
 std::string ImGuiManager::getMouseCaptureHint() const
 {
+	const auto& hotKey = reactor.getHotKey();
 	std::vector<std::string> names;
-	for (const auto& info : reactor.getHotKey().getLayerBindings(
-			InputEventGenerator::MOUSE_CAPTURE_LAYER)) {
+	for (const auto& info : hotKey.getLayerBindings(InputEventGenerator::MOUSE_CAPTURE_LAYER)) {
 		if (info.command == "escape_grab") names.push_back(getBindingName(info.event));
+	}
+	// pausing also releases the mouse
+	if (auto pause = getShortCutForCommand(hotKey, "toggle pause"); !pause.empty()) {
+		names.emplace_back(pause);
 	}
 	if (names.empty()) return "Mouse captured";
 	std::string result = "Mouse captured: ";
