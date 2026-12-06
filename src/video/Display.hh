@@ -89,7 +89,7 @@ public:
 	[[nodiscard]] gl::ivec2 getWindowSize() const;
 
 	/** While there are requests, the host mouse cursor is shown as a
-	  * crosshair (also in fullscreen/grab mode), e.g. while a light gun is
+	  * crosshair, e.g. while a light gun is
 	  * plugged in. Every request must be released again. */
 	void requestCrosshairCursor();
 	void releaseCrosshairCursor();
