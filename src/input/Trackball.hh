@@ -38,6 +38,7 @@ private:
 	// Pluggable
 	[[nodiscard]] zstring_view getName() const override;
 	[[nodiscard]] zstring_view getDescription() const override;
+	[[nodiscard]] HostMouse getHostMouse() const override { return HostMouse::RELATIVE; }
 	void plugHelper(Connector& connector, EmuTime time) override;
 	void unplugHelper(EmuTime time) override;
 

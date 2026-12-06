@@ -5,6 +5,8 @@
 
 #include "zstring_view.hh"
 
+#include <cstdint>
+
 namespace openmsx {
 
 class Connector;
@@ -48,6 +50,13 @@ public:
 	  * descriptive.
 	  */
 	[[nodiscard]] bool isPluggedIn() const { return getConnector() != nullptr; }
+
+	/** How this pluggable is controlled with the host mouse: not at all,
+	  * with its motion (like an MSX mouse), or with its position in the
+	  * MSX display (like a light gun).
+	  */
+	enum class HostMouse : uint8_t { NONE, RELATIVE, ABSOLUTE };
+	[[nodiscard]] virtual HostMouse getHostMouse() const { return HostMouse::NONE; }
 
 protected:
 	Pluggable();

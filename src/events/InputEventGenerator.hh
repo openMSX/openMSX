@@ -5,6 +5,7 @@
 #include "Command.hh"
 #include "EventListener.hh"
 #include "JoystickManager.hh"
+#include "Pluggable.hh"
 #include "ReadOnlySetting.hh"
 
 #include "SDLKey.hh"
@@ -46,9 +47,15 @@ public:
 
 	[[nodiscard]] BooleanSetting& getAutoMouseCapture() { return autoMouseCapture; }
 	[[nodiscard]] ReadOnlySetting& getMouseCaptureState() { return mouseCaptureState; }
-	[[nodiscard]] bool isMouseCaptureMode() const { return mouseCaptureMode; }
+	/** How a click in the MSX display captures the host mouse: not at
+	  * all, for its motion (relative mouse mode: the host pointer is
+	  * hidden and can't leave the window), or for its position (the host
+	  * pointer is confined to the window).
+	  */
+	[[nodiscard]] Pluggable::HostMouse getMouseCaptureMode() const { return mouseCaptureMode; }
+	[[nodiscard]] bool isMouseCaptureMode() const { return mouseCaptureMode != Pluggable::HostMouse::NONE; }
 	[[nodiscard]] bool isMouseCaptured() const { return mouseCaptured; }
-	void setMouseCaptureMode(bool enabled);
+	void setMouseCaptureMode(Pluggable::HostMouse mode);
 	[[nodiscard]] bool captureMouse();
 	void releaseMouse();
 
@@ -81,7 +88,7 @@ private:
 	BooleanSetting grabInput;
 	BooleanSetting autoMouseCapture;
 	ReadOnlySetting mouseCaptureState;
-	bool mouseCaptureMode = false;
+	Pluggable::HostMouse mouseCaptureMode = Pluggable::HostMouse::NONE;
 	bool mouseCaptured = false;
 
 	struct EscapeGrabCmd final : Command {
