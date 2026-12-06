@@ -37,11 +37,6 @@ public:
 	  */
 	void wait();
 
-	/** Input Grab on or off */
-	[[nodiscard]] BooleanSetting& getGrabInput() { return grabInput; }
-	/** Must be called when 'grabinput' or 'fullscreen' setting changes. */
-	void updateGrab(bool grab);
-
 	/** The input layer that is active while the mouse is captured. */
 	static constexpr std::string_view MOUSE_CAPTURE_LAYER = "mouse_capture";
 
@@ -69,14 +64,11 @@ public:
 
 	[[nodiscard]] JoystickManager& getJoystickManager() { return joystickManager; }
 
-	void initializeGrab() const;
-
 private:
 	void startTextInput();
 	void handle(SDL_Event& evt);
 	void handleKeyDown(SDL_KeyboardEvent key, uint32_t unicode);
 	void splitText(uint64_t timestamp, const char* utf8);
-	void setGrabInput(bool grab) const;
 	void updateMouseCaptureState();
 
 	// EventListener
@@ -85,7 +77,6 @@ private:
 	GlobalCommandController& commandController;
 	EventDistributor& eventDistributor;
 	JoystickManager joystickManager;
-	BooleanSetting grabInput;
 	BooleanSetting autoMouseCapture;
 	ReadOnlySetting mouseCaptureState;
 	Pluggable::HostMouse mouseCaptureMode = Pluggable::HostMouse::NONE;
@@ -96,12 +87,6 @@ private:
 		void execute(std::span<const TclObject> tokens, TclObject& result) override;
 		[[nodiscard]] std::string help(std::span<const TclObject> tokens) const override;
 	} escapeGrabCmd;
-
-	enum EscapeGrabState : uint8_t {
-		ESCAPE_GRAB_WAIT_CMD,
-		ESCAPE_GRAB_WAIT_LOST,
-		ESCAPE_GRAB_WAIT_GAIN
-	} escapeGrabState = ESCAPE_GRAB_WAIT_CMD;
 
 	// OsdControl
 	void setNewOsdControlButtonState(unsigned newState);
