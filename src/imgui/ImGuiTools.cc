@@ -102,7 +102,7 @@ void ImGuiTools::showMenu(MSXMotherBoard* motherBoard)
 
 		ImGui::MenuItem("Show virtual keyboard", nullptr, &manager.keyboard->show);
 		auto consoleShortCut = getShortCutForCommand(hotKey, "toggle console");
-		ImGui::MenuItem("Show console", consoleShortCut.c_str(), &manager.console->show);
+		ImGui::MenuItem("Show console", consoleShortCut.c_str(), &manager.console->show.open);
 		ImGui::MenuItem("Show message log", nullptr, &manager.messages->logWindow.open);
 		ImGui::Separator();
 
