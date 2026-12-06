@@ -1,13 +1,14 @@
 #include "DriveMultiplexer.hh"
 
 #include "serialize.hh"
+#include "unreachable.hh"
 
 namespace openmsx {
 
 DriveMultiplexer::DriveMultiplexer(std::span<std::unique_ptr<DiskDrive>, 4> drv,
                                    Wiring wiring)
 	: dummyDrive(wiring.missingDriveWriteProtected)
-	, readyFromMotor(wiring.readyFromMotor)
+	, ready(wiring.ready)
 {
 	drive[Drive::A] = drv[0].get();
 	drive[Drive::B] = drv[1].get();
@@ -29,8 +30,13 @@ void DriveMultiplexer::selectDrive(Drive num, EmuTime time)
 bool DriveMultiplexer::isDiskInserted() const
 {
 	// This is the READY signal towards the FDC.
-	if (readyFromMotor) return motor;
-	return drive[selected]->isDiskInserted();
+	switch (ready) {
+		using enum Wiring::Ready;
+		case DRIVE:  return drive[selected]->isDiskInserted();
+		case MOTOR:  return motor;
+		case ALWAYS: return true;
+	}
+	UNREACHABLE;
 }
 
 bool DriveMultiplexer::isDiskInserted(Drive num) const
