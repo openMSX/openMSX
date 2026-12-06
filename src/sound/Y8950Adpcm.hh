@@ -52,7 +52,7 @@ private:
 	void restart(PlayData& pd) const;
 
 	[[nodiscard]] bool isPlaying() const;
-	void writeData(uint8_t data);
+	void writeData(uint8_t data, EmuTime time);
 	[[nodiscard]] uint8_t peekReg(uint8_t rg) const;
 	[[nodiscard]] uint8_t readData();
 	[[nodiscard]] uint8_t peekData() const;
