@@ -394,21 +394,42 @@ void addCrosshair(ImDrawList* drawList, gl::vec2 center, gl::vec2 halfSize, ImU3
 	drawList->AddLine(center + gl::vec2{0.0f, zm1.y}, center + gl::vec2{0.0f, zm3.y}, color, thickness);
 }
 
+static std::string getKeyDownName(const KeyDownEvent& keyDown)
+{
+	auto modifiers = keyDown.getModifiers();
+	return strCat(
+		strCat_if(modifiers & SDL_KMOD_CTRL,  "CTRL+"),
+		strCat_if(modifiers & SDL_KMOD_SHIFT, "SHIFT+"),
+		strCat_if(modifiers & SDL_KMOD_ALT,   "ALT+"),
+		strCat_if(modifiers & SDL_KMOD_GUI,   "GUI+"),
+		SDLKey::toString(keyDown.getKeyCode()));
+}
+
 TemporaryString getShortCutForCommand(const HotKey& hotkey, std::string_view command)
 {
 	for (const auto& info : hotkey.getGlobalBindings()) {
 		if (info.command != command) continue;
 		if (const auto* keyDown = std::get_if<KeyDownEvent>(&info.event)) {
-			auto modifiers = keyDown->getModifiers();
-			return tmpStrCat(
-				strCat_if(modifiers & SDL_KMOD_CTRL,  "CTRL+"),
-				strCat_if(modifiers & SDL_KMOD_SHIFT, "SHIFT+"),
-				strCat_if(modifiers & SDL_KMOD_ALT,   "ALT+"),
-				strCat_if(modifiers & SDL_KMOD_GUI,   "GUI+"),
-				SDLKey::toString(keyDown->getKeyCode()));
+			return tmpStrCat(getKeyDownName(*keyDown));
 		}
 	}
 	return TemporaryString{};
+}
+
+std::string getBindingName(const Event& event)
+{
+	if (const auto* keyDown = std::get_if<KeyDownEvent>(&event)) {
+		return getKeyDownName(*keyDown);
+	}
+	if (const auto* button = std::get_if<MouseButtonDownEvent>(&event)) {
+		switch (button->getButton()) {
+			case SDL_BUTTON_LEFT:   return "left-click";
+			case SDL_BUTTON_MIDDLE: return "middle-click";
+			case SDL_BUTTON_RIGHT:  return "right-click";
+			default: break;
+		}
+	}
+	return toString(event);
 }
 
 [[nodiscard]] static std::string_view superName()

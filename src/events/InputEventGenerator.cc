@@ -4,6 +4,7 @@
 #include "EventDistributor.hh"
 #include "EventDelay.hh"
 #include "FileOperations.hh"
+#include "GlobalCommandController.hh"
 #include "GlobalSettings.hh"
 #include "IntegerSetting.hh"
 #include "MSXMotherBoard.hh"
@@ -20,9 +21,10 @@
 
 namespace openmsx {
 
-InputEventGenerator::InputEventGenerator(CommandController& commandController,
+InputEventGenerator::InputEventGenerator(GlobalCommandController& commandController_,
                                          EventDistributor& eventDistributor_)
-	: eventDistributor(eventDistributor_)
+	: commandController(commandController_)
+	, eventDistributor(eventDistributor_)
 	, joystickManager(eventDistributor.getReactor())
 	, grabInput(
 		commandController, "grabinput",
@@ -532,6 +534,7 @@ bool InputEventGenerator::captureMouse()
 	if (!window || SDL_GetKeyboardFocus() != window) return false;
 	if (!SDL_SetWindowRelativeMouseMode(window, true)) return false;
 	mouseCaptured = true;
+	commandController.getHotKey().activateLayer(std::string(MOUSE_CAPTURE_LAYER), false);
 	updateMouseCaptureState();
 	return true;
 }
@@ -540,6 +543,7 @@ void InputEventGenerator::releaseMouse()
 {
 	if (!mouseCaptured) return;
 	mouseCaptured = false;
+	commandController.getHotKey().deactivateLayer(MOUSE_CAPTURE_LAYER);
 	if (auto* window = SDL_GetWindowFromID(WindowEvent::getMainWindowId())) {
 		SDL_SetWindowRelativeMouseMode(window, false);
 	}

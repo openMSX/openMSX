@@ -12,16 +12,18 @@
 
 #include <cstdint>
 #include <optional>
+#include <string_view>
 
 namespace openmsx {
 
 class CommandController;
+class GlobalCommandController;
 class EventDistributor;
 
 class InputEventGenerator final : private EventListener
 {
 public:
-	InputEventGenerator(CommandController& commandController,
+	InputEventGenerator(GlobalCommandController& commandController,
 	                    EventDistributor& eventDistributor);
 	InputEventGenerator(const InputEventGenerator&) = delete;
 	InputEventGenerator(InputEventGenerator&&) = delete;
@@ -38,6 +40,9 @@ public:
 	[[nodiscard]] BooleanSetting& getGrabInput() { return grabInput; }
 	/** Must be called when 'grabinput' or 'fullscreen' setting changes. */
 	void updateGrab(bool grab);
+
+	/** The input layer that is active while the mouse is captured. */
+	static constexpr std::string_view MOUSE_CAPTURE_LAYER = "mouse_capture";
 
 	[[nodiscard]] BooleanSetting& getAutoMouseCapture() { return autoMouseCapture; }
 	[[nodiscard]] ReadOnlySetting& getMouseCaptureState() { return mouseCaptureState; }
@@ -70,6 +75,7 @@ private:
 	// EventListener
 	bool signalEvent(const Event& event) override;
 
+	GlobalCommandController& commandController;
 	EventDistributor& eventDistributor;
 	JoystickManager joystickManager;
 	BooleanSetting grabInput;

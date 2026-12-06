@@ -136,6 +136,8 @@ private:
 
 	void updateParts();
 	void updateMouseCapture();
+	/** The text that tells how to release the captured mouse. */
+	[[nodiscard]] std::string getMouseCaptureHint() const;
 	// If capture decides routing: true consumes, false forwards to MSX hotkeys.
 	// Otherwise use normal ImGui routing.
 	[[nodiscard]] std::optional<bool> handleMouseCapture(const SDL_Event& event);
@@ -225,6 +227,7 @@ private:
 	unsigned lastFocusedWindow = 0;
 	unsigned suppressedMouseButtons = 0;
 	float mouseCaptureHint = 0.0f;
+	std::string mouseCaptureHintText;
 	bool mouseCaptureHintShown = false;
 
 	EmuTime prevBoardTime = EmuTime::zero();
