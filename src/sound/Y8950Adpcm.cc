@@ -145,7 +145,11 @@ void Y8950Adpcm::schedule()
 
 void Y8950Adpcm::executeUntil(EmuTime time)
 {
-	assert(isPlaying());
+	if (!isPlaying()) {
+		// delayed EOS after the last write to sample RAM (see writeData())
+		y8950.setStatus(Y8950::STATUS_EOS);
+		return;
+	}
 	sync(time); // should set STATUS_EOS
 	assert(y8950.peekRawStatus() & Y8950::STATUS_EOS);
 	if (isPlaying() && (reg7 & R07_REPEAT)) {
@@ -157,7 +161,8 @@ void Y8950Adpcm::writeReg(uint8_t rg, uint8_t data, EmuTime time)
 {
 	sync(time); // TODO only when needed
 	switch (rg) {
-	case 0x07: // START/REC/MEM DATA/REPEAT/SP-OFF/-/-/RESET
+	case 0x07: { // START/REC/MEM DATA/REPEAT/SP-OFF/-/-/RESET
+		bool wasPlaying = isPlaying();
 		reg7 = data;
 		if (reg7 & R07_START) {
 			y8950.setStatus(Y8950::STATUS_PCM_BSY);
@@ -186,11 +191,15 @@ void Y8950Adpcm::writeReg(uint8_t rg, uint8_t data, EmuTime time)
 			emu.memPtr = 0;
 			aud.memPtr = 0;
 		}
-		removeSyncPoint();
+		if (removeSyncPoint() && !wasPlaying) {
+			// don't lose a pending delayed EOS (see writeData())
+			y8950.setStatus(Y8950::STATUS_EOS);
+		}
 		if (isPlaying()) {
 			schedule();
 		}
 		break;
+	}
 
 	case 0x08: // CSM/KEY BOARD SPLIT/-/-/SAMPLE/DA AD/64K/ROM
 		romBank = data & R08_ROM;
@@ -220,7 +229,7 @@ void Y8950Adpcm::writeReg(uint8_t rg, uint8_t data, EmuTime time)
 		break;
 
 	case 0x0F: // ADPCM-DATA
-		writeData(data);
+		writeData(data, time);
 		break;
 
 	case 0x10: // DELTA-N (L)
@@ -256,7 +265,7 @@ void Y8950Adpcm::writeReg(uint8_t rg, uint8_t data, EmuTime time)
 	}
 }
 
-void Y8950Adpcm::writeData(uint8_t data)
+void Y8950Adpcm::writeData(uint8_t data, EmuTime time)
 {
 	reg15 = data;
 	if ((reg7 & R07_MODE) == 0x60) {
@@ -287,7 +296,11 @@ void Y8950Adpcm::writeData(uint8_t data)
 				// we just received the last byte: set EOS
 				// verified on real HW:
 				//  in case of EOS, BUF_RDY is set as well
-				y8950.setStatus(Y8950::STATUS_EOS);
+				//  EOS appears 92..104 cycles (~27us) after the write
+				//  (Philips Music Module), so a flag reset (R#4=80h)
+				//  right after the write doesn't clear it. Voicer's
+				//  sample RAM upload loop depends on this.
+				setSyncPoint(time + Clock<Y8950::CLOCK_FREQ>::duration(98));
 				// Eugeny tested that pointer wraps when
 				// continue writing after EOS
 				emu.memPtr = startAddr;
@@ -376,11 +389,17 @@ uint8_t Y8950Adpcm::readData()
 			// two dummy reads
 			--readDelay;
 			y8950.setStatus(Y8950::STATUS_BUF_RDY);
-		} else if (emu.memPtr > stopAddr) {
-			// set EOS bit in status register
-			y8950.setStatus(Y8950::STATUS_EOS);
 		} else {
 			emu.memPtr += 2; // two nibbles at a time
+			if (emu.memPtr > stopAddr) {
+				// verified on a real Philips Music Module:
+				// EOS is set together with the last byte, then
+				// reading wraps to startAddr, again preceded by
+				// two dummy reads. Voicer's RAM test needs this.
+				y8950.setStatus(Y8950::STATUS_EOS);
+				emu.memPtr = startAddr;
+				readDelay = 2;
+			}
 
 			// reset BRDY bit in status register, which means we
 			// are reading the memory now
@@ -404,13 +423,9 @@ uint8_t Y8950Adpcm::peekData() const
 	if ((reg7 & R07_MODE) == R07_MEMORY_DATA) {
 		// external memory read
 		assert(!isPlaying()); // no need to update the 'aud' data
-		if (readDelay) {
-			return reg15;
-		} else if (emu.memPtr > stopAddr) {
-			return 0;
-		} else {
-			return readMemory(emu.memPtr);
-		}
+		// verified on a real Philips Music Module: the dummy reads
+		// return the last byte written to R#0F (also after a wrap)
+		return readDelay ? reg15 : readMemory(emu.memPtr);
 	} else {
 		return 0; // TODO check
 	}
