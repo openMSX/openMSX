@@ -24,6 +24,10 @@ public:
 
 	void reset(EmuTime time);
 
+	/** Call when the index pulses of the drive may have started or stopped.
+	  */
+	void indexChanged(EmuTime time);
+
 	[[nodiscard]] uint8_t getStatusReg(EmuTime time);
 	[[nodiscard]] uint8_t getTrackReg (EmuTime time) const;
 	[[nodiscard]] uint8_t getSectorReg(EmuTime time) const;
@@ -63,7 +67,8 @@ public:
 		TYPE3_ROTATED,
 		WRITE_TRACK,
 		READ_TRACK,
-		IDX_IRQ
+		IDX_IRQ,
+		TYPE2_WAIT_INDEX
 	};
 
 private:
@@ -159,7 +164,7 @@ private:
 
 	const bool isWD1770;
 };
-SERIALIZE_CLASS_VERSION(WD2793, 12);
+SERIALIZE_CLASS_VERSION(WD2793, 13);
 
 } // namespace openmsx
 

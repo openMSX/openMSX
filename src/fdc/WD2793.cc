@@ -125,6 +125,7 @@ void WD2793::setCommandReg(uint8_t value, EmuTime time)
 	}
 
 	removeSyncPoint();
+	fsmState = FSM::NONE;
 
 	commandReg = value;
 	irqTime = EmuTime::infinity(); // INTRQ = false;
@@ -578,9 +579,21 @@ void WD2793::type2Search(EmuTime time)
 	if (pulse5 < EmuTime::infinity()) {
 		schedule(FSM::TYPE2_NOT_FOUND, pulse5);
 	} else {
-		// Drive not rotating. How does a real WD293 handle this?
-		type2NotFound(time);
+		// No index pulses (no disk, or the motor is off). The WD2793
+		// counts revolutions with the index pulses, so it keeps
+		// searching until they start (see indexChanged()), or until a
+		// Force Interrupt.
+		fsmState = FSM::TYPE2_WAIT_INDEX;
 	}
+}
+
+void WD2793::indexChanged(EmuTime time)
+{
+	if (fsmState != FSM::TYPE2_WAIT_INDEX) return;
+	pulse5 = drive.getTimeTillIndexPulse(time, 5);
+	if (pulse5 == EmuTime::infinity()) return;
+	fsmState = FSM::NONE;
+	type2Search(time);
 }
 
 void WD2793::type2Rotated(EmuTime time)
@@ -1092,6 +1105,7 @@ static constexpr auto fsmStateInfo = std::to_array<enum_string<WD2793::FSM>>({
 	{ "WRITE_TRACK",       WD2793::FSM::WRITE_TRACK },
 	{ "READ_TRACK",        WD2793::FSM::READ_TRACK },
 	{ "IDX_IRQ",           WD2793::FSM::IDX_IRQ },
+	{ "TYPE2_WAIT_INDEX",  WD2793::FSM::TYPE2_WAIT_INDEX },
 	// for bw-compat savestate
 	{ "TYPE2_WAIT_LOAD",   WD2793::FSM::TYPE2_LOADED }, // was FSM::TYPE2_WAIT_LOAD
 	{ "TYPE3_WAIT_LOAD",   WD2793::FSM::TYPE3_LOADED }, // was FSM::TYPE3_WAIT_LOAD
@@ -1120,6 +1134,7 @@ SERIALIZE_ENUM(WD2793::FSM, fsmStateInfo);
 // version 10: removed 'trackData' and 'trackDataValid' (moved to RealDrive)
 // version 11: added 'dataOutReg', 'dataRegWritten', 'lastWasCRC'
 // version 12: added 'hldTime'
+// version 13: no layout changes, only added new enum value 'FSM::TYPE2_WAIT_INDEX'
 template<typename Archive>
 void WD2793::serialize(Archive& ar, unsigned version)
 {

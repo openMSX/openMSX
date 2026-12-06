@@ -7,6 +7,7 @@
 #include "Rom.hh"
 
 #include <array>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -29,11 +30,14 @@ public:
 protected:
 	/** @param missingDriveWriteProtected What the write protect signal
 	  *        reads as for a drive that isn't connected, see DummyDrive.
+	  * @param indexCallback Called when the index pulses of a drive may
+	  *        have started or stopped, see RealDrive.
 	  */
 	explicit MSXFDC(DeviceConfig& config, const std::string& romId = {},
 	                bool needROM = true,
 	                DiskDrive::TrackMode trackMode = DiskDrive::TrackMode::NORMAL,
-	                bool missingDriveWriteProtected = true);
+	                bool missingDriveWriteProtected = true,
+	                std::function<void(EmuTime)> indexCallback = {});
 
 	void parseRomVisibility(DeviceConfig& config, unsigned defaultBase, unsigned defaultSize);
 

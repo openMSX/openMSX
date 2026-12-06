@@ -8,7 +8,8 @@ namespace openmsx {
 WD2793BasedFDC::WD2793BasedFDC(DeviceConfig& config, const std::string& romId,
                                bool needROM, DiskDrive::TrackMode trackMode,
                                DriveMultiplexer::Wiring wiring)
-	: MSXFDC(config, romId, needROM, trackMode, wiring.missingDriveWriteProtected)
+	: MSXFDC(config, romId, needROM, trackMode, wiring.missingDriveWriteProtected,
+	         [this](EmuTime time) { controller.indexChanged(time); })
 	, multiplexer(drives, wiring)
 	, controller(getScheduler(), multiplexer, getCliComm(), getCurrentTime(),
 	             config.getXML()->getName() == "WD1770")
