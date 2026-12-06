@@ -31,7 +31,8 @@ InputEventGenerator::InputEventGenerator(GlobalCommandController& commandControl
 		"This setting controls if openMSX takes over mouse and keyboard input",
 		false, Setting::Save::NO)
 	, autoMouseCapture(commandController, "auto_mouse_capture",
-		"Capture a connected MSX mouse on click; middle-click releases it", true)
+		"Capture the host mouse on a click in the MSX display, when an MSX device "
+		"that is controlled with it is connected", true)
 	, mouseCaptureState(commandController, "mouse_capture",
 		"Current mouse capture state: disabled, released or captured", TclObject("disabled"))
 	, escapeGrabCmd(commandController)
@@ -392,7 +393,7 @@ void InputEventGenerator::handle(SDL_Event& evt)
 		wholePixels(evt.motion.xrel, motionFractionX);
 		wholePixels(evt.motion.yrel, motionFractionY);
 		event = MouseMotionEvent(evt);
-		if (auto* window = SDL_GL_GetCurrentWindow(); window && !mouseCaptureMode && SDL_GetWindowMouseGrab(window)) {
+		if (auto* window = SDL_GL_GetCurrentWindow(); window && !isMouseCaptureMode() && SDL_GetWindowMouseGrab(window)) {
 			int w, h;
 			SDL_GetWindowSize(window, &w, &h);
 			float x, y;
@@ -505,7 +506,7 @@ void InputEventGenerator::updateGrab(bool grab)
 {
 	// Relative mouse mode owns grabbing until explicitly released. In particular,
 	// a hidden host pointer must not let hovering a GUI widget release it.
-	if (mouseCaptureMode) return;
+	if (isMouseCaptureMode()) return;
 	escapeGrabState = ESCAPE_GRAB_WAIT_CMD;
 	setGrabInput(grab);
 }
@@ -513,26 +514,30 @@ void InputEventGenerator::updateGrab(bool grab)
 void InputEventGenerator::updateMouseCaptureState()
 {
 	mouseCaptureState.setReadOnlyValue(TclObject(
-		mouseCaptured ? "captured" : mouseCaptureMode ? "released" : "disabled"));
+		mouseCaptured ? "captured" : isMouseCaptureMode() ? "released" : "disabled"));
 }
 
-void InputEventGenerator::setMouseCaptureMode(bool enabled)
+void InputEventGenerator::setMouseCaptureMode(Pluggable::HostMouse mode)
 {
-	if (enabled == mouseCaptureMode) return;
+	if (mode == mouseCaptureMode) return;
 	releaseMouse();
-	mouseCaptureMode = enabled;
+	mouseCaptureMode = mode;
 	escapeGrabState = ESCAPE_GRAB_WAIT_CMD;
-	if (enabled) setGrabInput(false);
+	if (isMouseCaptureMode()) setGrabInput(false);
 	updateMouseCaptureState();
 }
 
 bool InputEventGenerator::captureMouse()
 {
-	if (!mouseCaptureMode) return false;
+	if (!isMouseCaptureMode()) return false;
 	if (mouseCaptured) return true;
 	auto* window = SDL_GetWindowFromID(WindowEvent::getMainWindowId());
 	if (!window || SDL_GetKeyboardFocus() != window) return false;
-	if (!SDL_SetWindowRelativeMouseMode(window, true)) return false;
+	if (!((mouseCaptureMode == Pluggable::HostMouse::RELATIVE)
+	      ? SDL_SetWindowRelativeMouseMode(window, true)
+	      : SDL_SetWindowMouseGrab(window, true))) {
+		return false;
+	}
 	mouseCaptured = true;
 	commandController.getHotKey().activateLayer(std::string(MOUSE_CAPTURE_LAYER), false);
 	updateMouseCaptureState();
@@ -597,7 +602,7 @@ bool InputEventGenerator::signalEvent(const Event& event)
 
 void InputEventGenerator::initializeGrab() const
 {
-	setGrabInput(!mouseCaptureMode && grabInput.getBoolean());
+	setGrabInput(!isMouseCaptureMode() && grabInput.getBoolean());
 }
 
 void InputEventGenerator::setGrabInput(bool grab) const
@@ -619,7 +624,7 @@ void InputEventGenerator::EscapeGrabCmd::execute(
 	std::span<const TclObject> /*tokens*/, TclObject& /*result*/)
 {
 	auto& inputEventGenerator = OUTER(InputEventGenerator, escapeGrabCmd);
-	if (inputEventGenerator.mouseCaptureMode) {
+	if (inputEventGenerator.isMouseCaptureMode()) {
 		inputEventGenerator.releaseMouse();
 		return;
 	}

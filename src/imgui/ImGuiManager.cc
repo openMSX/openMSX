@@ -398,12 +398,19 @@ void ImGuiManager::printError(std::string_view message)
 	getCliComm().printError(message);
 }
 
-void ImGuiManager::updateMouseCapture()
+void ImGuiManager::updateMouseCaptureMode()
 {
 	auto& input = reactor.getInputEventGenerator();
 	auto* board = reactor.getMotherBoard();
-	auto* mouse = board ? board->getPluggingController().findPluggable("mouse") : nullptr;
-	input.setMouseCaptureMode(input.getAutoMouseCapture().getBoolean() && mouse && mouse->isPluggedIn());
+	input.setMouseCaptureMode((board && input.getAutoMouseCapture().getBoolean())
+		? board->getPluggingController().getHostMouse()
+		: Pluggable::HostMouse::NONE);
+	updateMouseCapture();
+}
+
+void ImGuiManager::updateMouseCapture()
+{
+	const auto& input = reactor.getInputEventGenerator();
 	auto& io = ImGui::GetIO();
 	if (input.isMouseCaptured()) {
 		io.ConfigFlags |= ImGuiConfigFlags_NoMouse;
@@ -607,7 +614,7 @@ static std::vector<std::string> getSlots(MSXMotherBoard* motherBoard)
 
 void ImGuiManager::preNewFrame()
 {
-	updateMouseCapture();
+	updateMouseCaptureMode();
 	if (!loadIniFile.empty()) {
 		ImGui::LoadIniSettingsFromDisk(loadIniFile.c_str());
 		loadIniFile.clear();

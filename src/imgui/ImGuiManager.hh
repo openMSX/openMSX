@@ -135,6 +135,9 @@ private:
 	void iniWriteAll(ImGuiTextBuffer& buf);
 
 	void updateParts();
+	/** Update the mouse capture mode for the plugged devices. */
+	void updateMouseCaptureMode();
+	/** Keep ImGui away from the mouse while it's captured. */
 	void updateMouseCapture();
 	/** The text that tells how to release the captured mouse. */
 	[[nodiscard]] std::string getMouseCaptureHint() const;

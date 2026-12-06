@@ -179,7 +179,7 @@ VisibleSurface::VisibleSurface(
 
 VisibleSurface::~VisibleSurface()
 {
-	inputEventGenerator.setMouseCaptureMode(false);
+	inputEventGenerator.setMouseCaptureMode(Pluggable::HostMouse::NONE);
 	auto& renderSettings = display.getRenderSettings();
 	renderSettings.getVSyncSetting().detach(vSyncObserver);
 
@@ -346,8 +346,16 @@ void VisibleSurface::updateCursor()
 	cancelRT();
 	if (pauseSetting.getBoolean()) inputEventGenerator.releaseMouse();
 	if (inputEventGenerator.isMouseCaptureMode()) {
-		grab = false; // SDL relative mode owns capture, not the legacy timer.
-		videoSystem.showCursor(inputEventGenerator.isMouseCaptured() ? VideoSystem::Cursor::HIDDEN : VideoSystem::Cursor::NORMAL);
+		grab = false; // mouse capture owns grabbing, not the legacy timer
+		videoSystem.showCursor([&] {
+			using enum VideoSystem::Cursor;
+			if (!inputEventGenerator.isMouseCaptured()) return NORMAL;
+			if (inputEventGenerator.getMouseCaptureMode() == Pluggable::HostMouse::RELATIVE) {
+				return HIDDEN;
+			}
+			// The host pointer is the aim point (e.g. of a light gun).
+			return (display.isCrosshairCursorRequested() && window) ? CROSSHAIR : NORMAL;
+		}());
 		return;
 	}
 	const auto& renderSettings = display.getRenderSettings();

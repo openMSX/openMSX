@@ -1102,11 +1102,13 @@
 
   <h3><a id="escape_grab">escape_grab</a></h3>
 
-  <p>With automatic MSX mouse capture active, this releases the mouse. It stays
-  released until you click in the MSX display again, including in full-screen mode.</p>
-  <p>Middle-click releases capture without a keyboard shortcut. To assign an
-  optional shortcut, use for example <code>bind "keyb CTRL+F8" escape_grab</code>.
-  Modifier keys such as CTRL also reach the MSX and can interrupt replays.</p>
+  <p>With automatic mouse capture active (see <code><a class="internal"
+  href="#auto_mouse_capture">auto_mouse_capture</a></code>), this releases the
+  mouse. It stays released until you click in the MSX display again. By
+  default, middle-click is bound to this command in the
+  <code>mouse_capture</code> input layer, which is only active while the mouse
+  is captured. To release it with a key instead, use for example
+  <code>bind -layer mouse_capture "keyb F8" escape_grab</code>.</p>
 
   <p>Otherwise, it only has effect in windowed mode and when the <code><a class="internal" href="#grabinput">grabinput</a></code> setting is active. Temporarily release the input grab.
   After the openMSX window has lost and regained the focus, the grab is again effective.</p>
@@ -3352,19 +3354,22 @@ current MSX model can be:</p>
 
   <h3><a id="auto_mouse_capture">auto_mouse_capture</a></h3>
 
-  <p>Enabled by default. When an MSX mouse is connected to the active machine,
-  clicking its display captures mouse movement and hides the host pointer.
-  Middle-click releases it without pasting. The capture click is not sent
-  to the MSX. While released, middle-click inside the MSX display retains its
-  existing binding (clipboard paste by default); other mouse input stays with
-  the GUI. The host pointer stays visible while released and hidden while
-  captured, regardless of <code>pointer_hide_delay</code>.
-  Window focus alone does not capture the mouse. This policy takes precedence
-  over <code>grabinput</code> and full-screen
-  mouse grabbing for the connected MSX mouse.</p>
+  <p>Enabled by default. When an MSX device that is controlled with the host
+  mouse is connected to the active machine (a mouse, trackball, Arkanoid Pad,
+  paddle, touchpad or light gun), clicking the MSX display captures the host
+  mouse. The capture click is not sent to the MSX. For devices that use the
+  motion of the host mouse, the host pointer is hidden; for devices that use
+  its position (touchpad, light guns), the pointer stays visible but cannot
+  leave the window. Middle-click (see <code><a class="internal"
+  href="#escape_grab">escape_grab</a></code>) or pausing releases the mouse.
+  While released, mouse input stays with the GUI, except that middle-click
+  inside the MSX display keeps its usual binding (clipboard paste by
+  default). Window focus alone does not capture the mouse. This takes
+  precedence over <code>grabinput</code>, full-screen mouse grabbing and
+  <code>pointer_hide_delay</code>.</p>
   <p>Use <code>set auto_mouse_capture off</code> to restore the previous behavior,
-  or toggle <span class="menu-reference">Settings &rarr; Input &rarr; Capture MSX
-  mouse on click</span>. Without an MSX mouse connected, input behaves as before.</p>
+  or toggle <span class="menu-reference">Settings &rarr; Input &rarr; Capture
+  mouse on click</span>.</p>
 
   <h3><a id="auto_save_replay">auto_save_replay</a></h3>
 
@@ -5015,10 +5020,11 @@ current MSX model can be:</p>
   <h3><a id="mouse_capture">mouse_capture</a></h3>
 
   <p>Read-only status of automatic mouse capture: <code>disabled</code> when
-  automatic capture is off or no MSX mouse is connected, <code>released</code>
-  while the host controls the pointer, and <code>captured</code> while mouse
-  input goes to the MSX. Read it with <code>set mouse_capture</code>. Capture
-  state is temporary and is not saved in settings or MSX save states.</p>
+  automatic capture is off or no device that is controlled with the host
+  mouse is connected, <code>released</code> while the host controls the
+  pointer, and <code>captured</code> while mouse input goes to the MSX. Read it
+  with <code>set mouse_capture</code>. Capture state is temporary and is not
+  saved in settings or MSX save states.</p>
 
   <h3><a id="mute">mute</a></h3>
 

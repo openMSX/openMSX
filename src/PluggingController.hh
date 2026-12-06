@@ -3,6 +3,7 @@
 
 #include "EmuTime.hh"
 #include "InfoTopic.hh"
+#include "Pluggable.hh"
 #include "RecordedCommand.hh"
 
 #include <memory>
@@ -13,7 +14,6 @@ namespace openmsx {
 
 class MSXMotherBoard;
 class Connector;
-class Pluggable;
 class CliComm;
 
 /**
@@ -45,6 +45,12 @@ public:
 	[[nodiscard]] Pluggable* findPluggable(std::string_view name) const;
 
 	[[nodiscard]] const auto& getConnectors() const { return connectors; }
+
+	/** How the plugged pluggables are controlled with the host mouse. When
+	  * one uses its position and another its motion, the position wins:
+	  * motion is also reported for a visible host pointer.
+	  */
+	[[nodiscard]] Pluggable::HostMouse getHostMouse() const;
 	[[nodiscard]] const auto& getPluggables() const { return pluggables; }
 
 	/** Access to the MSX specific CliComm, so that Connectors can get it.
