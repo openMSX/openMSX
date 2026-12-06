@@ -111,9 +111,9 @@ with serial FF02 621010083 and FF02 611010683
           <drives>1</drives>
           <rom>
             <filename>vg8235-00_disk.rom</filename>
-            <sha1>7ce255ab63ba79f81d8b83d66f1108062d0b61f1</sha1> <!-- marked NMS 2.2, from Peter's 8235/00-->
-            <sha1>959060445e92eb980ddd9df3ef9cfefcae2de1d0</sha1> <!-- marked NMS 2.2, from Luc's 8235/20 and 8235/00-->
-            <sha1>95265cc2c5e6a2f334a99ef7042d5bdf2f877ec9</sha1> <!-- also marked NMS 2.2, but different from the first one (even after cleaning FDC regs -->
+            <sha1>959060445e92eb980ddd9df3ef9cfefcae2de1d0</sha1> <!-- marked NMS 2.2, from Luc's 8235/20 and 8235/00, the newest version: the same as the next one, but with pop de at offset 0x3895 -->
+            <sha1>7ce255ab63ba79f81d8b83d66f1108062d0b61f1</sha1> <!-- marked NMS 2.2, from Peter's 8235/00, also found in a French 8235/19. Has pop af at offset 0x3895, where the previous one has pop de: when reading the disk fails in the disk change check, the error is lost, so e.g. FILES after ejecting the disk gives "File not found" instead of "Disk offline" -->
+            <sha1>95265cc2c5e6a2f334a99ef7042d5bdf2f877ec9</sha1> <!-- also marked NMS 2.2, but an older version (280 bytes differ), the same as the VG 8235/02 one -->
           </rom>
           <mem base="0x4000" size="0x8000"/> <!-- Verified on real MSX: mirroring in page 2 -->
           <rom_visibility base="0x4000" size="0x4000"/> <!-- ROM only visible in page 1 -->

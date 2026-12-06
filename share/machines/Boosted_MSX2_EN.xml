@@ -107,9 +107,8 @@
           <!-- See 8245 config for info on mirroring stuff -->
           <mem base="0x4000" size="0x8000"/>
           <rom>
-            <filename>NMS8245SystemROM1.08.bin</filename>
-            <sha1>cc57c1dcd7249ea9f8e2547244592e7d97308ed0</sha1> <!-- EPROM dump by Erik Luppes -->
-            <window base="0xC000" size="0x4000"/>
+            <filename>nms8250_1.08_disk.rom</filename>
+            <sha1>dab3e6f36843392665b71b04178aadd8762c6589</sha1> <!-- NMS 8250 1.08: the same as the NMS 8245 1.08 disk ROM, but without its bug -->
           </rom>
           <drives>2</drives>
         </WD2793>

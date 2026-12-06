@@ -18,8 +18,8 @@
           <connectionstyle>Philips</connectionstyle>
           <rom>
             <filename>nms1200_6.rom</filename>
-            <sha1>f0e0447a0872a2f09d7b28d9599fdd183acb5cb2</sha1> <!-- version 6 -->
-            <sha1>0b63e9cf99bc2a3d7f21cabf1cb668a6ca71ad2d</sha1> <!-- version 4 -->
+            <sha1>f0e0447a0872a2f09d7b28d9599fdd183acb5cb2</sha1> <!-- v 1.06 -->
+            <sha1>0b63e9cf99bc2a3d7f21cabf1cb668a6ca71ad2d</sha1> <!-- v 1.04 -->
           </rom>
           <drives>1</drives>
         </WD2793>

@@ -101,13 +101,21 @@
           <connectionstyle>Philips</connectionstyle>
           <singlesided/>
           <drives>1</drives>
-          <rom>
-            <filename>vg8235-19_disk.rom</filename>
-            <sha1>742375e636b6819b454246ea5c6a552588cb7a7e</sha1>
-          </rom>
+          <!-- Both dumps from Jipe's machines have 0x41 at offset 0x2000, where
+               the other dumps of the same versions have 0xFD (ld a,(#FD99), as
+               in about 100 other disk ROMs). Probably a dumping error, so
+               within each version the correct dumps come first. Newest
+               version first. -->
           <rom>
             <filename>vg8235-19a_disk.rom</filename>
-            <sha1>aed03457fbae48fdb816825d930e4ee543d45648</sha1>
+            <sha1>7ce255ab63ba79f81d8b83d66f1108062d0b61f1</sha1> <!-- marked NMS 2.2, same as the one from Peter's 8235/00 -->
+            <sha1>aed03457fbae48fdb816825d930e4ee543d45648</sha1> <!-- same, from Jipe's other 8235/19, 0x41 at offset 0x2000 -->
+          </rom>
+          <rom>
+            <filename>vg8235-19_disk.rom</filename>
+            <sha1>95265cc2c5e6a2f334a99ef7042d5bdf2f877ec9</sha1> <!-- marked NMS 2.2, older version, same as the VG 8235/02 one (FDC registers 0x00) -->
+            <sha1>8954e59aa79310c7b719ecf0cde1e82fb731dcd1</sha1> <!-- same, FDC registers 0xFF, unknown origin -->
+            <sha1>742375e636b6819b454246ea5c6a552588cb7a7e</sha1> <!-- same, from Jipe's 8235/19, 0x41 at offset 0x2000 -->
           </rom>
           <mem base="0x4000" size="0x8000"/> <!-- Verified on real MSX: mirroring in page 2 -->
           <rom_visibility base="0x4000" size="0x4000"/> <!-- ROM only visible in page 1 -->

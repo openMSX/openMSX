@@ -109,7 +109,7 @@
           <drives>1</drives>
           <rom>
             <filename>nms8245_16_disk.rom</filename>
-            <sha1>58ba1887e8fd21c912b6859cae6514bd874ffcca</sha1> <!-- marked NMS 8245 1.06, so this is probably the same as the 1.06 EPROM (registers are cleared) -->
+            <sha1>58ba1887e8fd21c912b6859cae6514bd874ffcca</sha1> <!-- marked NMS 8245 1.06, identical to the disk ROM part of the 1.06 EPROM dump of the NMS 8245 -->
           </rom>
         </WD2793>
       </secondary>

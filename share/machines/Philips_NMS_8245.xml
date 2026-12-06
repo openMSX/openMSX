@@ -133,7 +133,7 @@
           <drives>1</drives>
           <rom>
             <filename>NMS8245SystemROM1.08.bin</filename>
-            <sha1>cc57c1dcd7249ea9f8e2547244592e7d97308ed0</sha1> <!-- EPROM dump by Erik Luppes -->
+            <sha1>cc57c1dcd7249ea9f8e2547244592e7d97308ed0</sha1> <!-- EPROM dump by Erik Luppes. The disk ROM has a bug: at offset 0x3CC8 it has 0xF0, where the one of the NMS 8250 1.08 has 0x00. This is in a table of offsets of FDC register accesses in the copy of the write routine to RAM that is used when writing from a buffer below 0x8000. So that copy misses one patch, and 0xBF gets written into RAM at (#F34D)+0xF0D6, in the FAT buffer of drive B. Also in the independent nms8245_disk.rom dump below. -->
             <window base="0xC000" size="0x4000"/>
           </rom>
           <rom>
@@ -148,8 +148,9 @@
           </rom>
           <rom>
             <filename>nms8245_disk.rom</filename>
-            <sha1>58ba1887e8fd21c912b6859cae6514bd874ffcca</sha1> <!-- marked NMS 8245 1.06, so this is probably the same as the 1.06 EPROM (with cleaned registers) -->
-            <sha1>6acd4261795b6ce5f6a5ea432610d1d1d1d8b091</sha1> <!-- marked NMS 8250 1.08, so this is probably the same as the 1.08 EPROM (with cleaned registers) -->
+            <sha1>6acd4261795b6ce5f6a5ea432610d1d1d1d8b091</sha1> <!-- marked NMS 8250 1.08, identical to the disk ROM part of the 1.08 EPROM dump -->
+            <sha1>c3f3ca454d66a0bc791f1d4b60e6857b44eb8755</sha1> <!-- 1.08, dumped from a running machine (2003): the same as the previous one, except for FDC register values at 0x3FF8-0x3FFB -->
+            <sha1>58ba1887e8fd21c912b6859cae6514bd874ffcca</sha1> <!-- marked NMS 8245 1.06, identical to the disk ROM part of the 1.06 EPROM dump -->
           </rom>
         </WD2793>
       </secondary>
