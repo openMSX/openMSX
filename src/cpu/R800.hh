@@ -170,8 +170,15 @@ protected:
 		do {
 			lastRefreshTime += 210;
 		} while (lastRefreshTime.getTicksTill(time) >= 210); [[unlikely]]
-		waitForEvenCycle(0);
-		add(25);
+		if (int(extraMemoryDelay[R.getPC() >> 14]) == EXTERNAL_SLOT_DELAY) {
+			// With the code in an external cartridge slot the
+			// refresh takes 28 cycles and is not aligned. Measured
+			// on a real FS-A1ST (see doc/internal/r800-timing).
+			add(28);
+		} else {
+			waitForEvenCycle(0);
+			add(25);
+		}
 		R800ForcePageBreak(); // TODO check this
 		R.incR(1);
 	}
