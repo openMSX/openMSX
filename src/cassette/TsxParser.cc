@@ -99,7 +99,7 @@ TsxParser::TsxParser(std::span<const uint8_t> file)
 			processBlock4B(get<Block4B>());
 			break;
 		case B5A_GLUE_BLOCK:
-			get<uint8_t>(10); // skip (ignore) this block
+			get<uint8_t>(9); // skip (ignore) this block: "XTape!", 0x1A, major, minor
 			break;
 		case B14_PURE_DATA:
 		case B18_CSW_RECORDING:
