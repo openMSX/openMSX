@@ -52,10 +52,12 @@ TsxParser::TsxParser(std::span<const uint8_t> file)
 		error("Invalid TSX header");
 	}
 
-	// Check version >= 1.21
+	// Accept every 1.xx version. Tools such as MAKETSX write 1.13 in
+	// files that only use block types we support; an unsupported block
+	// is still reported when we get to it.
 	if (auto version = Endian::read_UA_B16(get<uint8_t>(2).data());
-	    version < 0x0115) {
-		error("TSX version below 1.21");
+	    (version >> 8) != 1) {
+		error("Unsupported TSX version (only 1.xx)");
 	}
 
 	while (!buf.empty()) {
