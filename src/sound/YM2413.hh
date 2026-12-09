@@ -6,6 +6,7 @@
 #include "EmuTime.hh"
 #include "SimpleDebuggable.hh"
 #include "Subject.hh"
+#include "TclCallback.hh"
 #include "serialize_meta.hh"
 
 #include <cstdint>
@@ -58,6 +59,11 @@ private:
 	const std::unique_ptr<YM2413Core> core;
 	const Type type;
 	uint8_t latch = 0; // the register selected via the address port
+
+	// Detection of too fast writes (only to inform the user, the
+	// effect of such writes is up to the core).
+	TclCallback tooFastCallback;
+	EmuTime nextAllowedWrite = EmuTime::zero();
 
 	struct Debuggable final : SimpleDebuggable {
 		Debuggable(MSXMotherBoard& motherBoard, const std::string& name,
