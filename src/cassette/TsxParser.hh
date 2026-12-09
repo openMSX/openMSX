@@ -58,6 +58,14 @@ private:
 		uint8_t         num;         // Number of pulses
 		//Endian::UA_L16 pulses[];   // [Array] Pulses' lengths
 	};
+	struct Block14 {
+		Endian::UA_L16  zero;        // Length of ZERO bit pulse
+		Endian::UA_L16  one;         // Length of ONE bit pulse
+		uint8_t         lastBits;    // Used bits in the last byte
+		Endian::UA_L16  pauseMs;     // Pause after this block (ms.)
+		Endian::UA_L24  len;         // Length of data that follow
+		//uint8_t       data[];      // Data as in .TAP files
+	};
 	struct Block15 {
 		Endian::UA_L16  bitTstates;  // Number of T-states per sample (bit of data)
 		Endian::UA_L16  pauseMs;     // Pause after this block (ms.) {1000}
@@ -102,6 +110,7 @@ private:
 	void processBlock11(const Block11& b);
 	void processBlock12(const Block12& b);
 	void processBlock13(const Block13& b);
+	void processBlock14(const Block14& b);
 	void processBlock15(const Block15& b);
 	void processBlock20(const Block20& b);
 	void processBlock21(const Block21& b);
@@ -128,6 +137,10 @@ private:
 
 	// The (remaining) part of the input file
 	std::span<const uint8_t> buf;
+
+	// Loop (blocks #24 and #25): where it starts and how many passes are left
+	std::span<const uint8_t> loopStart;
+	unsigned loopCount = 0;
 
 	// Intermediate state while writing the waveform
 	float  accumBytes = 0.f;
