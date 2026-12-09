@@ -115,6 +115,13 @@ public:
 		return (version & VM_MSX1) != 0;
 	}
 
+	/** Is this a TMS9928A/9929A? Those lose the F flag in a wider window
+	  * than the other MSX1 VDPs when S#0 is read as the flag gets set.
+	  */
+	[[nodiscard]] bool hasWideFLostWindow() const {
+		return fLostWide;
+	}
+
 	/** Is this a VDP only capable of PAL?
 	  * @return True iff this is a PAL only VDP
 	  */
@@ -1509,6 +1516,9 @@ private:
 	  * This is set when a warning about setting the dot clock direction
 	  * is printed.  */
 	bool warningPrinted = false;
+
+	/** TMS9928A/9929A: wider window in which a read of S#0 loses F. */
+	bool fLostWide = false;
 
 	/** Cached version of cmdTiming/tooFastAccess setting. */
 	bool brokenCmdTiming;
