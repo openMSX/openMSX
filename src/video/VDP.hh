@@ -122,6 +122,13 @@ public:
 		return fLostWide;
 	}
 
+	/** Is this a Toshiba T6950? (Its VRAM access timing was measured; the
+	  * T7937A was not.)
+	  */
+	[[nodiscard]] bool isT6950() const {
+		return version == one_of(T6950PAL, T6950NTSC);
+	}
+
 	/** Is this a Texas Instruments TMS99xx? (Too fast VRAM writes were
 	  * measured on a TMS9928A, not on the Toshiba MSX1 VDPs.)
 	  */
@@ -1487,10 +1494,19 @@ private:
 	EmuTime tmsLastWriteTime = EmuTime::zero();
 	int tmsLastWriteAddr = -1;
 
+	/** Toshiba T6950 only, see scheduleTMS99x8VramAccess(): the waiting
+	  * write is an 'empty' access, only the VRAM pointer advances. */
+	bool tmsEmptyAccess = false;
+
 	/** A write that arrives less than this number of VDP ticks (2 TMS
 	  * cycles) after the previous write went to VRAM still changes that
 	  * byte. */
 	static constexpr unsigned TMS_LATE_WRITE_WINDOW = 8;
+
+	/** Toshiba T6950: a write request must arrive this number of VDP ticks
+	  * before a slot to use it, and an access lasts this long. */
+	static constexpr unsigned T6950_SETUP_TIME = 17;
+	static constexpr unsigned T6950_ACCESS_TIME = 10;
 
 	/** The slot granted to the most recently accepted CPU-VRAM request, and
 	  * its class. It stays valid after that access has taken place, because
@@ -1550,7 +1566,7 @@ private:
 	MSXCPU& cpu;
 	const uint8_t fixedVDPIOdelayCycles;
 };
-SERIALIZE_CLASS_VERSION(VDP, 16);
+SERIALIZE_CLASS_VERSION(VDP, 17);
 
 } // namespace openmsx
 

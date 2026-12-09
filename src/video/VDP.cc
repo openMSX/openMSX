@@ -428,6 +428,7 @@ void VDP::reset(EmuTime time)
 	secondCpuSlot = EmuTime::infinity();
 	tmsOwedIncrements = 0;
 	tmsLastWriteAddr = -1;
+	tmsEmptyAccess = false;
 
 	// Reset subsystems.
 	cmdEngine->sync(time);
@@ -1029,6 +1030,10 @@ void VDP::scheduleTMS99x8VramAccess(bool isRead, EmuTime time)
 			if (hasTexasWriteTiming() && !isRead && !cpuVramReqIsRead) {
 				++tmsOwedIncrements;
 			}
+			// On the Toshiba T6950 (see below) the new request simply
+			// replaces the waiting one. A waiting 'empty' access becomes
+			// a normal one.
+			tmsEmptyAccess = false;
 			cpuVramReqIsRead = isRead;
 			cpuVramReqData = cpuVramData;
 			return;
@@ -1076,6 +1081,36 @@ void VDP::scheduleTMS99x8VramAccess(bool isRead, EmuTime time)
 	    (VDPClock(tmsLastWriteTime).getTicksTill(time) < TMS_LATE_WRITE_WINDOW)) {
 		tooFastCallback.execute();
 		vram->cpuWrite(tmsLastWriteAddr, cpuVramData, time);
+	}
+
+	// Update 3: Toshiba T6950, measured on a Sony HB-20P with isolated
+	// pairs of writes that can be placed inside the line, see
+	//    doc/internal/t6950-vram-timing/README.md
+	// The chip has its own slots (see slotsT6950Gfx12) and three rules:
+	//  1. A request must arrive T6950_SETUP_TIME ticks before a slot to
+	//     use it.
+	//  2. A request that arrives while the previous one is still waiting
+	//     replaces it (see above).
+	//  3. An access lasts T6950_ACCESS_TIME ticks. A write that arrives
+	//     in that time puts its data in the address being accessed, and
+	//     its own access, at the next slot, is 'empty': the pointer
+	//     advances but nothing is stored. An empty access is an access
+	//     too.
+	if (isT6950() && !allowTooFastAccess) {
+		if (!isRead && (tmsLastWriteAddr >= 0) && (tmsLastWriteTime <= time) &&
+		    (VDPClock(tmsLastWriteTime).getTicksTill(time) < T6950_ACCESS_TIME)) {
+			tooFastCallback.execute();
+			vram->cpuWrite(tmsLastWriteAddr, cpuVramData, time);
+			tmsEmptyAccess = true;
+		}
+		tmsLastWriteAddr = -1;
+		cpuVramReqIsRead = isRead;
+		cpuVramReqData = cpuVramData;
+		pendingCpuAccess = true;
+		syncCpuVramAccess.setSyncPoint(getAccessSlot(
+			time + VDPClock::duration(T6950_SETUP_TIME),
+			VDPAccessSlots::Delta::D0));
+		return;
 	}
 	tmsLastWriteAddr = -1;
 
@@ -1243,7 +1278,11 @@ void VDP::executeCpuVramAccess(EmuTime time)
 		if (cpuVramReqIsRead) {
 			cpuVramData = vram->cpuRead(addr, time);
 		} else {
-			vram->cpuWrite(addr, cpuVramReqData, time);
+			if (tmsEmptyAccess) [[unlikely]] {
+				tmsEmptyAccess = false;
+			} else {
+				vram->cpuWrite(addr, cpuVramReqData, time);
+			}
 			if (isMSX1VDP()) {
 				tmsLastWriteTime = time;
 				tmsLastWriteAddr = addr;
@@ -2317,6 +2356,7 @@ int VDP::MsxX512PosInfo::calc(EmuTime time) const
 // version 14: added syncLineCountReset and lineCountResetSyncTime; displayStart
 //             is latched there instead of at frame start
 // version 16: added tmsOwedIncrements, tmsLastWriteTime, tmsLastWriteAddr
+// version 17: added tmsEmptyAccess
 template<typename Archive>
 void VDP::serialize(Archive& ar, unsigned serVersion)
 {
@@ -2451,6 +2491,9 @@ void VDP::serialize(Archive& ar, unsigned serVersion)
 		ar.serialize("tmsOwedIncrements", tmsOwedIncrements,
 		             "tmsLastWriteTime",  tmsLastWriteTime,
 		             "tmsLastWriteAddr",  tmsLastWriteAddr);
+	}
+	if (ar.versionAtLeast(serVersion, 17)) {
+		ar.serialize("tmsEmptyAccess", tmsEmptyAccess);
 	}
 
 	if (ar.versionAtLeast(serVersion, 11)) {
