@@ -19,6 +19,8 @@ class R800TYPE : public CPUClock
 public:
 	void updateVisiblePage(uint8_t page, uint8_t primarySlot, uint8_t secondarySlot)
 	{
+		visiblePrimary[page] = primarySlot;
+		visibleSecondary[page] = secondarySlot;
 		extraMemoryDelay[page] =
 			extraMemoryDelays[page][primarySlot][secondarySlot];
 	}
@@ -30,6 +32,15 @@ public:
 		extraMemoryDelays[1][0][0] = val; // BASIC
 		extraMemoryDelays[0][3][1] = val; // SUB-ROM
 		extraMemoryDelays[1][3][1] = val; // KANJI-DRIVER
+		// Also update the delays of the slots that are visible right
+		// now (otherwise e.g. the BIOS keeps the ROM delay in DRAM mode
+		// until the slot selection of page 0 changes). Measured on a
+		// real FS-A1ST: in DRAM mode an LDIR from the BIOS is exactly as
+		// fast as an LDIR from RAM (see doc/internal/r800-timing).
+		for (auto page : xrange(4)) {
+			extraMemoryDelay[page] = extraMemoryDelays[page]
+				[visiblePrimary[page]][visibleSecondary[page]];
+		}
 	}
 
 protected:
@@ -66,6 +77,8 @@ protected:
 		}
 		for (auto page : xrange(4)) {
 			extraMemoryDelay[page] = extraMemoryDelays[page][0][0];
+			visiblePrimary[page] = 0;
+			visibleSecondary[page] = 0;
 		}
 	}
 
@@ -286,6 +299,8 @@ private:
 
 	std::array<std::array<std::array<unsigned, 4>, 4>, 4> extraMemoryDelays;
 	std::array<unsigned, 4> extraMemoryDelay;
+	std::array<uint8_t, 4> visiblePrimary;
+	std::array<uint8_t, 4> visibleSecondary;
 };
 
 } // namespace openmsx
