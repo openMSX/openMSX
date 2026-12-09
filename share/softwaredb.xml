@@ -13838,9 +13838,9 @@ The Database is located at https://romdb.vampier.net/
     <rom sha1="0a7b2d8e347d8e40d8700f5f166aa69345ea09c8" type="ASCII8" status="Author" />
   </software>
   <software title="Pinball Dreams" system="MSX2" company="Digital Illusions" year="1992" country="SE">
-    <rom sha1="1e0336360c1f7a893f4ee38459fa5fda4b78b63b" type="ASCII8" status="AI" remark="MSX Port by Maggoo - OPL4 and V9990" />
+    <rom sha1="1e0336360c1f7a893f4ee38459fa5fda4b78b63b" type="NEO-8" status="AI" remark="MSX Port by Maggoo - OPL4 and V9990" />
     <rom sha1="0d3955726332e550daee3c6c75112521787557b8" type="ASCII8" status="AI" remark="Port by Maggoo" />
-    <rom sha1="867add27645d8019681ec1cb1b0ff8fdc6f8a6d2" type="ASCII8" status="AI" remark="Port by Maggoo" />
+    <rom sha1="867add27645d8019681ec1cb1b0ff8fdc6f8a6d2" type="NEO-8" status="AI" remark="Port by Maggoo" />
     <rom sha1="5fd8edf39e4e845832f1f4a4219b7adf7dfd4635" type="ASCII8" status="AI" remark="Port by Maggoo" />
     <rom sha1="2052f00a1f1b6462a0299dc591d3dd6ca878d644" type="ASCII8" status="AI" remark="Port by Maggoo" />
     <rom sha1="a901dda69a65a91315dcc99943fb11ce41c3084a" type="ASCII8" status="AI" remark="MSX Port by Maggoo - OPL4 and V9990" />
