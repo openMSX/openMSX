@@ -23,6 +23,7 @@ public:
 		visibleSecondary[page] = secondarySlot;
 		extraMemoryDelay[page] =
 			extraMemoryDelays[page][primarySlot][secondarySlot];
+		externalSlot[page] = primarySlot == one_of(1, 2);
 	}
 	void setDRAMmode(bool dram)
 	{
@@ -36,7 +37,7 @@ public:
 		// now (otherwise e.g. the BIOS keeps the ROM delay in DRAM mode
 		// until the slot selection of page 0 changes). Measured on a
 		// real FS-A1ST: in DRAM mode an LDIR from the BIOS is exactly as
-		// fast as an LDIR from RAM (see doc/internal/r800-timing).
+		// fast as an LDIR from RAM.
 		for (auto page : xrange(4)) {
 			extraMemoryDelay[page] = extraMemoryDelays[page]
 				[visiblePrimary[page]][visibleSecondary[page]];
@@ -63,7 +64,12 @@ protected:
 					extraMemoryDelays[page][prim][sec] = [&] {
 						if (prim == one_of(1, 2)) {
 							// external slot
-							return 2;
+							// Measured on a real FS-A1ST (code
+							// and LDIR from a cartridge, with two
+							// different cartridges): 3 wait cycles
+							// plus aligning to the 3.5MHz bus (see
+							// POST_MEM). See doc/internal/r800-timing.
+							return 3;
 						} else if ((prim == 3) && (sec == 0)) {
 							// internal RAM
 							return 0;
@@ -77,6 +83,7 @@ protected:
 		}
 		for (auto page : xrange(4)) {
 			extraMemoryDelay[page] = extraMemoryDelays[page][0][0];
+			externalSlot[page] = false;
 			visiblePrimary[page] = 0;
 			visibleSecondary[page] = 0;
 		}
@@ -107,6 +114,9 @@ protected:
 	template<bool POST_PB>
 	ALWAYS_INLINE void POST_MEM(unsigned address)
 	{
+		// The external cartridge slots run on the slower 3.5MHz bus
+		// (like I/O, see waitForEvenCycle()).
+		if (externalSlot[address >> 14]) [[unlikely]] waitForEvenCycle(0);
 		add(extraMemoryDelay[address >> 14]);
 		if constexpr (POST_PB) {
 			R800ForcePageBreak();
@@ -136,6 +146,7 @@ protected:
 	template<bool POST_PB>
 	ALWAYS_INLINE void POST_WORD(unsigned address)
 	{
+		if (externalSlot[address >> 14]) [[unlikely]] waitForEvenCycle(0);
 		add(2 * extraMemoryDelay[address >> 14]);
 		if constexpr (POST_PB) {
 			R800ForcePageBreak();
@@ -299,6 +310,7 @@ private:
 
 	std::array<std::array<std::array<unsigned, 4>, 4>, 4> extraMemoryDelays;
 	std::array<unsigned, 4> extraMemoryDelay;
+	std::array<bool, 4> externalSlot;
 	std::array<uint8_t, 4> visiblePrimary;
 	std::array<uint8_t, 4> visibleSecondary;
 };
