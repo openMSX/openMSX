@@ -13,7 +13,7 @@ These are the test programs and the measurements behind two details of
 |------|------------|
 | `trtest.asm` | Test 1: the code runs from the cartridge. |
 | `trtest2.asm` | Test 2: the code is generated in RAM and runs there. |
-| [photos](https://github.com/araubi/OpenMSX_Ferpect/tree/main/ferpect/measurements/r800-timing) | The screens of the real machine (kept outside this repository). |
+| [photos](https://github.com/araubi/OpenMSX_Ferpect/tree/main/ferpect/measurements/r800-timing) | The screens of the real FS-A1ST and FS-A1GT (kept outside this repository). |
 
 Build with pasmo (`pasmo trtest.asm trtest.rom`). Both are 16 KB
 cartridge ROMs for a turbo R. The screen text is in Spanish; the rows are
@@ -75,6 +75,22 @@ R800 ROM mode / R800 DRAM mode, in timer counts.
 Z80 mode: the real machine gives 734, 1173, 1758, 1759, 1758, 1905, 1905,
 3369, 3369 and 3370; openMSX is within 1 count of that before and after.
 
+## FS-A1GT
+
+The same two ROMs on a Panasonic FS-A1GT (flash cartridge in slot 1) give
+the same numbers as the FS-A1ST, within one count.
+
+Test 1, R800 ROM / DRAM: 1025 / 1026, 4540 / 4542, 4545 / 4542,
+1702 / 1702, 1702 / 1702, 1186 / 1186, 1523 / 1523, 509 / 508.
+Z80: 2064, 3528, 3533, 3382, 3382, 3370, 3370, 735.
+
+Test 2, R800 ROM / DRAM: 87 / 87, 336 / 336, 828 / 827, 827 / 827,
+827 / 827, 4536 / 4535, 4535 / 4535, 585 / 586, 670 / 586, 828 / 828.
+Z80: 735, 1173, 1758, 1759, 1758, 1905, 1905, 3370, 3369, 3370.
+
+openMSX with `-machine Panasonic_FS-A1GT` gives the same results as with
+the FS-A1ST, before and after the change.
+
 ## What this shows
 
 - In DRAM mode the BIOS is read at RAM speed (586, like RAM to RAM).
@@ -83,16 +99,13 @@ Z80 mode: the real machine gives 734, 1173, 1758, 1759, 1758, 1905, 1905,
 - Code and data in an external slot are slower than openMSX had them:
   2048 NOPs from the cartridge take 509 counts, openMSX had 336.
   With 3 wait cycles and the alignment to the 3.5 MHz bus it is 498.
-- Test 1 is still 2% fast after the change (498 against 509). On the
-  FS-A1ST that difference is in the memory refresh: 28 cycles per refresh
-  instead of 25, with the code in an external slot, gives the numbers of
-  the real machine in all the rows of test 1. The refresh timing is known
-  to differ between the FS-A1ST and the FS-A1GT, so it is not part of
-  this change.
+- Test 1 is still 2% fast after the change (498 against 509). That
+  difference is in the memory refresh: 28 cycles per refresh instead of
+  25, with the code in an external slot, gives the numbers of the real
+  machines in all the rows of test 1. That is a separate change.
 
 ## Not known
 
 - LDIR from the cartridge with the code in RAM is 1% slow after the
   change (837, real 829). The I/O rows of test 2 were already 1% slow and
   are not changed.
-- Only the FS-A1ST was measured, not the FS-A1GT.
