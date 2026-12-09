@@ -20,6 +20,9 @@ and a comparison of the 4096 bytes:
 | `loop.tsx` | `Unsupported block: #24` | 47.40 s, loads, 0 wrong bytes |
 | `b14.tsx`  | `Unsupported block: #14` | 47.41 s, loads, 0 wrong bytes |
 
-Loops are not nested (the TZX specification does not allow it). A #25
-without a #24, a #24 with count 0 and a #14 with an invalid number of used
-bits are reported as errors.
+Loops are not nested (the TZX specification does not allow it): a #24
+inside a loop is an error. So are a #25 without a #24, a #24 with count 0
+and a #14 with an invalid number of used bits. A loop can repeat its
+blocks up to 65535 times, so a file is rejected when, at the end of a
+pass, the tape is longer than 4 hours (a 1 kB file that asks for years
+of tape is refused after 1.4 s).

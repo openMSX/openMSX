@@ -141,6 +141,7 @@ private:
 	// Loop (blocks #24 and #25): where it starts and how many passes are left
 	std::span<const uint8_t> loopStart;
 	unsigned loopCount = 0;
+	static constexpr size_t MAX_OUTPUT_AFTER_LOOP = size_t(OUTPUT_FREQUENCY) * 3600 * 4;
 
 	// Intermediate state while writing the waveform
 	float  accumBytes = 0.f;

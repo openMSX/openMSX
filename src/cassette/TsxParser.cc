@@ -105,15 +105,21 @@ TsxParser::TsxParser(std::span<const uint8_t> file)
 			processBlock14(get<Block14>());
 			break;
 		case B24_LOOP_START: {
-			// loops can't be nested
 			unsigned count = get<Endian::UA_L16>();
 			if (count == 0) error("Invalid block #24");
+			// loops can't be nested (TZX specification)
+			if (loopCount != 0) error("Nested block #24");
 			loopCount = count;
 			loopStart = buf;
 			break;
 		}
 		case B25_LOOP_END:
 			if (loopCount == 0) error("Block #25 without block #24");
+			// A loop multiplies the size of the result by up to 65535:
+			// don't let a small file ask for gigabytes.
+			if (output.size() > MAX_OUTPUT_AFTER_LOOP) {
+				error("Loop makes the tape longer than 4 hours");
+			}
 			if (--loopCount != 0) buf = loopStart;
 			break;
 		case B2A_STOP_TAPE:
