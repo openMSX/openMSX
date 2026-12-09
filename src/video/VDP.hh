@@ -122,6 +122,13 @@ public:
 		return fLostWide;
 	}
 
+	/** Is this a Texas Instruments TMS99xx? (Too fast VRAM writes were
+	  * measured on a TMS9928A, not on the Toshiba MSX1 VDPs.)
+	  */
+	[[nodiscard]] bool hasTexasWriteTiming() const {
+		return isMSX1VDP() && !(version & VM_TOSHIBA_PALETTE);
+	}
+
 	/** Is this a VDP only capable of PAL?
 	  * @return True iff this is a PAL only VDP
 	  */
@@ -1470,6 +1477,21 @@ private:
 	uint8_t cpuVramReqData;
 	bool pendingCpuAccess; // always equal to syncCpuVramAccess.isPending()
 
+	/** Texas TMS99x8 only, see scheduleTMS99x8VramAccess().
+	  * - The VRAM pointer increments that are still owed by write requests
+	  *   that overwrote a waiting write.
+	  * - When and where the last CPU write reached VRAM (address -1: none
+	  *   since the last request).
+	  */
+	int tmsOwedIncrements = 0;
+	EmuTime tmsLastWriteTime = EmuTime::zero();
+	int tmsLastWriteAddr = -1;
+
+	/** A write that arrives less than this number of VDP ticks (2 TMS
+	  * cycles) after the previous write went to VRAM still changes that
+	  * byte. */
+	static constexpr unsigned TMS_LATE_WRITE_WINDOW = 8;
+
 	/** The slot granted to the most recently accepted CPU-VRAM request, and
 	  * its class. It stays valid after that access has taken place, because
 	  * the V9938 has only one request buffer and the next request has to
@@ -1528,7 +1550,7 @@ private:
 	MSXCPU& cpu;
 	const uint8_t fixedVDPIOdelayCycles;
 };
-SERIALIZE_CLASS_VERSION(VDP, 15);
+SERIALIZE_CLASS_VERSION(VDP, 16);
 
 } // namespace openmsx
 

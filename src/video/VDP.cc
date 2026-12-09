@@ -426,6 +426,8 @@ void VDP::reset(EmuTime time)
 	previousCpuSlot = EmuTime::zero();
 	previousCpuSlotIsLate = false;
 	secondCpuSlot = EmuTime::infinity();
+	tmsOwedIncrements = 0;
+	tmsLastWriteAddr = -1;
 
 	// Reset subsystems.
 	cmdEngine->sync(time);
@@ -1017,6 +1019,16 @@ void VDP::scheduleTMS99x8VramAccess(bool isRead, EmuTime time)
 		if (!allowTooFastAccess) {
 			// The old request has been overwritten by the new request!
 			tooFastCallback.execute();
+			// Measured on a Toshiba HX-21 (Texas TMS9928A), see
+			//    doc/internal/tms99x8-too-fast-writes/README.md
+			// The waiting write is done with the new data, but the VRAM
+			// pointer still advances for both: one byte is wrong, the
+			// next address is left unwritten, and all later bytes are
+			// in place. (Not measured for reads, nor on the Toshiba
+			// chips.)
+			if (hasTexasWriteTiming() && !isRead && !cpuVramReqIsRead) {
+				++tmsOwedIncrements;
+			}
 			cpuVramReqIsRead = isRead;
 			cpuVramReqData = cpuVramData;
 			return;
@@ -1051,6 +1063,22 @@ void VDP::scheduleTMS99x8VramAccess(bool isRead, EmuTime time)
 	// investigation. (Just guessing) possibly there are
 	// other variables that influence the exact timing (7
 	// vs 8 cycles).
+	//
+	// Update 2: on the HX-21 a second pattern shows up as often as the
+	// one above: one byte is wrong (it holds the next value) and nothing
+	// is left unwritten. So a write that arrives shortly after the
+	// previous one went to VRAM still changes that byte, and is then done
+	// normally at the next address. The length of this window was fitted
+	// to the number of wrong bytes per 1024 writes on the real machine,
+	// see doc/internal/tms99x8-too-fast-writes/README.md.
+	if (hasTexasWriteTiming() && !isRead && !allowTooFastAccess &&
+	    (tmsLastWriteAddr >= 0) && (tmsLastWriteTime <= time) &&
+	    (VDPClock(tmsLastWriteTime).getTicksTill(time) < TMS_LATE_WRITE_WINDOW)) {
+		tooFastCallback.execute();
+		vram->cpuWrite(tmsLastWriteAddr, cpuVramData, time);
+	}
+	tmsLastWriteAddr = -1;
+
 	cpuVramReqIsRead = isRead;
 	cpuVramReqData = cpuVramData;
 	pendingCpuAccess = true;
@@ -1216,6 +1244,10 @@ void VDP::executeCpuVramAccess(EmuTime time)
 			cpuVramData = vram->cpuRead(addr, time);
 		} else {
 			vram->cpuWrite(addr, cpuVramReqData, time);
+			if (isMSX1VDP()) {
+				tmsLastWriteTime = time;
+				tmsLastWriteAddr = addr;
+			}
 		}
 	} else {
 		if (cpuVramReqIsRead) {
@@ -1225,7 +1257,8 @@ void VDP::executeCpuVramAccess(EmuTime time)
 		}
 	}
 
-	vramPointer = (vramPointer + 1) & 0x3FFF;
+	vramPointer = (vramPointer + 1 + tmsOwedIncrements) & 0x3FFF;
+	tmsOwedIncrements = 0;
 	if (vramPointer == 0 && displayMode.isV9938Mode()) {
 		// In MSX2 video modes, pointer range is 128K.
 		controlRegs[14] = (controlRegs[14] + 1) & 0x07;
@@ -2283,6 +2316,7 @@ int VDP::MsxX512PosInfo::calc(EmuTime time) const
 // version 13: added cpuVramReqData, secondCpuVramReqData
 // version 14: added syncLineCountReset and lineCountResetSyncTime; displayStart
 //             is latched there instead of at frame start
+// version 16: added tmsOwedIncrements, tmsLastWriteTime, tmsLastWriteAddr
 template<typename Archive>
 void VDP::serialize(Archive& ar, unsigned serVersion)
 {
@@ -2411,6 +2445,12 @@ void VDP::serialize(Archive& ar, unsigned serVersion)
 		             "fSetTime",           fSetTime,
 		             "statusReg1ReadTime", statusReg1ReadTime,
 		             "fhSetTime",          fhSetTime);
+	}
+
+	if (ar.versionAtLeast(serVersion, 16)) {
+		ar.serialize("tmsOwedIncrements", tmsOwedIncrements,
+		             "tmsLastWriteTime",  tmsLastWriteTime,
+		             "tmsLastWriteAddr",  tmsLastWriteAddr);
 	}
 
 	if (ar.versionAtLeast(serVersion, 11)) {
