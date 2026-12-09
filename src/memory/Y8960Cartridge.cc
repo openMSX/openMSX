@@ -40,6 +40,10 @@
 //             are closed: the enable bit only gates the address decoding.
 //   0x40-0x4F System Controller (switched I/O id 0x80), always there
 //   0xC0/0xC1 OPL2 address and status/data
+// and these, write-only and always open, next to the MSX's own devices:
+//   0xA4/0xA5 turboR PCM sample/control
+//   0xAA/0xAB port C and control of the MSX's PPI, for the 1-bit sound on
+//             bit 7 of port C
 
 #include "Y8960Cartridge.hh"
 
@@ -49,6 +53,7 @@
 #include "MSXMotherBoard.hh"
 #include "serialize.hh"
 
+#include "narrow.hh"
 #include "outer.hh"
 #include "xrange.hh"
 
@@ -97,16 +102,32 @@ static constexpr std::array<uint8_t, 5> OPLL_RHYTHM_CHANNEL = {7, 8, 6, 7, 8};
 // rhythm takes the pans of channels 7-9 like the OPLL's, the ADPCM its own.
 static constexpr std::array<uint8_t, 6> OPL2_RHYTHM_CHANNEL = {6, 7, 8, 7, 8, 9};
 
-// The levels of the blocks (SSG, OPLL, OPL2, SCC, OPM) relative to each
-// other, measured on the cartridge with all volume registers at their
+static constexpr float SSG_LEVEL = 15003.0f / 30000.0f;
+
+// The PCM and the 1-bit sound have DACs that take values in the units of the
+// cartridge's mix. In those, one channel of an SSG at its maximum in the
+// centre swings 723 * 16: its level 1023, times 181/256 for the centre, times
+// 16 in the mixer. For the AY8910 that swing is 1.0, at SSG_LEVEL.
+// (A DACSound16S has 1/32768 for 1.0.)
+static constexpr float MIX_UNIT_LEVEL = SSG_LEVEL * 32768.0f / (723.0f * 16.0f);
+
+// The levels of the blocks relative to each other. Those of the SSG to the
+// OPM were measured on the cartridge with all volume registers at their
 // maximum. The config's <volume> is the level of the OPM, the loudest.
-static constexpr std::array<float, 5> BLOCK_LEVEL = {
-	15003.0f / 30000.0f, // SSG
+static constexpr std::array<float, 7> BLOCK_LEVEL = {
+	SSG_LEVEL,           // SSG
 	 7009.0f / 30000.0f, // OPLL
 	 7433.0f / 30000.0f, // OPL2
 	 7509.0f / 30000.0f, // SCC
 	1.0f,                // OPM
+	MIX_UNIT_LEVEL,      // PCM
+	MIX_UNIT_LEVEL,      // KEYCLICK
 };
+
+// In units of the mix: the PCM's 8 bits are put in 64 times, the 1-bit sound
+// is a step of 2^14.
+static constexpr int PCM_FACTOR = 64;
+static constexpr int16_t KEYCLICK_STEP = 1 << 14;
 
 // The clock of the two SSGs (the default of AY8910).
 static constexpr float SSG_CLOCK = 3579545.0f / 2.0f;
@@ -154,16 +175,24 @@ Y8960Cartridge::Y8960Cartridge(const DeviceConfig& config, Rom&& rom_)
 	             SSG_CLOCK, SoundDevice::Output::STEREO)}
 	, opm(getName() + " OPM", "Y8960 OPM", config, getCurrentTime(), YM2151::Variant::YM2151)
 	, timer(getMotherBoard(), getName() + " MSX-TIMER")
+	, pcm(config, getName() + " PCM")
+	, keyclick(getName() + " keyclick", "Y8960 1-bit sound", config)
 	, mixerDebuggable(getMotherBoard(), getName())
 	, ram(config, getName() + " RAM", "Y8960 RAM", RAM_BANKS * 0x2000)
 {
 	powerUp(getCurrentTime());
+	auto& cpu = getCPUInterface();
+	cpu.register_IO_Out_range(0xA4, 2, this);
+	cpu.register_IO_Out_range(0xAA, 2, this);
 }
 
 Y8960Cartridge::~Y8960Cartridge()
 {
 	writeIoEnabler1(0);
 	writeIoEnabler2(0);
+	auto& cpu = getCPUInterface();
+	cpu.unregister_IO_Out_range(0xA4, 2, this);
+	cpu.unregister_IO_Out_range(0xAA, 2, this);
 }
 
 void Y8960Cartridge::powerUp(EmuTime time)
@@ -192,6 +221,9 @@ void Y8960Cartridge::reset(EmuTime time)
 	opm.reset(time);
 	opmLatch = 0;
 	timer.reset(time);
+	pcm.reset(time);
+	keyclickOn = false;
+	keyclick.writeDAC(0, time);
 
 	for (auto reg : xrange(VOLUME, MASTER + 1)) mixer[reg] = 0x80;
 	for (auto reg : xrange(OPLL_PAN, SSG_REGS)) mixer[reg] = 128;
@@ -462,6 +494,8 @@ void Y8960Cartridge::writeIO(uint16_t port, byte value, EmuTime time)
 	case 0x7C: case 0x7D: writeOpll(port & 1, value, time); break;
 	case 0x7E: case 0x7F: writeOpm (port & 1, value, time); break;
 	case 0xA0: case 0xA1: writeSsg (port & 1, value, time); break;
+	case 0xA4: case 0xA5: pcm.writePort(port & 1, value, time); break;
+	case 0xAA: case 0xAB: writePpi (port & 1, value, time); break;
 	case 0xB0: case 0xB1: case 0xB2: case 0xB3: timer.writePort(port & 3, value, time); break;
 	case 0xC0: case 0xC1: writeOpl2(port & 1, value, time); break;
 	default: break;
@@ -533,6 +567,21 @@ void Y8960Cartridge::writeOpm(bool port, uint8_t value, EmuTime time)
 	}
 }
 
+// Port 0 is port C of the PPI, port 1 its control register.
+void Y8960Cartridge::writePpi(bool port, uint8_t value, EmuTime time)
+{
+	if (!port) {
+		keyclickOn = value & 0x80;
+	} else if (value & 0x80) {
+		keyclickOn = false; // a mode set clears the outputs
+	} else if ((value & 0x0E) == 0x0E) {
+		keyclickOn = value & 0x01; // bit set/reset of bit 7 of port C
+	} else {
+		return;
+	}
+	keyclick.writeDAC(keyclickOn ? KEYCLICK_STEP : 0, time);
+}
+
 void Y8960Cartridge::writeVolume(Block block, uint8_t value, EmuTime time)
 {
 	writeMixer(VOLUME + unsigned(block), value, time);
@@ -554,14 +603,16 @@ void Y8960Cartridge::writeMixer(unsigned reg, uint8_t value, EmuTime time)
 void Y8960Cartridge::applyVolume(Block block, EmuTime time)
 {
 	static_assert(BLOCK_LEVEL.size() == size_t(Block::NUM));
-	float gain = BLOCK_LEVEL[size_t(block)]
-	           * volumeGain(mixer[VOLUME + unsigned(block)]) * volumeGain(mixer[MASTER]);
+	float gain = BLOCK_LEVEL[size_t(block)] * volumeGain(mixer[MASTER]);
+	if (hasVolumeRegister(block)) gain *= volumeGain(mixer[VOLUME + unsigned(block)]);
 	switch (block) {
 	case Block::SSG:  for (auto& s : ssg) s.setSoftwareVolume(gain, time); break;
 	case Block::OPLL: opll.setSoftwareVolume(gain, time); break;
 	case Block::OPL2: opl2.setSoftwareVolume(gain, time); break;
 	case Block::SCC:  scc .setSoftwareVolume(gain, time); break;
 	case Block::OPM:  opm .setSoftwareVolume(gain, time); break;
+	case Block::PCM:  pcm .setSoftwareVolume(gain, time); break;
+	case Block::KEYCLICK: keyclick.setSoftwareVolume(gain, time); break;
 	default: break;
 	}
 }
@@ -581,24 +632,29 @@ void Y8960Cartridge::applyPan(unsigned reg, EmuTime time)
 	// A pan register of the OPLL or OPL2 is for a melody channel and for
 	// the rhythm sounds that are played on that channel: set them all at
 	// once. 'ch' is the melody channel (if any), the rhythm sounds follow
-	// the 9 melody channels.
+	// the 9 melody channels. 'rhythmSign' -1 puts the rhythm sounds in
+	// opposite phase.
 	auto setWithRhythm = [&](SoundDevice& device, unsigned ch, bool melody,
-	                         std::span<const uint8_t> rhythmChannel) {
+	                         std::span<const uint8_t> rhythmChannel, float rhythmSign) {
 		std::array<SoundDevice::ChannelFactors, 1 + 6> factors;
 		size_t num = 0;
 		if (melody) factors[num++] = {.channel = ch, .left = left, .right = right};
 		for (auto i : xrange(unsigned(rhythmChannel.size()))) {
 			if (rhythmChannel[i] == ch) {
-				factors[num++] = {.channel = 9 + i, .left = left, .right = right};
+				factors[num++] = {.channel = 9 + i,
+				                  .left = rhythmSign * left, .right = rhythmSign * right};
 			}
 		}
 		device.setChannelFactors(std::span{factors}.first(num), time);
 	};
 	if ((OPLL_PAN <= reg) && (reg < OPLL_PAN + 9)) {
-		setWithRhythm(opll, reg - OPLL_PAN, true, OPLL_RHYTHM_CHANNEL);
+		// The YM2413 puts out the melody (MO) and the rhythm (RO) on
+		// separate pins. As its datasheet asks, the cartridge mixes them
+		// in opposite phase.
+		setWithRhythm(opll, reg - OPLL_PAN, true, OPLL_RHYTHM_CHANNEL, -1.0f);
 	} else if ((OPL2_PAN <= reg) && (reg < OPL2_PAN + 10)) {
 		auto ch = reg - OPL2_PAN;
-		setWithRhythm(opl2, ch, ch < 9, OPL2_RHYTHM_CHANNEL);
+		setWithRhythm(opl2, ch, ch < 9, OPL2_RHYTHM_CHANNEL, 1.0f);
 	} else if ((SCC_PAN <= reg) && (reg < SCC_PAN + 5)) {
 		scc.setChannelFactors(reg - SCC_PAN, left, right, time);
 	}
@@ -673,6 +729,85 @@ void Y8960Cartridge::writeSwitchedIO(uint16_t port, uint8_t value, EmuTime /*tim
 	default:
 		break;
 	}
+}
+
+
+Y8960Cartridge::Pcm::Pcm(const DeviceConfig& config, const std::string& name)
+	: dac(name, "Y8960 turboR PCM", config)
+{
+}
+
+void Y8960Cartridge::Pcm::reset(EmuTime time)
+{
+	clock.reset(time);
+	sample = buffered = 127;
+	control = 0;
+	update(time);
+}
+
+void Y8960Cartridge::Pcm::writePort(bool port, uint8_t value, EmuTime time)
+{
+	sync(time);
+	if (port) {
+		control = value & 0x1F;
+	} else {
+		sample = value;
+	}
+	update(time);
+}
+
+// The second stage of the double buffer takes the sample on every tick. The
+// sample only changes in writePort(), which syncs first, so after a tick it's
+// still the same as at the last sync.
+void Y8960Cartridge::Pcm::sync(EmuTime time)
+{
+	if (clock.getTicksTill(time) != 0) {
+		buffered = sample;
+		clock.advance(time);
+	}
+}
+
+// As in MSXTurboRPCM, the double buffer's next level is written to the DAC at
+// the next tick, ahead of time. The DAC adds the difference to the value
+// written last; when the output changes before that tick, writing the level
+// from before it at the same tick takes the write ahead back.
+void Y8960Cartridge::Pcm::update(EmuTime time)
+{
+	if (aheadTime > time) dac.writeDAC(aheadFrom, aheadTime);
+	aheadTime = EmuTime::zero();
+
+	auto now = level((control & 0x01) ? sample : buffered);
+	auto next = level(sample);
+	dac.writeDAC(now, time);
+	if (next != now) {
+		aheadTime = clock.getFastAdd(1);
+		aheadFrom = now;
+		dac.writeDAC(next, aheadTime);
+	}
+}
+
+int16_t Y8960Cartridge::Pcm::level(uint8_t value) const
+{
+	if (!(control & 0x02)) return 0; // muted
+	// The cartridge leaves the input unconnected and means it to be silent.
+	// Its hardware puts out 127 for it, a DC level, which isn't emulated.
+	if (control & 0x08) return 0;
+	return narrow<int16_t>((127 - int(value)) * PCM_FACTOR);
+}
+
+void Y8960Cartridge::Pcm::restoreDac(EmuTime time)
+{
+	sync(time);
+	update(time);
+}
+
+template<typename Archive>
+void Y8960Cartridge::Pcm::serialize(Archive& ar, unsigned /*version*/)
+{
+	ar.serialize("clock",    clock,
+	             "sample",   sample,
+	             "buffered", buffered,
+	             "control",  control);
 }
 
 
@@ -893,7 +1028,7 @@ void Y8960Cartridge::Timer::serialize(Archive& ar, unsigned /*version*/)
 
 
 template<typename Archive>
-void Y8960Cartridge::serialize(Archive& ar, unsigned /*version*/)
+void Y8960Cartridge::serialize(Archive& ar, unsigned version)
 {
 	ar.template serializeBase<Rom8kBBlocks>(*this);
 	ar.serialize("scc",           scc,
@@ -913,6 +1048,14 @@ void Y8960Cartridge::serialize(Archive& ar, unsigned /*version*/)
 	             "ramEnabled",    ramEnabled,
 	             "boardSelected", boardSelected,
 	             "romFunction",   romFunction);
+	if (ar.versionAtLeast(version, 2)) {
+		ar.serialize("pcm",        pcm,
+		             "keyclick",   keyclick,
+		             "keyclickOn", keyclickOn);
+		if constexpr (Archive::IS_LOADER) {
+			pcm.restoreDac(getCurrentTime());
+		}
+	}
 	if constexpr (Archive::IS_LOADER) {
 		// the sound devices don't keep their software volume and channel
 		// factors in a savestate

@@ -4,6 +4,7 @@
 #include "RomBlocks.hh"
 
 #include "AY8910.hh"
+#include "DACSound16S.hh"
 #include "MSXSwitchedDevice.hh"
 #include "Ram.hh"
 #include "SCC.hh"
@@ -12,10 +13,12 @@
 #include "YM2151.hh"
 #include "YM2413.hh"
 
+#include "Clock.hh"
 #include "DynamicClock.hh"
 #include "IRQHelper.hh"
 #include "Schedulable.hh"
 #include "SimpleDebuggable.hh"
+#include "serialize_meta.hh"
 
 #include <array>
 #include <cstdint>
@@ -54,8 +57,11 @@ public:
 	void serialize(Archive& ar, unsigned version);
 
 private:
-	/** The blocks of the digital mixer, each with its own volume register. */
-	enum class Block : uint8_t { SSG, OPLL, OPL2, SCC, OPM, NUM };
+	/** The blocks of the digital mixer. Those up to OPM have their own
+	  * volume register, the PCM and the 1-bit sound only the master volume.
+	  */
+	enum class Block : uint8_t { SSG, OPLL, OPL2, SCC, OPM, PCM, KEYCLICK, NUM };
+	[[nodiscard]] static constexpr bool hasVolumeRegister(Block block) { return block <= Block::OPM; }
 
 	// mapper
 	[[nodiscard]] uint8_t getBank(unsigned region) const { return bankReg[region - 2]; }
@@ -78,6 +84,7 @@ private:
 	void writeSsg(bool port, uint8_t value, EmuTime time);
 	[[nodiscard]] uint8_t readOpm(bool port) const;
 	void writeOpm(bool port, uint8_t value, EmuTime time);
+	void writePpi(bool port, uint8_t value, EmuTime time);
 
 	// digital mixer
 	void writeVolume(Block block, uint8_t value, EmuTime time);
@@ -161,6 +168,48 @@ private:
 		uint8_t select = 0; // 4: none
 	};
 
+	/** The turboR PCM: an 8-bit DAC behind two write-only ports:
+	  *   0: the sample
+	  *   1: control: bit 0 the single buffer (else the double buffer),
+	  *      bit 1 sound on, bit 3 the input instead of the samples
+	  * The double buffer passes a sample on at the next tick of a clock that
+	  * runs on from the reset.
+	  * Bit 0 is the other way around than in MSXTurboRPCM; this is how the
+	  * cartridge has it.
+	  */
+	class Pcm
+	{
+	public:
+		Pcm(const DeviceConfig& config, const std::string& name);
+
+		void reset(EmuTime time);
+		void writePort(bool port, uint8_t value, EmuTime time);
+		void setSoftwareVolume(float volume, EmuTime time) { dac.setSoftwareVolume(volume, time); }
+
+		template<typename Archive>
+		void serialize(Archive& ar, unsigned version);
+		// The DAC isn't in the savestate: after loading, this puts the
+		// output on it again.
+		void restoreDac(EmuTime time);
+
+	private:
+		void sync(EmuTime time);
+		void update(EmuTime time);
+		[[nodiscard]] int16_t level(uint8_t value) const;
+
+		DACSound16S dac;
+		// 1364 clocks of the cartridge's 21.47727MHz, so 15746Hz, where
+		// MSXTurboRPCM has 15700Hz
+		Clock<3579545 * 6, 1364> clock{EmuTime::zero()};
+		// The level the double buffer takes at the next tick is written to
+		// the DAC ahead. Until then, when that is and the level before it.
+		EmuTime aheadTime = EmuTime::zero();
+		int16_t aheadFrom = 0;
+		uint8_t sample = 127;   // port 0, the first stage of the double buffer
+		uint8_t buffered = 127; // the second stage
+		uint8_t control = 0;
+	};
+
 	SCC scc;
 	YM2413 opll;
 	struct NoPeriphery final : Y8950Periphery {
@@ -171,6 +220,10 @@ private:
 	std::array<AY8910, 2> ssg;
 	YM2151 opm;
 	Timer timer;
+	Pcm pcm;
+	// The 1-bit sound: bit 7 of port C of the MSX's own PPI, the key click.
+	DACSound16S keyclick;
+	bool keyclickOn = false;
 
 	// the registers of the digital mixer, laid out as in Y8960Cartridge.cc
 	std::array<uint8_t, 0x2E> mixer{};
@@ -196,6 +249,7 @@ private:
 	bool boardSelected = false;
 	bool romFunction = false;
 };
+SERIALIZE_CLASS_VERSION(Y8960Cartridge, 2);
 
 } // namespace openmsx
 
