@@ -85,15 +85,27 @@ static constexpr int CPU_READ_SAMPLE_DELAY = 9;
   * openMSX sets the flag. Measured on a V9958 (Panasonic FS-A1GT, and a
   * Philips NMS 8250 whose V9938 was replaced by a V9958) and a V9938 (Sony
   * HB-F700D), see https://github.com/openMSX/openMSX/issues/2244 and
-  * doc/internal/vdp-status-race. The TMS99xx VDPs weren't measured; they are
-  * assumed to behave like the V9938. */
+  * doc/internal/vdp-status-race. */
 struct FlagLostWindow { int before, after; };
 static constexpr FlagLostWindow F_LOST_V9958 = { 7, 14};
 static constexpr FlagLostWindow F_LOST_V9938 = {13, 15};
 static constexpr FlagLostWindow FH_LOST      = {21,  6};
 
+/** For the MSX1 VDPs only the width of the window was measured, with a
+  * program that polls S#0 every 39-134 T-states and counts the missed frames
+  * (doc/internal/vdp-status-race/msx1): about 11 VDP cycles on a TMS9928A
+  * (Toshiba HX-21) and about 6 on a TMS9918A (Toshiba HX-10D) and on a
+  * Toshiba T6950A (Sony HB-20P). The split in before/after is the V9938 one
+  * scaled down. The TMS9929A is assumed to be like the TMS9928A, the other
+  * MSX1 VDPs like the TMS9918A. */
+static constexpr FlagLostWindow F_LOST_TMS9928 = { 5,  6};
+static constexpr FlagLostWindow F_LOST_TMS9918 = { 3,  3};
+
 static FlagLostWindow getFLostWindow(const VDP& vdp)
 {
+	if (vdp.isMSX1VDP()) {
+		return vdp.hasWideFLostWindow() ? F_LOST_TMS9928 : F_LOST_TMS9918;
+	}
 	return vdp.hasYJK() ? F_LOST_V9958 : F_LOST_V9938;
 }
 
@@ -207,6 +219,10 @@ VDP::VDP(const DeviceConfig& config)
 	else if (versionString == "YM2220PAL") version = YM2220PAL;
 	else if (versionString == "YM2220NTSC") version = YM2220NTSC;
 	else throw MSXException("Unknown VDP version \"", versionString, '"');
+
+	// The TMS9928A/9929A lose the F flag in a wider window than the other
+	// MSX1 VDPs (see getFLostWindow()).
+	fLostWide = (versionString == one_of("TMS9928A", "TMS9929A"));
 
 	// saturation parameters only make sense when using TMS VDPs
 	if (!versionString.starts_with("TMS") &&
