@@ -361,13 +361,11 @@ void ImGuiSettings::showMenu(MSXMotherBoard* motherBoard)
 				}
 			}
 			ImGui::MenuItem("Configure MSX joysticks", nullptr, &showConfigureJoystick);
-			auto& grabInputSetting = reactor.getInputEventGenerator().getGrabInput();
-			bool grabInput = grabInputSetting.getBoolean();
-			if (auto shortCut = getShortCutForCommand(hotKey, "toggle grabinput");
-				ImGui::MenuItem("Grab input", shortCut.c_str(), &grabInput)) {
-				grabInputSetting.setBoolean(grabInput);
-			}
-			simpleToolTip("Enable this to help you keep the mouse cursor in the MSX window, e.g. when using drawing programs with mouse in windowed mode.");
+			auto& input = reactor.getInputEventGenerator();
+			Checkbox(hotKey, "Capture mouse on click", input.getAutoMouseCapture());
+			simpleToolTip("When an MSX device that is controlled with the mouse is connected "
+			              "(e.g. an MSX mouse or a light gun), click the MSX display to capture "
+			              "the mouse. Middle-click or pause releases it for menus and other windows.");
 		});
 		im::Menu("GUI", [&]{
 			saveLayout.menu("Save layout");

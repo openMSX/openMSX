@@ -135,6 +135,15 @@ private:
 	void iniWriteAll(ImGuiTextBuffer& buf);
 
 	void updateParts();
+	/** Update the mouse capture mode for the plugged devices. */
+	void updateMouseCaptureMode();
+	/** Keep ImGui away from the mouse while it's captured. */
+	void updateMouseCapture();
+	/** The text that tells how to release the captured mouse. */
+	[[nodiscard]] std::string getMouseCaptureHint() const;
+	// If capture decides routing: true consumes, false forwards to MSX hotkeys.
+	// Otherwise use normal ImGui routing.
+	[[nodiscard]] std::optional<bool> handleMouseCapture(const SDL_Event& event);
 
 private:
 	Reactor& reactor;
@@ -219,6 +228,10 @@ private:
 	// the main menu bar. When the menu bar gives up the focus, the focus
 	// goes back to this window, see paintImGui().
 	unsigned lastFocusedWindow = 0;
+	unsigned suppressedMouseButtons = 0;
+	float mouseCaptureHint = 0.0f;
+	std::string mouseCaptureHintText;
+	bool mouseCaptureHintShown = false;
 
 	EmuTime prevBoardTime = EmuTime::zero();
 	float speedDrawTimeOut = 0.0f;

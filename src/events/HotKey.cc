@@ -262,6 +262,13 @@ void HotKey::unbindFullLayer(const std::string& layer)
 	layerMap.erase(layer);
 }
 
+const HotKey::BindMap& HotKey::getLayerBindings(std::string_view layer) const
+{
+	static const BindMap empty;
+	auto it = layerMap.find(layer);
+	return (it != layerMap.end()) ? it->second : empty;
+}
+
 void HotKey::activateLayer(std::string layer, bool blocking)
 {
 	// Insert new activation record at the end of the list.

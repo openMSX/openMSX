@@ -1614,20 +1614,53 @@ keep the left mouse key pressed when plugging it in, just as on a real MSX.
 </p>
 
 <p>
-If you are using openMSX in windowed mode, it might be tricky to use the mouse.
-The setting: <code>set <a
-class="external" href="commands.html#grabinput">grabinput</a> on</code>
-makes sure all input goes to openMSX. Your cursor cannot leave the openMSX
-window with this setting. Just turn it back to off, if you want to disable this
-again. If you only want to escape the window briefly, use this command:
-<code><a class="external"
-href="commands.html#escape_grab">escape_grab</a></code>. It permits you to
-leave the window, but the next time you enter it, the cursor is grabbed again.
-It might be a good idea to bind this command to a key, using the <code><a
-class="external" href="commands.html#bind">bind</a></code> command, which is
-mentioned above. You can also toggle the setting via <span
-class="menu-reference">Main menu bar &rarr; Settings &rarr; Input &rarr; Grab
-input</span>.
+With an MSX mouse connected, click inside the MSX display to capture the host
+mouse. The host pointer disappears and its movement goes to the MSX, so you
+only see the pointer drawn by the MSX program. This first click is used only to
+capture the mouse; it does not click inside the MSX program. The same goes for
+the other devices that are controlled with the host mouse: the <a
+class="internal" href="#arkanoidpad">Arkanoid Pad</a>, the <a class="internal"
+href="#trackball">trackball</a>, the <a class="internal"
+href="#touchpad">touchpad</a>, the <a class="internal" href="#msxpaddle">MSX
+Paddle</a> and the light guns (<a class="internal"
+href="#gunstick">Gunstick</a> and <a class="internal"
+href="#terminatorlaser">Terminator Laser</a>). For the touchpad and the light
+guns, which use the position of the host pointer, the pointer stays visible,
+but it cannot leave the window.
+</p>
+
+<p>
+Middle-click or pause openMSX to release the mouse. The host pointer
+reappears, letting you use openMSX menus and other windows. Click the MSX display
+to capture again. Merely moving over a menu, status bar, or screen edge does
+not release capture. This works in windowed and full-screen modes. Opening the
+console, breaking into the debugger, or switching to another window also
+releases the mouse.
+</p>
+
+<p>
+While captured, middle-click only releases capture; it does not paste.
+While released, middle-click inside the MSX display retains its usual
+clipboard-paste binding (or your custom binding). Middle-clicking a menu
+or tool stays with the GUI.
+</p>
+
+<p>
+Releasing with middle-click is a binding of the <code>escape_grab</code>
+command in the <code>mouse_capture</code> input layer, which is only active
+while the mouse is captured. So you can choose another way to release it, e.g.
+for a mouse without a middle button: <code>bind -layer mouse_capture "keyb
+F8" escape_grab</code>. Bindings in input layers are not saved in the
+settings, so put such a command in a script (see <a class="external"
+href="setup.html#settings">User Preferences</a>).
+</p>
+
+<p>
+To never capture the mouse, disable <span class="menu-reference">
+Main menu bar &rarr; Settings &rarr; Input &rarr; Capture mouse on click</span>
+or use <code>set <a class="external"
+href="commands.html#auto_mouse_capture">auto_mouse_capture</a> off</code>.
+Mouse input then goes to the MSX whenever it is not used by the GUI.
 </p>
 
 <h3><a id="arkanoidpad">6.4 Arkanoid Pad</a></h3>

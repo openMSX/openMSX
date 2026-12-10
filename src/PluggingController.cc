@@ -212,6 +212,15 @@ Pluggable* PluggingController::findPluggable(std::string_view name) const
 	return (it != end(pluggables)) ? it->get() : nullptr;
 }
 
+Pluggable::HostMouse PluggingController::getHostMouse() const
+{
+	auto result = Pluggable::HostMouse::NONE;
+	for (const auto* connector : connectors) {
+		result = std::max(result, connector->getPlugged().getHostMouse());
+	}
+	return result;
+}
+
 Pluggable& PluggingController::getPluggable(std::string_view name) const
 {
 	if (auto* result = findPluggable(name)) {

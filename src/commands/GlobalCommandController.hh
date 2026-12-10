@@ -98,6 +98,7 @@ public:
 	[[nodiscard]] CliConnection* getConnection() const { return connection; }
 	[[nodiscard]] Reactor& getReactor() const { return reactor; }
 	[[nodiscard]] const HotKey& getHotKey() const { return hotKey; }
+	[[nodiscard]] HotKey& getHotKey() { return hotKey; }
 
 private:
 	void tabCompletion(std::vector<std::string>& tokens);

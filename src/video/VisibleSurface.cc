@@ -159,12 +159,10 @@ VisibleSurface::VisibleSurface(
 	glGenVertexArrays(1, &vao);
 	glBindVertexArray(vao);
 #endif
-	inputEventGenerator.initializeGrab();
 
 	// Keep last: if the ctor throws, ~VisibleSurface won't run to detach.
-	inputEventGenerator.getGrabInput().attach(*this);
+	inputEventGenerator.getMouseCaptureState().attach(*this);
 	renderSettings.getPointerHideDelaySetting().attach(*this);
-	renderSettings.getFullScreenSetting().attach(*this);
 	pauseSetting.attach(*this);
 
 	for (auto type : {EventType::MOUSE_MOTION,
@@ -178,6 +176,7 @@ VisibleSurface::VisibleSurface(
 
 VisibleSurface::~VisibleSurface()
 {
+	inputEventGenerator.setMouseCaptureMode(Pluggable::HostMouse::NONE);
 	auto& renderSettings = display.getRenderSettings();
 	renderSettings.getVSyncSetting().detach(vSyncObserver);
 
@@ -202,9 +201,8 @@ VisibleSurface::~VisibleSurface()
 		eventDistributor.unregisterEventListener(type, *this);
 	}
 
-	inputEventGenerator.getGrabInput().detach(*this);
+	inputEventGenerator.getMouseCaptureState().detach(*this);
 	renderSettings.getPointerHideDelaySetting().detach(*this);
-	renderSettings.getFullScreenSetting().detach(*this);
 	pauseSetting.detach(*this);
 }
 
@@ -296,7 +294,6 @@ void VisibleSurface::executeRT()
 {
 	// timer expired, hide cursor
 	videoSystem.showCursor(VideoSystem::Cursor::HIDDEN);
-	inputEventGenerator.updateGrab(grab);
 }
 
 bool VisibleSurface::signalEvent(const Event& event)
@@ -341,30 +338,35 @@ bool VisibleSurface::signalEvent(const Event& event)
 void VisibleSurface::updateCursor()
 {
 	cancelRT();
-	const auto& renderSettings = display.getRenderSettings();
-	grab = !guiActive && !pauseSetting.getBoolean() &&
-	       (renderSettings.getFullScreen() ||
-	        inputEventGenerator.getGrabInput().getBoolean());
-	if (display.isCrosshairCursorRequested() && !guiActive && window) {
-		// The host cursor is the aim point (e.g. of a light gun), so
-		// keep it visible, also in fullscreen and grab-input mode. (No
-		// crosshair before the window exists: its size depends on it.)
-		inputEventGenerator.updateGrab(grab);
-		videoSystem.showCursor(VideoSystem::Cursor::CROSSHAIR);
+	if (pauseSetting.getBoolean()) inputEventGenerator.releaseMouse();
+	using enum VideoSystem::Cursor;
+	// (No crosshair before the window exists: its size depends on it.)
+	bool crosshair = display.isCrosshairCursorRequested() && window;
+	if (inputEventGenerator.isMouseCaptureMode()) {
+		videoSystem.showCursor([&] {
+			if (!inputEventGenerator.isMouseCaptured()) return NORMAL;
+			if (inputEventGenerator.getMouseCaptureMode() == Pluggable::HostMouse::RELATIVE) {
+				return HIDDEN;
+			}
+			// The host pointer is the aim point (e.g. of a light gun).
+			return crosshair ? CROSSHAIR : NORMAL;
+		}());
 		return;
 	}
-	if (grab) {
-		// always hide cursor in fullscreen or grab-input mode, but do it
-		// after the derived class is constructed to avoid an SDL bug.
-		scheduleRT(0);
+	if (guiActive) {
+		// The GUI needs a pointer even when MSX pointer visibility is disabled.
+		videoSystem.showCursor(NORMAL);
 		return;
 	}
-	inputEventGenerator.updateGrab(grab);
-	float delay = renderSettings.getPointerHideDelay();
+	if (crosshair) {
+		videoSystem.showCursor(CROSSHAIR);
+		return;
+	}
+	float delay = display.getRenderSettings().getPointerHideDelay();
 	if (delay == 0.0f) {
-		videoSystem.showCursor(VideoSystem::Cursor::HIDDEN);
+		videoSystem.showCursor(HIDDEN);
 	} else {
-		videoSystem.showCursor(VideoSystem::Cursor::NORMAL);
+		videoSystem.showCursor(NORMAL);
 		if (delay > 0.0f) {
 			scheduleRT(int(delay * 1e6f)); // delay in s, schedule in us
 		}

@@ -92,6 +92,7 @@
         <li><a class="internal" href="#autoruncassettes">autoruncassettes</a></li>
         <li><a class="internal" href="#autorunlaserdisc">autorunlaserdisc</a></li>
         <li><a class="internal" href="#auto_enable_reverse">auto_enable_reverse</a></li>
+        <li><a class="internal" href="#auto_mouse_capture">auto_mouse_capture</a></li>
         <li><a class="internal" href="#auto_save_replay">auto_save_replay</a></li>
         <li><a class="internal" href="#blur">blur</a></li>
         <li><a class="internal" href="#bootsector">bootsector</a></li>
@@ -120,7 +121,6 @@
         <li><a class="internal" href="#full_stretch">full_stretch</a></li>
         <li><a class="internal" href="#gamma">gamma</a></li>
         <li><a class="internal" href="#glow">glow</a></li>
-        <li><a class="internal" href="#grabinput">grabinput</a></li>
         <li><a class="internal" href="#horizontal_stretch">horizontal_stretch</a></li>
         <li><a class="internal" href="#inputdelay">inputdelay</a></li>
         <li><a class="internal" href="#interleave_black_frame">interleave_black_frame</a></li>
@@ -146,6 +146,7 @@
         <li><a class="internal" href="#midi-out-logfilename">midi-out-logfilename</a></li>
         <li><a class="internal" href="#minframeskip">minframeskip</a></li>
         <li><a class="internal" href="#mode">mode</a></li>
+        <li><a class="internal" href="#mouse_capture">mouse_capture</a></li>
         <li><a class="internal" href="#mute">mute</a></li>
         <li><a class="internal" href="#noise">noise</a></li>
         <li><a class="internal" href="#pause">pause</a></li>
@@ -426,8 +427,9 @@
     <code>bind "focus 0" "set pause on"</code><br />
     <code>bind "focus 1" "set pause off"</code><br />
     <br />
-    Middle-click to toggle input grabbing:<br />
-    <code>bind "mouse button2 down" "toggle grabinput"</code><br />
+    Release the captured mouse with F8 instead of middle-click:<br />
+    <code>unbind -layer mouse_capture "mouse button2 down"</code><br />
+    <code>bind -layer mouse_capture F8 escape_grab</code><br />
     <br />
     Map button 8 of joystick 1 to F2-key:<br />
     <code>bind "joy1 button8 down" "keymatrixdown 6 0x40"</code><br />
@@ -1100,8 +1102,13 @@
 
   <h3><a id="escape_grab">escape_grab</a></h3>
 
-  <p>Only has effect in windowed mode and when the <code><a class="internal" href="#grabinput">grabinput</a></code> setting is active. Temporarily release the input grab.
-  After the openMSX window has lost and regained the focus, the grab is again effective.</p>
+  <p>With automatic mouse capture active (see <code><a class="internal"
+  href="#auto_mouse_capture">auto_mouse_capture</a></code>), this releases the
+  mouse. It stays released until you click in the MSX display again. By
+  default, middle-click is bound to this command in the
+  <code>mouse_capture</code> input layer, which is only active while the mouse
+  is captured. To release it with a key instead, use for example
+  <code>bind -layer mouse_capture "keyb F8" escape_grab</code>.</p>
 
   <div class="subsectiontitle">
     usage:
@@ -1111,7 +1118,7 @@
     <tr>
       <td><code>escape_grab</code></td>
 
-      <td>Temporarily release the input grab</td>
+      <td>Release the captured mouse</td>
     </tr>
   </table>
 
@@ -3342,6 +3349,24 @@ current MSX model can be:</p>
   </table>
 
 
+  <h3><a id="auto_mouse_capture">auto_mouse_capture</a></h3>
+
+  <p>Enabled by default. When an MSX device that is controlled with the host
+  mouse is connected to the active machine (a mouse, trackball, Arkanoid Pad,
+  paddle, touchpad or light gun), clicking the MSX display captures the host
+  mouse. The capture click is not sent to the MSX. For devices that use the
+  motion of the host mouse, the host pointer is hidden; for devices that use
+  its position (touchpad, light guns), the pointer stays visible but cannot
+  leave the window. Middle-click (see <code><a class="internal"
+  href="#escape_grab">escape_grab</a></code>) or pausing releases the mouse.
+  While released, mouse input stays with the GUI, except that middle-click
+  inside the MSX display keeps its usual binding (clipboard paste by
+  default). Window focus alone does not capture the mouse. This takes
+  precedence over <code>pointer_hide_delay</code>.</p>
+  <p>When this setting is off (<span class="menu-reference">Settings &rarr;
+  Input &rarr; Capture mouse on click</span>), the mouse is never captured:
+  mouse input goes to the MSX whenever it is not used by the GUI.</p>
+
   <h3><a id="auto_save_replay">auto_save_replay</a></h3>
 
   <p>Enable this setting to make automatic backups of your current replay. The replay is saved to the filename specified in the <code>auto_save_replay_filename</code> setting (default: "auto_save") at an interval as specified by the <code>auto_save_replay_interval</code> setting (default: 30 seconds). The interval is in real clock time, not in MSX time.</p>
@@ -4113,37 +4138,6 @@ current MSX model can be:</p>
       <td><code>set glow &lt;value&gt;</code></td>
 
       <td>Change the amount of afterglow</td>
-    </tr>
-  </table>
-
-
-  <h3><a id="grabinput">grabinput</a></h3>
-
-  <p>Controls whether openMSX grabs all input events or not. When this setting is turned on, all input events are directly passed to openMSX. The mouse pointer can't leave the openMSX window and the window manager won't be able to react to keyboard shortcuts.</p>
-
-   <p>You can turn this setting on when you want to use mouse-controlled MSX software while openMSX is in windowed mode. It is best turned off in all other cases. See also <a class="internal" href="#escape_grab"><code>escape_grab</code></a>.</p>
-
-  <div class="subsectiontitle">
-    usage:
-  </div>
-
-  <table>
-    <tr>
-      <td><code>set grabinput</code></td>
-
-      <td>Shows the current setting</td>
-    </tr>
-
-    <tr>
-      <td><code>set grabinput on</code></td>
-
-      <td>Starts grabbing all input events</td>
-    </tr>
-
-    <tr>
-      <td><code>set grabinput off</code></td>
-
-      <td>Stops grabbing all input events</td>
     </tr>
   </table>
 
@@ -4988,6 +4982,15 @@ current MSX model can be:</p>
   <p>Note that this mode may change in future releases!</p>
 
 
+  <h3><a id="mouse_capture">mouse_capture</a></h3>
+
+  <p>Read-only status of automatic mouse capture: <code>disabled</code> when
+  automatic capture is off or no device that is controlled with the host
+  mouse is connected, <code>released</code> while the host controls the
+  pointer, and <code>captured</code> while mouse input goes to the MSX. Read it
+  with <code>set mouse_capture</code>. Capture state is temporary and is not
+  saved in settings or MSX save states.</p>
+
   <h3><a id="mute">mute</a></h3>
 
   <p>Mute/unmute all sound output.</p>
@@ -5111,6 +5114,11 @@ current MSX model can be:</p>
   hidden after it got shown due to mouse activity. A negative amount means that
   it will never be hidden, an amount of 0 means that it will be always hidden.
   By default the pointer is hidden 2 seconds after the last mouse activity.</p>
+
+  <p>The pointer remains visible while using the GUI. With
+  <a class="internal" href="#auto_mouse_capture">automatic mouse capture</a>
+  active, it is hidden while captured and visible while released, independently
+  of this delay.</p>
 
   <div class="subsectiontitle">
     usage:
