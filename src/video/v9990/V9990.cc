@@ -997,8 +997,12 @@ void V9990::scheduleHscan(EmuTime time)
 			// every line
 			return ticks - (ticks % V9990DisplayTiming::UC_TICKS_PER_LINE);
 		} else {
+			// Measured on a real V9990 (PAL and NTSC): in the overscan
+			// modes IL is still counted from the first line of the
+			// normal display, like the cursor coordinates, not from
+			// the first overscan line.
 			int line = regs[INTERRUPT_1] + 256 * (regs[INTERRUPT_2] & 3) +
-				   getTopBorder();
+				   getTopBorder() + narrow<int>(getCursorYOffset());
 			// Measured on a real V9990 (NTSC, R#16 = 0): IL 229, 17
 			// lines after VR rises, is the last line the interrupt
 			// comes on; from IL 230 on (the vertical sync, after the
