@@ -59,6 +59,13 @@ def installAll(
 			'Contrib/cbios', installPrefix + shareDestDir + '/machines',
 			scanTree('Contrib/cbios')
 			)
+		cbiosDiskDir = installPrefix + shareDestDir + '/extensions/C-BIOS_Disk'
+		installDirs(cbiosDiskDir)
+		installFile(
+			'Contrib/cbios-extensions/C-BIOS_Disk.xml',
+			cbiosDiskDir + '/hardwareconfig.xml'
+			)
+		installFile('Contrib/cbios/cbios_disk.rom', cbiosDiskDir + '/cbios_disk.rom')
 		installDirs(installPrefix + shareDestDir + '/systemroms/cbios-old')
 		installTree(
 			'Contrib/cbios-old',

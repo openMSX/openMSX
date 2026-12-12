@@ -1,0 +1,30 @@
+<?xml version="1.0" ?>
+<!DOCTYPE msxconfig SYSTEM 'msxconfig2.dtd'>
+<msxconfig>
+
+  <info>
+    <name>C-BIOS Disk</name>
+    <manufacturer>C-BIOS</manufacturer>
+    <code>Disk</code>
+    <release_year>2026</release_year>
+    <description>A disk drive cartridge with C-BIOS's disk ROM: MSX-DOS 1, and Disk BASIC on a machine with MSX BASIC.</description>
+    <type>external disk drive</type>
+  </info>
+
+  <devices>
+    <primary slot="any">
+      <secondary slot="any">
+        <WD2793 id="C-BIOS Disk">
+          <mem base="0x4000" size="0x8000"/>
+          <connectionstyle>National</connectionstyle>
+          <drives>1</drives>
+          <rom>
+            <sha1>d2e7c4ec699d3bbc7622525a768013c485482adf</sha1>
+            <filename>cbios_disk.rom</filename>
+          </rom>
+        </WD2793>
+      </secondary>
+    </primary>
+  </devices>
+
+</msxconfig>

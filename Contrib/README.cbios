@@ -1,4 +1,4 @@
-C-BIOS 0.33
+C-BIOS 0.34
 ===========
 
 This software is a substitute BIOS which is can be used for running MSX
@@ -244,6 +244,14 @@ ver 0.33  2026-12-03(CET) "purring rust"
             C-BIOS_*_DISK openMSX machine sits beside each of the 12
             others; there is no Disk BASIC
           * The boot leaves the memory layout a disk ROM expects
+          * More BIOS fixes; see CHANGELOG.md for the full list
+ver 0.34  2026-12-12(CET) "Disk Duck"
+          * The C-BIOS_Disk openMSX extension: the disk ROM as a disk
+            drive cartridge for any machine, with Disk BASIC on a machine
+            with MSX BASIC
+          * The disk ROM is zerobas's cbios-disk-rom-4
+          * The interrupt routine raises BASIC's SPRITE, INTERVAL and
+            STRIG traps
           * More BIOS fixes; see CHANGELOG.md for the full list
 
 Special Thanks
