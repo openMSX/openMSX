@@ -256,9 +256,14 @@ protected:
 		CC_MULUW     = 36,
 
 		CC_NMI       = 1+P+2,   EE_NMI_1      = -1,                    // TODO check
-		CC_IRQ0      = 1+P+2,   EE_IRQ0_1     = -1,                    // TODO check
-		CC_IRQ1      = 1+P+2,   EE_IRQ1_1     = -1,                    // TODO check
-		CC_IRQ2      = 1+P+2+P+2, EE_IRQ2_1   = -1, CC_IRQ2_2 = 1+P+2+P, // TODO check
+		// Measured on a real FS-A1ST with the timer of the S1990 (IRQTEST,
+		// see doc/internal/r800-irq/README.md): accepting an interrupt
+		// takes more cycles than the pushes and the vector read. The
+		// constants for IM 1 and IM 2 give the measured totals. IM 0 could
+		// NOT be measured; it gets the value of IM 1, as on a Z80.
+		CC_IRQ0      = 1+P+2+3, EE_IRQ0_1     = -1,
+		CC_IRQ1      = 1+P+2+3, EE_IRQ1_1     = -1,
+		CC_IRQ2      = 1+P+2+P+2+9, EE_IRQ2_1 = -1, CC_IRQ2_2 = 1+P+2+P,
 
 		CC_MAIN      = 0,
 		CC_DD        = 1,
