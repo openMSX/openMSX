@@ -16,6 +16,7 @@
           <mem base="0x4000" size="0x4000"/>
           <rom_visibility base="0x4000" size="0x4000"/> <!-- ROM only visible in page 1 -->
           <connectionstyle>Philips</connectionstyle>
+          <ready>always</ready> <!-- no schematic found; likely, because the disk ROM is the NMS 8245 driver (READY tied to +5V there), which never checks READY -->
           <rom>
             <filename>nms1200_6.rom</filename>
             <sha1>f0e0447a0872a2f09d7b28d9599fdd183acb5cb2</sha1> <!-- v 1.06 -->

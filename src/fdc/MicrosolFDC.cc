@@ -14,7 +14,7 @@ namespace openmsx {
 //   the write protect signal is inactive.
 MicrosolFDC::MicrosolFDC(DeviceConfig& config)
 	: WD2793BasedFDC(config, {}, true, DiskDrive::TrackMode::NORMAL,
-	                 {.missingDriveWriteProtected = false, .readyFromMotor = true})
+	                 {.missingDriveWriteProtected = false, .ready = DriveMultiplexer::Wiring::Ready::MOTOR})
 {
 }
 
