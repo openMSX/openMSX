@@ -122,6 +122,22 @@ public:
 		return fLostWide;
 	}
 
+	/** Is this a Toshiba MSX1 VDP (T6950 or T7937A)? The VRAM access
+	  * timing was measured on a T6950; the T7937A was not measured and is
+	  * assumed to behave like the T6950.
+	  */
+	[[nodiscard]] bool hasToshibaVramTiming() const {
+		return isMSX1VDP() && (version & VM_TOSHIBA_PALETTE);
+	}
+
+	/** Is this a Texas Instruments TMS99xx? (Too fast VRAM writes were
+	  * measured on a TMS9928A; the Toshiba MSX1 VDPs have their own
+	  * rules.)
+	  */
+	[[nodiscard]] bool hasTexasWriteTiming() const {
+		return isMSX1VDP() && !hasToshibaVramTiming();
+	}
+
 	/** Is this a VDP only capable of PAL?
 	  * @return True iff this is a PAL only VDP
 	  */
@@ -1470,6 +1486,38 @@ private:
 	uint8_t cpuVramReqData;
 	bool pendingCpuAccess; // always equal to syncCpuVramAccess.isPending()
 
+	/** Texas TMS99x8 only, see scheduleTMS99x8VramAccess().
+	  * - The VRAM pointer increments that are still owed by write requests
+	  *   that overwrote a waiting write.
+	  * - When and where the last CPU write reached VRAM (address -1: none
+	  *   since the last request).
+	  */
+	int tmsOwedIncrements = 0;
+	EmuTime tmsLastWriteTime = EmuTime::zero();
+	EmuTime tmsPendingSlot = EmuTime::zero();
+	int tmsLastWriteAddr = -1;
+
+	/** Toshiba MSX1 VDPs only, see scheduleTMS99x8VramAccess(): the waiting
+	  * write is an 'empty' access, only the VRAM pointer advances. */
+	bool tmsEmptyAccess = false;
+
+	/** A write that arrives less than this number of VDP ticks (2 TMS
+	  * cycles) after the previous write went to VRAM still changes that
+	  * byte. */
+	static constexpr unsigned TMS_LATE_WRITE_WINDOW = 8;
+
+	/** Texas chips, reads: extra delay (in VDP ticks) before a read
+	  * request looks for a slot, and how long before its slot a waiting
+	  * read can no longer be replaced. Fitted, see
+	  * doc/internal/tms99x8-too-fast-writes/README.md. */
+	static constexpr unsigned TMS_READ_EXTRA_DELAY = 9;
+	static constexpr unsigned TMS_READ_COMMIT_WINDOW = 20;
+
+	/** Toshiba MSX1 VDPs (measured on a T6950): a write request must arrive this number of VDP ticks
+	  * before a slot to use it, and an access lasts this long. */
+	static constexpr unsigned T6950_SETUP_TIME = 17;
+	static constexpr unsigned T6950_ACCESS_TIME = 10;
+
 	/** The slot granted to the most recently accepted CPU-VRAM request, and
 	  * its class. It stays valid after that access has taken place, because
 	  * the V9938 has only one request buffer and the next request has to
@@ -1528,7 +1576,7 @@ private:
 	MSXCPU& cpu;
 	const uint8_t fixedVDPIOdelayCycles;
 };
-SERIALIZE_CLASS_VERSION(VDP, 15);
+SERIALIZE_CLASS_VERSION(VDP, 16);
 
 } // namespace openmsx
 
