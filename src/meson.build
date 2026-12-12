@@ -408,6 +408,7 @@ sources = files(
     'sound/MSXYamahaSFG.cc',
     'sound/Mixer.cc',
     'sound/MidiConvert.cc',
+    'sound/MidiRecorder.cc',
     'sound/NullSoundDriver.cc',
     'sound/ResampleBlip.cc',
     'sound/ResampleHQ.cc',
