@@ -1,6 +1,7 @@
 #include "V9990.hh"
 
 #include "Display.hh"
+#include "MSXCPU.hh"
 #include "Reactor.hh"
 #include "RendererFactory.hh"
 #include "V9990Renderer.hh"
@@ -195,6 +196,7 @@ uint8_t V9990::readIO(uint16_t port, EmuTime time)
 	// execute side-effects
 	switch (port) {
 	case VRAM_DATA:
+		time = waitVRAMAccess(time);
 		if (!(regs[VRAM_READ_ADDRESS_2] & 0x80)) {
 			vramReadPtr = getVRAMAddr(VRAM_READ_ADDRESS_0) + 1;
 			setVRAMAddr(VRAM_READ_ADDRESS_0, vramReadPtr);
@@ -228,6 +230,61 @@ uint8_t V9990::readIO(uint16_t port, EmuTime time)
 		break;
 	}
 	return result;
+}
+
+EmuTime V9990::waitVRAMAccess(EmuTime time)
+{
+	// The WAIT output of the V9990 (the GFX9000 connects it to the slot).
+	//
+	// This is NOT a description of what the chip does. It is a simple
+	// model with a few numbers chosen to give about the same total delays
+	// as a real GFX9000 in the tests of
+	// doc/internal/v9990-vram-wait/README.md. See there for the
+	// measurements, for how (in)accurate they are and for what is unknown.
+	//
+	// What was measured: a single access never waits. Back-to-back
+	// accesses wait only in the displayed lines and (almost) only when the
+	// sprites / the cursor are enabled.
+	//
+	// The model: in every displayed line the VRAM is busy for 'busy'
+	// ticks. A CPU access in that part of the line completes at the next
+	// multiple of 'slot' ticks, or at the end of the busy part. One access
+	// is buffered, so the CPU only waits when it accesses the port again
+	// before the previous access has completed.
+	if (time < vramAccessReady) {
+		getCPU().wait(vramAccessReady);
+		time = vramAccessReady;
+	}
+	int ticks = getUCTicksThisFrame(time);
+	if (displayEnabled) {
+		// The measurements were made with a Z80 at 3.58MHz and are not
+		// more accurate than one of its T-states, so the numbers are
+		// written in that unit (12 UC ticks).
+		static constexpr int T = 12;
+		auto [busy, slot] = [&] {
+			bool pMode = mode == one_of(V9990DisplayMode::P1, V9990DisplayMode::P2);
+			if (spritesEnabled()) {
+				if (pMode) {
+					return std::pair{64 * T, 32 * T};
+				} else if (status & 0x04) { // MCS=1 (B0, B2, B4)
+					return std::pair{25 * T, 25 * T};
+				} else {
+					return std::pair{20 * T, 20 * T};
+				}
+			} else if (pMode) {
+				return std::pair{19 * T, 19 * T};
+			} else {
+				return std::pair{0, T}; // never busy
+			}
+		}();
+		int line = (ticks / V9990DisplayTiming::UC_TICKS_PER_LINE) % verTiming->cycle;
+		int pos  = ticks % V9990DisplayTiming::UC_TICKS_PER_LINE;
+		if ((line >= getTopBorder()) && (line < getBottomBorder()) && (pos < busy)) {
+			ticks += std::min((pos / slot + 1) * slot, busy) - pos;
+		}
+	}
+	vramAccessReady = frameStartTime + uint64_t(ticks);
+	return time;
 }
 
 uint8_t V9990::peekIO(uint16_t port, EmuTime time) const
@@ -281,6 +338,7 @@ void V9990::writeIO(uint16_t port, uint8_t val, EmuTime time)
 				//  what the exact behaviour is
 				return;
 			}
+			time = waitVRAMAccess(time);
 			unsigned addr = getVRAMAddr(VRAM_WRITE_ADDRESS_0);
 			vram.writeVRAMCPU(addr, val, time);
 			if (!(regs[VRAM_WRITE_ADDRESS_2] & 0x80)) {
