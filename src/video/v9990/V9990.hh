@@ -625,6 +625,13 @@ private:
 	unsigned vramReadPtr, vramWritePtr;
 	uint8_t vramReadBuffer;
 
+	/** The V9990 WAIT line (the GFX9000 connects it). A CPU access to the
+	  * VRAM data port is buffered and completes later; a second access
+	  * while the first one is pending stalls the CPU.
+	  * See doc/internal/v9990-vram-wait. */
+	EmuTime vramAccessReady = EmuTime::zero();
+	EmuTime waitVRAMAccess(EmuTime time);
+
 	/** Command Engine
 	  */
 	V9990CmdEngine cmdEngine;
