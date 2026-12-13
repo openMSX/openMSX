@@ -78,7 +78,8 @@ static constexpr bool SANE_CAPSLOCK_BEHAVIOR = true;
 static constexpr uint8_t TRY_AGAIN = 0x80; // see pressAscii()
 
 // How many times 'type' presses lock keys for one character (or to restore the
-// locks at the end), before it gives up.
+// locks at the end), before it gives up. On the Sega, getting from the GRAPH
+// mode to the kana mode (or back) takes two times (see getLockVariable()).
 static constexpr uint8_t MAX_TYPE_LOCK_TRIES = 3;
 
 using KeyInfo = UnicodeKeymap::KeyInfo;
@@ -101,14 +102,22 @@ static constexpr uint8_t CAPST_ON = 0xFF;
 // Spectravideo SVI-318/328 BASIC: the CAPS lock is in bit 5 of this variable.
 static constexpr uint16_t SVI_CAPS_LOCK = 0xFE38;
 static constexpr uint8_t SVI_CAPS_LOCK_BIT = 0x20;
+// Sega BASIC Level IIIA: the kana (ENG/DIER'S) and GRAPH modes. They exclude
+// each other: pressing kana in GRAPH mode turns both off, and pressing both
+// keys together acts like kana alone.
+static constexpr uint16_t SEGA_LOCKS = 0x9484;
+static constexpr uint8_t SEGA_KANA_BIT  = 0x01;
+static constexpr uint8_t SEGA_GRAPH_BIT = 0x02;
 
 // Where the BIOS keeps the state of a lock: the address of its variable (0 if
 // there's none, then the lock is only counted in 'locksOn') and the bit(s) for
 // that lock in it. Only its interrupt routine changes it, when its keyboard
-// scan sees a new press of that key.
+// scan sees a new press of that key. A press may also change other bits than
+// the lock's own (changeMask), that also shows that the BIOS handled it.
 struct LockVariable {
 	uint16_t address = 0;
 	uint8_t bit = 0;
+	uint8_t changeMask = 0;
 };
 static constexpr LockVariable getLockVariable(
 	Keyboard::Matrix matrix, KeyInfo::Modifier modifier)
@@ -117,19 +126,38 @@ static constexpr LockVariable getLockVariable(
 	switch (matrix) {
 	case Keyboard::Matrix::MSX:
 		switch (modifier) {
-		case CODE:  return {KANAST, KANAST_CODE_BIT};
-		case GRAPH: return {KANAST, KANAST_GRAPH_BIT};
-		case CAPS:  return {CAPST,  CAPST_ON};
+		case CODE:  return {KANAST, KANAST_CODE_BIT,  KANAST_CODE_BIT};
+		case GRAPH: return {KANAST, KANAST_GRAPH_BIT, KANAST_GRAPH_BIT};
+		case CAPS:  return {CAPST,  CAPST_ON,         CAPST_ON};
 		default:    return {};
 		}
 	case Keyboard::Matrix::SVI:
 		switch (modifier) {
-		case CAPS:  return {SVI_CAPS_LOCK, SVI_CAPS_LOCK_BIT};
+		case CAPS:  return {SVI_CAPS_LOCK, SVI_CAPS_LOCK_BIT, SVI_CAPS_LOCK_BIT};
+		default:    return {};
+		}
+	case Keyboard::Matrix::SEGA:
+		switch (modifier) {
+		case CODE:  return {SEGA_LOCKS, SEGA_KANA_BIT,  SEGA_KANA_BIT | SEGA_GRAPH_BIT};
+		case GRAPH: return {SEGA_LOCKS, SEGA_GRAPH_BIT, SEGA_KANA_BIT | SEGA_GRAPH_BIT};
 		default:    return {};
 		}
 	default:
 		return {};
 	}
+}
+
+// How long 'type' must at least keep a lock key pressed, so that the BIOS has
+// handled it when 'type' looks at the lock states again (at the default speed
+// it already presses keys long enough on MSX and SVI). Then 'type' releases it
+// in a step of its own, so that the BIOS sees the release before the lock key
+// is pressed again (on the Sega it sometimes has to be pressed twice).
+// Sega BASIC Level IIIA toggles the lock at most 74 ms after a press.
+static constexpr auto SEGA_TYPE_LOCK_HOLD = EmuDuration::msec(80);
+static constexpr EmuDuration getTypeLockHold(Keyboard::Matrix matrix)
+{
+	return (matrix == Keyboard::Matrix::SEGA) ? SEGA_TYPE_LOCK_HOLD
+	                                          : EmuDuration::zero();
 }
 
 using ModifierArray = array_with_enum_index<UnicodeKeymap::KeyInfo::Modifier, KeyMatrixPosition>;
@@ -800,6 +828,7 @@ Keyboard::Keyboard(MSXMotherBoard& motherBoard,
 #endif
 	, keyboardSettings(commandController)
 	, msxKeyEventQueue(scheduler_, commandController.getInterpreter())
+	, typeLockHold(getTypeLockHold(matrix_))
 	, biosLockChecks{{
 		{scheduler_, *this, matrix_, KeyInfo::Modifier::CODE, "CODE/KANA"},
 		{scheduler_, *this, matrix_, KeyInfo::Modifier::GRAPH, "GRAPH"},
@@ -1082,25 +1111,32 @@ Keyboard::BiosLockCheck::BiosLockCheck(
 		Scheduler& scheduler_, Keyboard& keyboard_, Matrix matrix,
 		KeyInfo::Modifier modifier_, const char* name_, bool countAsFallback_)
 	: Schedulable(scheduler_), keyboard(keyboard_), modifier(modifier_)
-	, address(getLockVariable(matrix, modifier_).address)
-	, lockBit(getLockVariable(matrix, modifier_).bit)
+	, address   (getLockVariable(matrix, modifier_).address)
+	, lockBit   (getLockVariable(matrix, modifier_).bit)
+	, changeMask(getLockVariable(matrix, modifier_).changeMask)
 	, name(name_), countAsFallback(countAsFallback_)
 {
 }
 
-bool Keyboard::BiosLockCheck::isLockOn(EmuTime time) const
+uint8_t Keyboard::BiosLockCheck::readVariable(EmuTime time) const
 {
 	const auto& cpuInterface = keyboard.keybDebuggable.getMotherBoard().getCPUInterface();
-	return cpuInterface.peekMem(address, time) & lockBit;
+	return cpuInterface.peekMem(address, time);
+}
+
+bool Keyboard::BiosLockCheck::isLockOn(EmuTime time) const
+{
+	return readVariable(time) & lockBit;
 }
 
 // Measured on all BIOSes with a CODE/KANA or GRAPH lock, and for CAPS on all
 // MSX main ROMs and the SVI-318/328: the BIOS toggles the lock at most 61 ms
 // after a press of 65 ms (it scans the keyboard at least every 60 ms), and
-// starts repeating a held key after 621 ms or more. So after
-// CHECK_DELAY it has handled a press, but not repeated it yet. A press shorter
-// than MIN_PRESS may not have been seen by the BIOS at all, so it can't show
-// that there's no lock (the auto-toggle presses for 1/15 s, just above it).
+// starts repeating a held key after 621 ms or more. Sega BASIC Level IIIA:
+// at most 74 ms, repeats after about 575 ms. So after CHECK_DELAY it has
+// handled a press, but not repeated it yet. A press shorter than MIN_PRESS
+// may not have been seen by the BIOS at all, so it can't show that there's no
+// lock (the auto-toggle presses for 1/15 s, just above it).
 static constexpr auto CHECK_DELAY = EmuDuration::msec(100);
 static constexpr auto MIN_PRESS   = EmuDuration::msec(65);
 
@@ -1109,7 +1145,7 @@ void Keyboard::BiosLockCheck::keyPress(EmuTime time)
 	// Each new press starts a new check (also when two quick presses would
 	// otherwise cancel each other out).
 	pressTime = time;
-	lockOnBefore = isLockOn(time);
+	variableBefore = readVariable(time) & changeMask;
 	shortPress = false;
 	removeSyncPoint();
 	setSyncPoint(time + CHECK_DELAY);
@@ -1124,7 +1160,7 @@ void Keyboard::BiosLockCheck::keyRelease(EmuTime time)
 
 void Keyboard::BiosLockCheck::executeUntil(EmuTime time)
 {
-	bool changed = isLockOn(time) != lockOnBefore;
+	bool changed = (readVariable(time) & changeMask) != variableBefore;
 	if (!changed && shortPress) return; // can't tell
 	if (changed != keepsLock) {
 		keyboard.debug("BIOS keeps the %s lock: %s\n", name, changed ? "yes" : "no");
@@ -2089,6 +2125,12 @@ void Keyboard::KeyInserter::executeUntil(EmuTime time)
 	if (lockKeysMask != 0) {
 		// release CAPS, GRAPH and/or Code/Kana Lock keys
 		keyboard.pressLockKeys(lockKeysMask, false);
+		if (keyboard.typeLockHold != EmuDuration::zero()) {
+			// see getTypeLockHold()
+			lockKeysMask = 0;
+			reschedule(time);
+			return;
+		}
 	}
 	if (releaseLast) {
 		keyboard.pressAscii(last, false); // release previous character
@@ -2108,7 +2150,7 @@ void Keyboard::KeyInserter::executeUntil(EmuTime time)
 			++keyboard.typeLockTries;
 			keyboard.locksOn ^= uint8_t(diff & ~keyboard.getBiosLockMask());
 			keyboard.pressLockKeys(diff, true);
-			reschedule(time);
+			rescheduleAfterLockPress(time);
 		}
 		return;
 	}
@@ -2140,6 +2182,8 @@ void Keyboard::KeyInserter::executeUntil(EmuTime time)
 				if (releaseBeforePress) {
 					releaseLast = true;
 				}
+				rescheduleAfterLockPress(time);
+				return;
 			}
 		}
 		reschedule(time);
@@ -2152,6 +2196,14 @@ void Keyboard::KeyInserter::executeUntil(EmuTime time)
 void Keyboard::KeyInserter::reschedule(EmuTime time)
 {
 	setSyncPoint(time + EmuDuration::hz(typingFrequency));
+}
+
+void Keyboard::KeyInserter::rescheduleAfterLockPress(EmuTime time)
+{
+	// see getTypeLockHold()
+	const auto& keyboard = OUTER(Keyboard, keyTypeCmd);
+	setSyncPoint(time + std::max(EmuDuration::hz(typingFrequency),
+	                             keyboard.typeLockHold));
 }
 
 

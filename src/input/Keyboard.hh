@@ -7,6 +7,7 @@
 #include "StateChangeListener.hh"
 #include "UnicodeKeymap.hh"
 
+#include "EmuDuration.hh"
 #include "Event.hh"
 #include "EventListener.hh"
 #include "RecordedCommand.hh"
@@ -207,6 +208,7 @@ private:
 	private:
 		void type(std::string_view str);
 		void reschedule(EmuTime time);
+		void rescheduleAfterLockPress(EmuTime time);
 
 		// Command
 		void execute(std::span<const TclObject> tokens, TclObject& result,
@@ -339,6 +341,8 @@ private:
 		/** Is the lock on, according to the BIOS? */
 		[[nodiscard]] bool isLockOn(EmuTime time) const;
 	private:
+		[[nodiscard]] uint8_t readVariable(EmuTime time) const;
+
 		// Schedulable
 		void executeUntil(EmuTime time) override;
 
@@ -346,13 +350,18 @@ private:
 		const UnicodeKeymap::KeyInfo::Modifier modifier;
 		const uint16_t address; // of the BIOS variable, 0 if there's none
 		const uint8_t lockBit; // bit(s) of this lock in that variable
+		const uint8_t changeMask; // bits that a press of the key may change
 		const char* const name;
 		const bool countAsFallback;
 		EmuTime pressTime = EmuTime::zero();
 		bool keepsLock = true;
-		bool lockOnBefore = false;
+		uint8_t variableBefore = 0;
 		bool shortPress = false;
 	};
+	/** How long 'type' must at least keep a lock key pressed, zero if
+	  * there's no minimum (see getTypeLockHold()).
+	  */
+	const EmuDuration typeLockHold;
 	/** One for each lock that the BIOS keeps itself (only used when that
 	  * modifier is a lock key on this machine, see modifierIsLock).
 	  */
