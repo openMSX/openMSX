@@ -146,8 +146,8 @@ private:
 	  * itself. Only meaningful for the bits in getLockMods().
 	  */
 	[[nodiscard]] uint8_t getLocksOn() const;
-	/** Bit vector of the modifiers of which the BIOS keeps the lock state
-	  * itself (see biosLockChecks), so not locksOn.
+	/** Bit vector of the modifiers of which only the BIOS keeps the lock
+	  * state (see biosLockChecks), so they're not counted in locksOn.
 	  */
 	[[nodiscard]] uint8_t getBiosLockMask() const;
 	/** Returns a bit vector in which the bit for a modifier is set iff that
@@ -246,6 +246,10 @@ private:
 				Scheduler& scheduler);
 		~CapsLockAligner();
 
+		/** Align the CAPS lock of the MSX with the one of the host at
+		  * the given time (unless it's already busy aligning). */
+		void alignAt(EmuTime time);
+
 	private:
 		// EventListener
 		bool signalEvent(const Event& event) override;
@@ -314,12 +318,17 @@ private:
 	class BiosLockCheck final : public Schedulable {
 	public:
 		/** @param name_ Name of the lock, for kbd_trace_key_presses.
+		  * @param countAsFallback_ When the BIOS doesn't seem to keep the
+		  *                 lock, use the count in locksOn instead of not
+		  *                 toggling it at all (for CAPS, which also has
+		  *                 to follow the Caps Lock of the host).
 		  */
 		BiosLockCheck(Scheduler& scheduler_, Keyboard& keyboard_,
 		              Matrix matrix, UnicodeKeymap::KeyInfo::Modifier modifier_,
-		              const char* name_);
+		              const char* name_, bool countAsFallback_ = false);
 		/** Is there a BIOS variable for this lock on this machine? */
 		[[nodiscard]] bool isActive() const { return address != 0; }
+		[[nodiscard]] bool countsAsFallback() const { return countAsFallback; }
 		void keyPress(EmuTime time);
 		void keyRelease(EmuTime time);
 		[[nodiscard]] UnicodeKeymap::KeyInfo::Modifier getModifier() const { return modifier; }
@@ -338,6 +347,7 @@ private:
 		const uint16_t address; // of the BIOS variable, 0 if there's none
 		const uint8_t lockBit; // bit(s) of this lock in that variable
 		const char* const name;
+		const bool countAsFallback;
 		EmuTime pressTime = EmuTime::zero();
 		bool keepsLock = true;
 		bool lockOnBefore = false;
@@ -346,7 +356,7 @@ private:
 	/** One for each lock that the BIOS keeps itself (only used when that
 	  * modifier is a lock key on this machine, see modifierIsLock).
 	  */
-	std::array<BiosLockCheck, 2> biosLockChecks;
+	std::array<BiosLockCheck, 3> biosLockChecks;
 
 	struct KeybDebuggable final : SimpleDebuggable {
 		explicit KeybDebuggable(MSXMotherBoard& motherBoard);

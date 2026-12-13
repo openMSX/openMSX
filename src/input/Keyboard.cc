@@ -90,11 +90,17 @@ static constexpr array_with_enum_index<Keyboard::Matrix, std::string_view> defau
 	"sega_int", // Matrix::SEGA
 };
 
-// MSX system variable: KANAST has the CODE/KANA lock in bit 7, and on the
+// MSX system variables: KANAST has the CODE/KANA lock in bit 7, and on the
 // machines with a GRAPH lock (Philips VG 8000, VG 8010) that one in bit 6.
+// CAPST is non-zero when the CAPS lock is on.
 static constexpr uint16_t KANAST = 0xFCAC;
 static constexpr uint8_t KANAST_CODE_BIT  = 0x80;
 static constexpr uint8_t KANAST_GRAPH_BIT = 0x40;
+static constexpr uint16_t CAPST = 0xFCAB;
+static constexpr uint8_t CAPST_ON = 0xFF;
+// Spectravideo SVI-318/328 BASIC: the CAPS lock is in bit 5 of this variable.
+static constexpr uint16_t SVI_CAPS_LOCK = 0xFE38;
+static constexpr uint8_t SVI_CAPS_LOCK_BIT = 0x20;
 
 // Where the BIOS keeps the state of a lock: the address of its variable (0 if
 // there's none, then the lock is only counted in 'locksOn') and the bit(s) for
@@ -113,6 +119,12 @@ static constexpr LockVariable getLockVariable(
 		switch (modifier) {
 		case CODE:  return {KANAST, KANAST_CODE_BIT};
 		case GRAPH: return {KANAST, KANAST_GRAPH_BIT};
+		case CAPS:  return {CAPST,  CAPST_ON};
+		default:    return {};
+		}
+	case Keyboard::Matrix::SVI:
+		switch (modifier) {
+		case CAPS:  return {SVI_CAPS_LOCK, SVI_CAPS_LOCK_BIT};
 		default:    return {};
 		}
 	default:
@@ -791,6 +803,7 @@ Keyboard::Keyboard(MSXMotherBoard& motherBoard,
 	, biosLockChecks{{
 		{scheduler_, *this, matrix_, KeyInfo::Modifier::CODE, "CODE/KANA"},
 		{scheduler_, *this, matrix_, KeyInfo::Modifier::GRAPH, "GRAPH"},
+		{scheduler_, *this, matrix_, KeyInfo::Modifier::CAPS, "CAPS", true},
 	}}
 	, keybDebuggable(motherBoard)
 	, unicodeKeymap(config.getChildData(
@@ -1028,7 +1041,7 @@ uint8_t Keyboard::getLockMods() const
 {
 	uint8_t mods = modifierIsLock;
 	for (const auto& check : biosLockChecks) {
-		if (check.isActive() && !check.biosKeepsLock()) {
+		if (check.isActive() && !check.biosKeepsLock() && !check.countsAsFallback()) {
 			mods &= uint8_t(~check.getMask());
 		}
 	}
@@ -1041,8 +1054,9 @@ uint8_t Keyboard::getLocksOn() const
 	auto mods = getLockMods();
 	auto time = keybDebuggable.getMotherBoard().getCurrentTime();
 	for (const auto& check : biosLockChecks) {
-		if (check.isActive() && (mods & check.getMask()) && check.isLockOn(time)) {
-			locks |= check.getMask();
+		if (check.isActive() && check.biosKeepsLock() && (mods & check.getMask())) {
+			locks &= uint8_t(~check.getMask());
+			if (check.isLockOn(time)) locks |= check.getMask();
 		}
 	}
 	return locks;
@@ -1052,7 +1066,7 @@ uint8_t Keyboard::getBiosLockMask() const
 {
 	uint8_t mask = 0;
 	for (const auto& check : biosLockChecks) {
-		if (check.isActive()) mask |= check.getMask();
+		if (check.isActive() && !check.countsAsFallback()) mask |= check.getMask();
 	}
 	return mask;
 }
@@ -1066,11 +1080,11 @@ uint8_t Keyboard::needsLockToggle(const UnicodeKeymap::KeyInfo& keyInfo) const
 
 Keyboard::BiosLockCheck::BiosLockCheck(
 		Scheduler& scheduler_, Keyboard& keyboard_, Matrix matrix,
-		KeyInfo::Modifier modifier_, const char* name_)
+		KeyInfo::Modifier modifier_, const char* name_, bool countAsFallback_)
 	: Schedulable(scheduler_), keyboard(keyboard_), modifier(modifier_)
 	, address(getLockVariable(matrix, modifier_).address)
 	, lockBit(getLockVariable(matrix, modifier_).bit)
-	, name(name_)
+	, name(name_), countAsFallback(countAsFallback_)
 {
 }
 
@@ -1080,9 +1094,10 @@ bool Keyboard::BiosLockCheck::isLockOn(EmuTime time) const
 	return cpuInterface.peekMem(address, time) & lockBit;
 }
 
-// Measured on all BIOSes with a CODE/KANA or GRAPH lock: the BIOS toggles the
-// lock at most 61 ms after a press of 65 ms (it scans the keyboard at least
-// every 60 ms), and starts repeating a held key after 634 ms or more. So after
+// Measured on all BIOSes with a CODE/KANA or GRAPH lock, and for CAPS on all
+// MSX main ROMs and the SVI-318/328: the BIOS toggles the lock at most 61 ms
+// after a press of 65 ms (it scans the keyboard at least every 60 ms), and
+// starts repeating a held key after 621 ms or more. So after
 // CHECK_DELAY it has handled a press, but not repeated it yet. A press shorter
 // than MIN_PRESS may not have been seen by the BIOS at all, so it can't show
 // that there's no lock (the auto-toggle presses for 1/15 s, just above it).
@@ -1308,6 +1323,11 @@ void Keyboard::processCapslockEvent(EmuTime time, bool down)
 		debug("Changing CAPS lock state according to SDL request\n");
 		if (down) {
 			locksOn ^= KeyInfo::CAPS_MASK;
+		} else {
+			// When the key was held long enough, the BIOS repeated it
+			// and toggled its lock several times: align it with the
+			// host again once the BIOS has handled the release.
+			capsLockAligner.alignAt(time + CHECK_DELAY);
 		}
 		updateKeyMatrix(time, down, modifierPos[KeyInfo::Modifier::CAPS]);
 	} else {
@@ -2298,6 +2318,14 @@ bool Keyboard::CapsLockAligner::signalEvent(const Event& event)
 	return false;
 }
 
+void Keyboard::CapsLockAligner::alignAt(EmuTime time)
+{
+	if constexpr (!SANE_CAPSLOCK_BEHAVIOR) return;
+	if (state != IDLE) return;
+	state = MUST_ALIGN_CAPSLOCK;
+	setSyncPoint(time);
+}
+
 void Keyboard::CapsLockAligner::executeUntil(EmuTime time)
 {
 	switch (state) {
@@ -2330,7 +2358,7 @@ void Keyboard::CapsLockAligner::alignCapsLock(EmuTime time)
 {
 	bool hostCapsLockOn = ((SDL_GetModState() & SDL_KMOD_CAPS) != 0);
 	auto& keyboard = OUTER(Keyboard, capsLockAligner);
-	if (bool(keyboard.locksOn & KeyInfo::CAPS_MASK) != hostCapsLockOn) {
+	if (bool(keyboard.getLocksOn() & KeyInfo::CAPS_MASK) != hostCapsLockOn) {
 		keyboard.debug("Resyncing host and MSX CAPS lock\n");
 		// note: send out another event iso directly calling
 		// processCapslockEvent() because we want this to be recorded
