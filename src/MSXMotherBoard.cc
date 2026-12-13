@@ -266,7 +266,7 @@ MSXMotherBoard::MSXMotherBoard(Reactor& reactor_)
 	eventDelay = std::make_unique<EventDelay>(
 		*scheduler, *msxCommandController,
 		reactor.getEventDistributor(), *msxEventDistributor,
-		*reverseManager);
+		*this, *reverseManager);
 	realTime = std::make_unique<RealTime>(
 		*this, reactor.getGlobalSettings(), *eventDelay);
 
