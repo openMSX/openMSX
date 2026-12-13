@@ -121,7 +121,6 @@ private:
 	void changeKeyMatrixEvent (EmuTime time, uint8_t row, uint8_t newValue);
 
 	void processCapslockEvent(EmuTime time, bool down);
-	void processGraphChange(EmuTime time, bool down);
 	void processKeypadEnterKey(EmuTime time, bool down);
 	void processSdlKey(EmuTime time, SDLKey key);
 	bool processQueuedEvent(const Event& event, EmuTime time);
@@ -347,7 +346,7 @@ private:
 	/** One for each lock that the BIOS keeps itself (only used when that
 	  * modifier is a lock key on this machine, see modifierIsLock).
 	  */
-	std::array<BiosLockCheck, 1> biosLockChecks;
+	std::array<BiosLockCheck, 2> biosLockChecks;
 
 	struct KeybDebuggable final : SimpleDebuggable {
 		explicit KeybDebuggable(MSXMotherBoard& motherBoard);
