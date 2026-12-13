@@ -76,6 +76,10 @@ static constexpr bool SANE_CAPSLOCK_BEHAVIOR = true;
 
 static constexpr uint8_t TRY_AGAIN = 0x80; // see pressAscii()
 
+// How many times 'type' presses lock keys for one character (or to restore the
+// locks at the end), before it gives up.
+static constexpr uint8_t MAX_TYPE_LOCK_TRIES = 3;
+
 using KeyInfo = UnicodeKeymap::KeyInfo;
 
 static constexpr array_with_enum_index<Keyboard::Matrix, std::string_view> defaultKeymapForMatrix = {
@@ -1574,7 +1578,7 @@ bool Keyboard::pressUnicodeByUser(
  *    bits 0-4: release these modifiers and call again
  *    bit   7 : simply call again (used by SHIFT+GRAPH heuristic)
  */
-uint8_t Keyboard::pressAscii(unsigned unicode, bool down)
+uint8_t Keyboard::pressAscii(unsigned unicode, bool down, bool mayToggleLocks)
 {
 	uint8_t releaseMask = 0;
 	UnicodeKeymap::KeyInfo keyInfo = unicodeKeymap.get(unicode);
@@ -1585,6 +1589,10 @@ uint8_t Keyboard::pressAscii(unsigned unicode, bool down)
 	if (down) {
 		// check for modifier toggles
 		uint8_t toggleLocks = needsLockToggle(keyInfo);
+		if (toggleLocks && !mayToggleLocks) {
+			debug("Giving up toggling locks %02X\n", toggleLocks);
+			toggleLocks = 0;
+		}
 		for (auto [i, mp] : enumerate(modifierPos)) {
 			if ((toggleLocks >> i) & 1) {
 				debug("Toggling lock %d\n", i);
@@ -1942,9 +1950,10 @@ void Keyboard::KeyInserter::type(std::string_view str)
 	if (str.empty()) {
 		return;
 	}
-	const auto& keyboard = OUTER(Keyboard, keyTypeCmd);
+	auto& keyboard = OUTER(Keyboard, keyTypeCmd);
 	oldLocksOn = keyboard.locksOn;
 	if (text_utf8.empty()) {
+		keyboard.typeLockTries = 0;
 		reschedule(getCurrentTime());
 	}
 	text_utf8.append(str.data(), str.size());
@@ -1964,9 +1973,14 @@ void Keyboard::KeyInserter::executeUntil(EmuTime time)
 		releaseLast = false;
 		keyboard.debug("Restoring locks: %02X -> %02X\n", keyboard.locksOn, oldLocksOn);
 		uint8_t diff = oldLocksOn ^ keyboard.locksOn;
+		if (keyboard.typeLockTries >= MAX_TYPE_LOCK_TRIES) {
+			keyboard.debug("Giving up restoring locks\n");
+			diff = 0;
+		}
 		lockKeysMask = diff;
 		if (diff != 0) {
 			// press CAPS, GRAPH and/or Code/Kana Lock keys
+			++keyboard.typeLockTries;
 			keyboard.locksOn ^= diff;
 			keyboard.pressLockKeys(diff, true);
 			reschedule(time);
@@ -1985,16 +1999,22 @@ void Keyboard::KeyInserter::executeUntil(EmuTime time)
 		} else {
 			// All keys in current char differ from previous char. The new keys
 			// can immediately be pressed
-			lockKeysMask = keyboard.pressAscii(current, true);
+			bool mayToggleLocks = keyboard.typeLockTries < MAX_TYPE_LOCK_TRIES;
+			lockKeysMask = keyboard.pressAscii(current, true, mayToggleLocks);
 			if (lockKeysMask == 0) {
 				last = current;
 				releaseLast = true;
 				text_utf8.erase(begin(text_utf8), it);
+				keyboard.typeLockTries = 0;
 			} else if (lockKeysMask & TRY_AGAIN) {
 				lockKeysMask &= ~TRY_AGAIN;
 				releaseLast = false;
-			} else if (releaseBeforePress) {
-				releaseLast = true;
+			} else {
+				// pressed lock keys
+				++keyboard.typeLockTries;
+				if (releaseBeforePress) {
+					releaseLast = true;
+				}
 			}
 		}
 		reschedule(time);

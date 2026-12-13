@@ -132,7 +132,7 @@ private:
 	bool pressUnicodeByUser(
 			EmuTime time, UnicodeKeymap::KeyInfo keyInfo, unsigned unicode,
 			bool down);
-	uint8_t pressAscii(unsigned unicode, bool down);
+	uint8_t pressAscii(unsigned unicode, bool down, bool mayToggleLocks = true);
 	void pressLockKeys(uint8_t lockKeysMask, bool down);
 	[[nodiscard]] bool commonKeys(unsigned unicode1, unsigned unicode2) const;
 	void debug(const char* format, ...) const;
@@ -341,6 +341,13 @@ private:
 	  * the emulated machine.
 	  */
 	uint8_t locksOn = 0;
+	/** How many times 'type' pressed lock keys for the current character
+	  * (or to restore the locks at the end). It gives up after a few times,
+	  * e.g. when the running software doesn't handle the lock keys as
+	  * expected. Not part of a savestate (after loading one, 'type' may
+	  * just try a few times more).
+	  */
+	uint8_t typeLockTries = 0;
 
 	/*  Countermeasure for missing Release events on Japanese keyboard s*/
 	enum class HostKeyMap : uint8_t { UNKNOWN, EN, JP };
