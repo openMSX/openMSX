@@ -28,6 +28,7 @@
 #include "MSXMapperIO.hh"
 #include "MSXMixer.hh"
 #include "MidiRecorder.hh"
+#include "MidiTap.hh"
 #include "Observer.hh"
 #include "PanasonicMemory.hh"
 #include "Pluggable.hh"
@@ -365,6 +366,7 @@ std::string MSXMotherBoard::loadMachine(const std::string& machine)
 	try {
 		machineConfig->parseSlots();
 		machineConfig->createDevices();
+		(void)getMidiTap(); // its connector exists from the start
 	} catch (MSXException& e) {
 		throw MSXException("Error in \"", machine, "\" machine: ",
 		                   e.getMessage());
@@ -579,6 +581,15 @@ JoystickPortIf& MSXMotherBoard::getJoystickPort(unsigned port)
 	return *joystickPort[port];
 }
 
+MidiTap& MSXMotherBoard::getMidiTap()
+{
+	if (!midiTap) {
+		assert(getMachineConfig()); // for the PluggingController
+		midiTap = std::make_unique<MidiTap>(*this);
+	}
+	return *midiTap;
+}
+
 RenShaTurbo& MSXMotherBoard::getRenShaTurbo()
 {
 	if (!renShaTurbo) {
@@ -744,6 +755,7 @@ void MSXMotherBoard::powerDown()
 	for (auto& d : availableDevices) {
 		d->powerDown(time);
 	}
+	if (midiTap) midiTap->powerDown(time);
 }
 
 void MSXMotherBoard::activate(bool active_)
@@ -752,6 +764,7 @@ void MSXMotherBoard::activate(bool active_)
 	auto event = active ? Event(MachineActivatedEvent())
 	                    : Event(MachineDeactivatedEvent());
 	msxEventDistributor->distributeEvent(event, scheduler->getCurrentTime());
+	if (midiTap) midiTap->activate(active);
 	if (active) {
 		realTime->resync();
 	}
@@ -1338,6 +1351,7 @@ void SettingObserver::update(const Setting& setting) noexcept
 // version 3: removed reRecordCount (moved to ReverseManager)
 // version 4: moved joystickportA/B from MSXPSG to here
 // version 5: do serialize renShaTurbo
+// version 6: added midiTap
 template<typename Archive>
 void MSXMotherBoard::serialize(Archive& ar, unsigned version)
 {
@@ -1387,6 +1401,10 @@ void MSXMotherBoard::serialize(Archive& ar, unsigned version)
 	}
 	if (ar.versionAtLeast(version, 5)) {
 		if (renShaTurbo) ar.serialize("renShaTurbo", *renShaTurbo);
+	}
+	if (getMachineConfig()) {
+		auto& tap = getMidiTap();
+		if (ar.versionAtLeast(version, 6)) ar.serialize("midiTap", tap);
 	}
 
 	if constexpr (Archive::IS_LOADER) {

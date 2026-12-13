@@ -42,10 +42,23 @@ inline constexpr uint32_t SIMPLE_MIN_NOTE_TICKS = 60;
 // Number of MIDI channels available for melodic voices (16 minus drums).
 inline constexpr size_t MELODIC_CHANNELS = 15;
 inline constexpr uint8_t DRUM_CHANNEL = 9;
+/** The MIDI channel of the melodic voice with the given index (the channel of
+  * the drums is skipped), or -1 when there are no channels left. */
+[[nodiscard]] constexpr int melodicChannel(size_t index)
+{
+	if (index >= MELODIC_CHANNELS) return -1;
+	return int(index >= DRUM_CHANNEL ? index + 1 : index);
+}
+// Pan position (CC#10) of the three PSG voices and of all other voices.
+inline constexpr std::array<uint8_t, 3> PSG_PAN = {40, 64, 88};
+inline constexpr uint8_t PAN_CENTER = 64;
 /** Default channel volume (CC#7) for the PSG, SCC and MSX-Music. The levels
   * of the PSG and the SCC are on the same scale (see detail::sccLevel()), so
   * they get the same channel volume. */
 inline constexpr std::array<uint8_t, 3> DEFAULT_CHANNEL_VOLUME = {85, 85, 100};
+// Pitch bend range that Track::setup() sets on every channel (RPN 0), in
+// semitones.
+inline constexpr double BEND_RANGE = 2.0;
 // Real-time 'clean' mode: every event is sent this long after it happened, so
 // that arpeggios and glitches can be recognized first.
 inline constexpr uint32_t LIVE_LATENCY_TICKS = 300;

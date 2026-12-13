@@ -18,7 +18,7 @@ class YM2413;
 
 /** Follows the register writes of the PSG (AY-3-8910/YM2149), SCC/SCC+ and
   * MSX-Music (YM2413) chips of a machine. Base class of the users of these
-  * writes, such as MidiRecorder.
+  * writes: MidiRecorder and MidiTap.
   *
   * The chips do not know about this class: it observes them (see AY8910, SCC
   * and YM2413) and for chips that are added later it observes the MSXMixer.

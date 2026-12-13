@@ -409,6 +409,7 @@ sources = files(
     'sound/Mixer.cc',
     'sound/MidiConvert.cc',
     'sound/MidiRecorder.cc',
+    'sound/MidiTap.cc',
     'sound/NullSoundDriver.cc',
     'sound/ResampleBlip.cc',
     'sound/ResampleHQ.cc',

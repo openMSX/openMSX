@@ -27,10 +27,6 @@ using namespace midi;
 
 namespace {
 
-// The pan position (CC#10) of the three PSG voices.
-constexpr std::array<uint8_t, 3> PSG_PAN = {40, 64, 88};
-constexpr uint8_t TRACK_PAN_CENTER = 64;
-
 void writeMidiFile(const std::string& filename,
                    std::span<const Track* const> tracks, uint32_t endTick)
 {
@@ -307,7 +303,7 @@ MidiRecorder::Result MidiRecorder::convertAndWrite(EmuTime endTime)
 				std::array<Track*, 5> tt = {};
 				for (unsigned c = 0; c < 5; ++c) {
 					tracks.emplace_back(strCat("SCC ", suffix, c + 1), Group::PSG_SCC, true);
-					tracks.back().setup(PROGRAM_SQUARE_LEAD, TRACK_PAN_CENTER, volumes[unsigned(Chip::SCC)]);
+					tracks.back().setup(PROGRAM_SQUARE_LEAD, PAN_CENTER, volumes[unsigned(Chip::SCC)]);
 					tt[c] = &tracks.back();
 				}
 				Track* sccDrums = nullptr;
@@ -333,7 +329,7 @@ MidiRecorder::Result MidiRecorder::convertAndWrite(EmuTime endTime)
 				for (unsigned c = 0; c < 9; ++c) {
 					tracks.emplace_back(strCat("MSX-Music ", suffix, c + 1),
 					                    Group::MSX_MUSIC, true);
-					tracks.back().setup(PROGRAM_SQUARE_LEAD, TRACK_PAN_CENTER, volumes[unsigned(Chip::OPLL)]);
+					tracks.back().setup(PROGRAM_SQUARE_LEAD, PAN_CENTER, volumes[unsigned(Chip::OPLL)]);
 					tt[c] = &tracks.back();
 				}
 				tracks.emplace_back(strCat("MSX-Music ", suffix, "rhythm"),
@@ -380,8 +376,7 @@ MidiRecorder::Result MidiRecorder::convertAndWrite(EmuTime endTime)
 				// A MIDI file has only 15 melodic channels. When a machine
 				// has more voices, the other ones are left out.
 				if (next >= MELODIC_CHANNELS) continue;
-				t.channel = int(next >= DRUM_CHANNEL ? next + 1 : next);
-				++next;
+				t.channel = melodicChannel(next++);
 				result.notes += t.used;
 			} else {
 				t.channel = DRUM_CHANNEL;
