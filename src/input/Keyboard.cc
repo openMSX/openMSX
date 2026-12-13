@@ -90,9 +90,11 @@ static constexpr array_with_enum_index<Keyboard::Matrix, std::string_view> defau
 	"sega_int", // Matrix::SEGA
 };
 
-// MSX system variable: KANAST has the CODE/KANA lock in bit 7.
+// MSX system variable: KANAST has the CODE/KANA lock in bit 7, and on the
+// machines with a GRAPH lock (Philips VG 8000, VG 8010) that one in bit 6.
 static constexpr uint16_t KANAST = 0xFCAC;
-static constexpr uint8_t KANAST_CODE_BIT = 0x80;
+static constexpr uint8_t KANAST_CODE_BIT  = 0x80;
+static constexpr uint8_t KANAST_GRAPH_BIT = 0x40;
 
 // Where the BIOS keeps the state of a lock: the address of its variable (0 if
 // there's none, then the lock is only counted in 'locksOn') and the bit(s) for
@@ -110,6 +112,7 @@ static constexpr LockVariable getLockVariable(
 	case Keyboard::Matrix::MSX:
 		switch (modifier) {
 		case CODE:  return {KANAST, KANAST_CODE_BIT};
+		case GRAPH: return {KANAST, KANAST_GRAPH_BIT};
 		default:    return {};
 		}
 	default:
@@ -787,6 +790,7 @@ Keyboard::Keyboard(MSXMotherBoard& motherBoard,
 	, msxKeyEventQueue(scheduler_, commandController.getInterpreter())
 	, biosLockChecks{{
 		{scheduler_, *this, matrix_, KeyInfo::Modifier::CODE, "CODE/KANA"},
+		{scheduler_, *this, matrix_, KeyInfo::Modifier::GRAPH, "GRAPH"},
 	}}
 	, keybDebuggable(motherBoard)
 	, unicodeKeymap(config.getChildData(
@@ -1076,7 +1080,7 @@ bool Keyboard::BiosLockCheck::isLockOn(EmuTime time) const
 	return cpuInterface.peekMem(address, time) & lockBit;
 }
 
-// Measured on all BIOSes with a CODE/KANA lock: the BIOS toggles the
+// Measured on all BIOSes with a CODE/KANA or GRAPH lock: the BIOS toggles the
 // lock at most 61 ms after a press of 65 ms (it scans the keyboard at least
 // every 60 ms), and starts repeating a held key after 634 ms or more. So after
 // CHECK_DELAY it has handled a press, but not repeated it yet. A press shorter
@@ -1262,7 +1266,7 @@ bool Keyboard::processQueuedEvent(const Event& event, EmuTime time)
 		updateKeyMatrix(time, down, modifierPos[KeyInfo::Modifier::CODE]);
 		return false;
 	} else if (key.keycode == SDLK_LALT) {
-		processGraphChange(time, down);
+		updateKeyMatrix(time, down, modifierPos[KeyInfo::Modifier::GRAPH]);
 		return false;
 	// KEYPAD_RETURN and KEYPAD_COMMA exist at the same physical position on the host side.
 	} else if ((key.keycode == SDLK_KP_ENTER) || (key.keycode == SDLK_KP_COMMA)) {
@@ -1291,19 +1295,6 @@ bool Keyboard::processQueuedEvent(const Event& event, EmuTime time)
 		}
 		return processKeyEvent(time, down, keyEvent);
 	}
-}
-
-/*
- * Process a change (up or down event) of the GRAPH key
- * It presses or releases the key in the MSX keyboard matrix
- * and changes the graph-lock state in case of a press
- */
-void Keyboard::processGraphChange(EmuTime time, bool down)
-{
-	if (down) {
-		locksOn ^= KeyInfo::GRAPH_MASK;
-	}
-	updateKeyMatrix(time, down, modifierPos[KeyInfo::Modifier::GRAPH]);
 }
 
 /*
@@ -2076,7 +2067,7 @@ void Keyboard::KeyInserter::executeUntil(EmuTime time)
 {
 	auto& keyboard = OUTER(Keyboard, keyTypeCmd);
 	if (lockKeysMask != 0) {
-		// release CAPS and/or Code/Kana Lock keys
+		// release CAPS, GRAPH and/or Code/Kana Lock keys
 		keyboard.pressLockKeys(lockKeysMask, false);
 	}
 	if (releaseLast) {
