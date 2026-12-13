@@ -121,7 +121,6 @@ private:
 	void changeKeyMatrixEvent (EmuTime time, uint8_t row, uint8_t newValue);
 
 	void processCapslockEvent(EmuTime time, bool down);
-	void processCodeKanaChange(EmuTime time, bool down);
 	void processGraphChange(EmuTime time, bool down);
 	void processKeypadEnterKey(EmuTime time, bool down);
 	void processSdlKey(EmuTime time, SDLKey key);
@@ -137,6 +136,21 @@ private:
 	[[nodiscard]] bool commonKeys(unsigned unicode1, unsigned unicode2) const;
 	void debug(const char* format, ...) const;
 
+	/** Bit vector (using KeyInfo::Modifier's numbering) of the modifiers
+	  * that currently behave as lock keys: those that are lock keys on this
+	  * machine (see modifierIsLock), except the ones of which the BIOS keeps
+	  * the lock while it doesn't seem to do so now (see BiosLockCheck).
+	  */
+	[[nodiscard]] uint8_t getLockMods() const;
+	/** Bit vector of the lock keys that are currently on in the emulated
+	  * machine: from locksOn, or from the BIOS for the locks it keeps
+	  * itself. Only meaningful for the bits in getLockMods().
+	  */
+	[[nodiscard]] uint8_t getLocksOn() const;
+	/** Bit vector of the modifiers of which the BIOS keeps the lock state
+	  * itself (see biosLockChecks), so not locksOn.
+	  */
+	[[nodiscard]] uint8_t getBiosLockMask() const;
 	/** Returns a bit vector in which the bit for a modifier is set iff that
 	  * modifier is a lock key and must be toggled before the given key input
 	  * can be produced.
@@ -288,6 +302,53 @@ private:
 		Interpreter& interp;
 	} msxKeyEventQueue;
 
+	/** Checks whether the BIOS keeps the lock of a modifier: on each press
+	  * of that key in the matrix by the user, it checks a bit later whether
+	  * the lock state in the BIOS changed (in time for the BIOS to have
+	  * handled the press, but before it repeats a held key). Software that
+	  * doesn't use the BIOS keyboard routine (e.g. MIDAS, or built-in
+	  * firmware) has no such lock.
+	  * Only used to help CHARACTER mode and 'type', so it's not part of a
+	  * savestate: after loading one, it starts again from 'the BIOS keeps
+	  * it' (as at power on) and checks the next press.
+	  */
+	class BiosLockCheck final : public Schedulable {
+	public:
+		/** @param name_ Name of the lock, for kbd_trace_key_presses.
+		  */
+		BiosLockCheck(Scheduler& scheduler_, Keyboard& keyboard_,
+		              Matrix matrix, UnicodeKeymap::KeyInfo::Modifier modifier_,
+		              const char* name_);
+		/** Is there a BIOS variable for this lock on this machine? */
+		[[nodiscard]] bool isActive() const { return address != 0; }
+		void keyPress(EmuTime time);
+		void keyRelease(EmuTime time);
+		[[nodiscard]] UnicodeKeymap::KeyInfo::Modifier getModifier() const { return modifier; }
+		[[nodiscard]] uint8_t getMask() const {
+			return uint8_t(1 << std::to_underlying(modifier));
+		}
+		[[nodiscard]] bool biosKeepsLock() const { return keepsLock; }
+		/** Is the lock on, according to the BIOS? */
+		[[nodiscard]] bool isLockOn(EmuTime time) const;
+	private:
+		// Schedulable
+		void executeUntil(EmuTime time) override;
+
+		Keyboard& keyboard;
+		const UnicodeKeymap::KeyInfo::Modifier modifier;
+		const uint16_t address; // of the BIOS variable, 0 if there's none
+		const uint8_t lockBit; // bit(s) of this lock in that variable
+		const char* const name;
+		EmuTime pressTime = EmuTime::zero();
+		bool keepsLock = true;
+		bool lockOnBefore = false;
+		bool shortPress = false;
+	};
+	/** One for each lock that the BIOS keeps itself (only used when that
+	  * modifier is a lock key on this machine, see modifierIsLock).
+	  */
+	std::array<BiosLockCheck, 1> biosLockChecks;
+
 	struct KeybDebuggable final : SimpleDebuggable {
 		explicit KeybDebuggable(MSXMotherBoard& motherBoard);
 		[[nodiscard]] uint8_t read(unsigned address) override;
@@ -338,7 +399,8 @@ private:
 	mutable bool keysChanged = false;
 	/** Bit vector where each modifier's bit (using KeyInfo::Modifier's
 	  * numbering) is set iff it is a lock key that is currently on in
-	  * the emulated machine.
+	  * the emulated machine. Not for the locks that the BIOS keeps
+	  * itself, see getBiosLockMask().
 	  */
 	uint8_t locksOn = 0;
 	/** How many times 'type' pressed lock keys for the current character
