@@ -420,6 +420,7 @@ sources = files(
     'sound/SNPSG.cc',
     'sound/SVIPSG.cc',
     'sound/SamplePlayer.cc',
+    'sound/SoundChipTracker.cc',
     'sound/SoundDevice.cc',
     'sound/VLM5030.cc',
     'sound/WavAudioInput.cc',

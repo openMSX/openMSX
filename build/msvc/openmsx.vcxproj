@@ -723,6 +723,7 @@
     <ClCompile Include="$(OpenMSXSrcDir)\sound\SDLSoundDriver.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\sound\SN76489.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\sound\SNPSG.cc" />
+    <ClCompile Include="$(OpenMSXSrcDir)\sound\SoundChipTracker.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\sound\SoundDevice.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\sound\VLM5030.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\sound\WavAudioInput.cc" />
@@ -1376,6 +1377,7 @@
     <None Include="$(OpenMSXSrcDir)\sound\SDLSoundDriver.hh" />
     <None Include="$(OpenMSXSrcDir)\sound\SN76489.hh" />
     <None Include="$(OpenMSXSrcDir)\sound\SNPSG.hh" />
+    <None Include="$(OpenMSXSrcDir)\sound\SoundChipTracker.hh" />
     <None Include="$(OpenMSXSrcDir)\sound\SoundDevice.hh" />
     <None Include="$(OpenMSXSrcDir)\sound\SoundDriver.hh" />
     <None Include="$(OpenMSXSrcDir)\sound\VLM5030.hh" />
