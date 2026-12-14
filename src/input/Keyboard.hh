@@ -18,6 +18,7 @@
 #include <array>
 #include <cstdint>
 #include <deque>
+#include <optional>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -356,6 +357,7 @@ private:
 		EmuTime pressTime = EmuTime::zero();
 		bool keepsLock = true;
 		uint8_t variableBefore = 0;
+		mutable std::optional<uint8_t> lastValue; // see readVariable()
 		bool shortPress = false;
 	};
 	/** How long 'type' must at least keep a lock key pressed, zero if

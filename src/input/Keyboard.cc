@@ -7,6 +7,8 @@
 #include "EventDistributor.hh"
 #include "InputEventFactory.hh"
 #include "MSXEventDistributor.hh"
+#include "CPURegs.hh"
+#include "MSXCPU.hh"
 #include "MSXCPUInterface.hh"
 #include "MSXMotherBoard.hh"
 #include "ReverseManager.hh"
@@ -1120,8 +1122,16 @@ Keyboard::BiosLockCheck::BiosLockCheck(
 
 uint8_t Keyboard::BiosLockCheck::readVariable(EmuTime time) const
 {
-	const auto& cpuInterface = keyboard.keybDebuggable.getMotherBoard().getCPUInterface();
-	return cpuInterface.peekMem(address, time);
+	// The variable is read through the current slot selection, and the BIOS
+	// switches page 3 to another slot (for an interslot call) only with
+	// interrupts disabled. So while they are disabled, use the value read
+	// while they were last enabled. (A lock change made with interrupts
+	// disabled, e.g. in the interrupt handler, is seen once they're enabled.)
+	auto& motherBoard = keyboard.keybDebuggable.getMotherBoard();
+	if (motherBoard.getCPU().getRegisters().getIFF1() || !lastValue) {
+		lastValue = motherBoard.getCPUInterface().peekMem(address, time);
+	}
+	return *lastValue;
 }
 
 bool Keyboard::BiosLockCheck::isLockOn(EmuTime time) const
