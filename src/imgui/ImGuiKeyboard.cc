@@ -134,10 +134,10 @@ static constexpr std::array msxKeys = {
 	Key{".",      {712,108}, {36,32}, KeyMatrixPosition{0xA7}},
 	Key{"+",      {752,108}, {36,32}, KeyMatrixPosition{0x91}},
 
-	Key{"Left",   {652,144}, {36,68}, KeyMatrixPosition{0x84}},
-	Key{"Up",     {692,144}, {36,32}, KeyMatrixPosition{0x85}},
-	Key{"Down",   {692,180}, {36,32}, KeyMatrixPosition{0x86}},
-	Key{"Right",  {732,144}, {36,68}, KeyMatrixPosition{0x87}},
+	Key{"←",      {652,144}, {36,68}, KeyMatrixPosition{0x84}},
+	Key{"↑",      {692,144}, {36,32}, KeyMatrixPosition{0x85}},
+	Key{"↓",      {692,180}, {36,32}, KeyMatrixPosition{0x86}},
+	Key{"→",      {732,144}, {36,68}, KeyMatrixPosition{0x87}},
 };
 
 // The keyboard of the Spectravideo SVI-328
@@ -215,12 +215,12 @@ static constexpr std::array sviKeys = {
 	Key{"Space",  {160,180},{316,32}, KeyMatrixPosition{0x80}},
 
 	Key{"Sel",    {620,  0}, {36,32}, KeyMatrixPosition{0x84}},
-	Key{"Up",     {660,  0}, {36,32}, KeyMatrixPosition{0x57}},
+	Key{"↑",      {660,  0}, {36,32}, KeyMatrixPosition{0x57}},
 	Key{"Print",  {700,  0}, {36,32}, KeyMatrixPosition{0x85}},
 	Key{"/",      {740,  0}, {36,32}, KeyMatrixPosition{0xA5}},
-	Key{"Left",   {620, 36}, {36,32}, KeyMatrixPosition{0x67}},
-	Key{"Down",   {660, 36}, {36,32}, KeyMatrixPosition{0x77}},
-	Key{"Right",  {700, 36}, {36,32}, KeyMatrixPosition{0x87}},
+	Key{"←",      {620, 36}, {36,32}, KeyMatrixPosition{0x67}},
+	Key{"↓",      {660, 36}, {36,32}, KeyMatrixPosition{0x77}},
+	Key{"→",      {700, 36}, {36,32}, KeyMatrixPosition{0x87}},
 	Key{"*",      {740, 36}, {36,32}, KeyMatrixPosition{0xA4}},
 	Key{"7",      {620, 72}, {36,32}, KeyMatrixPosition{0x97}},
 	Key{"8",      {660, 72}, {36,32}, KeyMatrixPosition{0xA0}},
@@ -305,10 +305,10 @@ static constexpr std::array segaKeys = {
 	Key{"Home",   {452,144}, {48,32}, KeyMatrixPosition{0x24}},
 	Key{"Ins",    {504,144}, {48,32}, KeyMatrixPosition{0x34}},
 
-	Key{"Up",     {640, 36}, {36,32}, KeyMatrixPosition{0x66}},
-	Key{"Left",   {600, 72}, {36,32}, KeyMatrixPosition{0x55}},
-	Key{"Right",  {680, 72}, {36,32}, KeyMatrixPosition{0x65}},
-	Key{"Down",   {640,108}, {36,32}, KeyMatrixPosition{0x45}},
+	Key{"↑",      {640, 36}, {36,32}, KeyMatrixPosition{0x66}},
+	Key{"←",      {600, 72}, {36,32}, KeyMatrixPosition{0x55}},
+	Key{"→",      {680, 72}, {36,32}, KeyMatrixPosition{0x65}},
+	Key{"↓",      {640,108}, {36,32}, KeyMatrixPosition{0x45}},
 };
 
 // The label of a key: for keys that type a character, what they type on this
