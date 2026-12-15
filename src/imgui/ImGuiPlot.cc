@@ -32,6 +32,9 @@ void plotLinesRaw(std::span<const float> values, float scale_min, float scale_ma
 	auto tp0 = gl::vec2(t, valueToY(values[0]));
 	auto pos0 = ImLerp(top_left, bottom_right, tp0);
 
+	// AddLine() centers the stroke on the given coordinates. Shift by half
+	// a pixel so that horizontal segments are sharp (cover one pixel row).
+	static constexpr gl::vec2 halfPixel{0.5f, 0.5f};
 	auto* drawList = ImGui::GetWindowDrawList();
 	for (int n = 0; n < res_w; n++) {
 		auto idx = static_cast<int>(t * float(num_items) + 0.5f);
@@ -41,7 +44,7 @@ void plotLinesRaw(std::span<const float> values, float scale_min, float scale_ma
 		t += t_step;
 		auto tp1 = gl::vec2(t, valueToY(v));
 		auto pos1 = ImLerp(top_left, bottom_right, tp1);
-		drawList->AddLine(pos0, pos1, color);
+		drawList->AddLine(pos0 + halfPixel, pos1 + halfPixel, color);
 		pos0 = pos1;
 	}
 }

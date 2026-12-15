@@ -20,6 +20,7 @@
 #include "strCat.hh"
 #include "xrange.hh"
 
+#include <cassert>
 #include <imgui.h>
 
 #include <algorithm>
@@ -291,10 +292,9 @@ static void drawSlot(DrawContext& ctx, int ps, int ss, bool expanded,
 			ctx.drawList->AddRectFilled(min, max, color);
 			// Only the line towards the next block: the outer edges belong to
 			// the outline of the slot as a whole. Drawing a rectangle per block
-			// would draw every shared edge twice. See the note on 'separators'
-			// for why this stops one pixel short of x1.
+			// would draw every shared edge twice.
 			if (block.end != ADDRESS_SPACE) {
-				ctx.separators.emplace_back(min, gl::vec2(x1 - 1.0f, blockTop));
+				ctx.separators.emplace_back(min, gl::vec2(x1, blockTop));
 			}
 			drawText(ctx.drawList, block.device ? std::string_view(block.device->getName())
 			                                    : "empty"sv,
@@ -430,7 +430,7 @@ static void drawSlotMap(DrawContext& ctx)
 					// of the outline of the primary slot.
 					if (ss != 0) {
 						ctx.separators.emplace_back(gl::vec2(x0, top),
-						                            gl::vec2(x0, bottom - 1.0f));
+						                            gl::vec2(x0, bottom));
 					}
 				}
 			} else {
@@ -446,12 +446,16 @@ static void drawSlotMap(DrawContext& ctx)
 	// keeps a device that is too small to see as a rectangle visible as a line.
 	// Each edge is drawn exactly once, otherwise the shared ones would come out
 	// twice as thick as the rest.
-	// Note: AddRect() treats 'max' as exclusive (it strokes half a pixel inside
-	//       it, like AddRectFilled() fills up to just before it), while both end
-	//       points of AddLine() are inclusive. So a separator has to stop one
-	//       pixel short to end where the outline around it is, see drawSlot().
+	// Note: AddRect() strokes inside the given rectangle, AddLineH() strokes
+	//       below and AddLineV() to the right of the given coordinates. So
+	//       these all cover the same pixels as an AddRectFilled() would.
 	for (const auto& [p1, p2] : ctx.separators) {
-		ctx.drawList->AddLine(p1, p2, ctx.outlineColor);
+		if (p1.y == p2.y) {
+			ctx.drawList->AddLineH(p1.x, p2.x, p1.y, ctx.outlineColor);
+		} else {
+			assert(p1.x == p2.x);
+			ctx.drawList->AddLineV(p1.x, p1.y, p2.y, ctx.outlineColor);
+		}
 	}
 	ctx.separators.clear();
 	for (const auto& [min, max] : ctx.outlines) {

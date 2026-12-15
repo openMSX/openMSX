@@ -457,7 +457,7 @@ void spritesPerLineHistogram(bool show, std::span<const uint8_t> counts, int lim
 		y = end;
 	}
 	float limitX = pos.x + 0.5f * width;
-	drawList->AddLine({limitX, pos.y}, {limitX, pos.y + size.y}, ImGui::GetColorU32(ImGuiCol_Text, 0.5f));
+	drawList->AddLineV(limitX, pos.y, pos.y + size.y, ImGui::GetColorU32(ImGuiCol_Text, 0.5f));
 
 	if (ImGui::IsItemHovered()) {
 		auto line = int((ImGui::GetMousePos().y - pos.y) / zoom);

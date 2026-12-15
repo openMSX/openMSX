@@ -1018,6 +1018,7 @@ static void draw(gl::vec2 scrnPos, const HoverResult& hovered, int hoveredRow, f
 	// Create private draw list (not the window's)
 	ImDrawList dl(ImGui::GetDrawListSharedData());
 	dl._ResetForNewFrame();
+	dl._SetPixelDensity(ImGui::GetIO().DisplayFramebufferScale.x);
 	dl.PushTexture(ImGui::GetIO().Fonts->TexRef);
 	gl::vec2 logicalSize = boundingBox;
 	dl.PushClipRect({0, 0}, logicalSize);
@@ -1197,8 +1198,10 @@ static void draw(gl::vec2 scrnPos, const HoverResult& hovered, int hoveredRow)
 	drawFilledRectangle({tr(buttonL.topLeft), tr(buttonL.bottomRight)}, 2.0f, isActive(TRIG_L));
 	drawFilledRectangle({tr(buttonR.topLeft), tr(buttonR.bottomRight)}, 2.0f, isActive(TRIG_R));
 	drawList->AddRect(tr(body.topLeft), tr(body.bottomRight), color, corner, thickness);
-	drawList->AddLine(tr({body.topLeft.x, bandTop}),    tr({body.bottomRight.x, bandTop}),    color, thickness);
-	drawList->AddLine(tr({body.topLeft.x, bandBottom}), tr({body.bottomRight.x, bandBottom}), color, thickness);
+	auto bandLeft  = tr(body.topLeft).x;
+	auto bandRight = tr(body.bottomRight).x;
+	drawList->AddLineH(bandLeft, bandRight, tr({0.0f, bandTop}).y,    color, thickness, ImDrawFlags_StrokeCenterBiased);
+	drawList->AddLineH(bandLeft, bandRight, tr({0.0f, bandBottom}).y, color, thickness, ImDrawFlags_StrokeCenterBiased);
 	drawLetterL(tr(centerLetterL));
 	drawLetterR(tr(centerLetterR));
 
@@ -1652,7 +1655,7 @@ static float drawControlEdge(const char* id, gl::vec2 pos, float height, float d
 	auto colHover  = ImGui::GetColorU32(ImGuiCol_SeparatorHovered);
 	auto* drawList = ImGui::GetWindowDrawList();
 	auto color = active ? colActive : (hovered ? colHover : colSep);
-	drawList->AddLine(pos, pos + gl::vec2{0, height}, color, hovered ? 3.0f : 1.0f);
+	drawList->AddLineV(pos.x, pos.y, pos.y + height, color, hovered ? 3.0f : 1.0f, ImDrawFlags_StrokeCenterBiased);
 	drawList->AddCircleFilled(pos + gl::vec2{0, dotY}, 10, color);
 	return current;
 }
@@ -1794,10 +1797,10 @@ void ImGuiSettings::paintCalibrate(JoystickManager& joystickManager)
 			auto graphWidth = graphRight - graphLeft;
 			auto graphHeight = graphBottom - graphTop;
 
-			drawList->AddLine({origin.x, graphTop}, {arrowRight.x, graphTop}, gray);
-			drawList->AddLine({origin.x, graphMidY}, {arrowRight.x, graphMidY}, gray);
-			drawList->AddLine({graphMin, origin.y}, {graphMin, origin.y + unit}, gray);
-			drawList->AddLine({graphMax, origin.y}, {graphMax, origin.y + unit}, gray);
+			drawList->AddLineH(origin.x, arrowRight.x, graphTop, gray);
+			drawList->AddLineH(origin.x, arrowRight.x, graphMidY, gray);
+			drawList->AddLineV(graphMin, origin.y, origin.y + unit, gray);
+			drawList->AddLineV(graphMax, origin.y, origin.y + unit, gray);
 
 			auto newLeft  = drawControlEdge("##inner",  {graphLeft,  graphTop}, graphHeight, graphHeight,        graphMin, graphMidX - 1);
 			auto newMid   = drawControlEdge("##middle", {graphMidX,  graphTop}, graphHeight, graphHeight * 0.5f, graphLeft + 1, graphRight - 1);

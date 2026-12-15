@@ -88,10 +88,8 @@ void ImGuiPlotterViewer::paint(MSXMotherBoard* motherBoard)
 
 		auto* drawList = ImGui::GetWindowDrawList();
 		float crossSize = 10.0f;
-		drawList->AddLine(penScrnPos + gl::vec2{-crossSize, 0.0f},
-		                  penScrnPos + gl::vec2{ crossSize, 0.0f}, 0xFF0000FF);
-		drawList->AddLine(penScrnPos + gl::vec2{0.0f, -crossSize},
-		                  penScrnPos + gl::vec2{0.0f,  crossSize}, 0xFF0000FF);
+		drawList->AddLineH(penScrnPos.x - crossSize, penScrnPos.x + crossSize, penScrnPos.y, 0xFF0000FF);
+		drawList->AddLineV(penScrnPos.x, penScrnPos.y - crossSize, penScrnPos.y + crossSize, 0xFF0000FF);
 
 		ImGui::Separator();
 		auto pen = plotter->getSelectedPen();
