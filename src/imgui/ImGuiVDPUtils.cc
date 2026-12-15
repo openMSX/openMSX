@@ -190,6 +190,7 @@ void addTiles(ImDrawList* drawList, const gl::Texture& tex, gl::vec2 pos, gl::ve
               function_ref<std::pair<gl::vec2, gl::vec2>(int column, int row)> uv)
 {
 	auto num = numCells.x * numCells.y;
+	im::ScopedTextureParams texParams(drawList); // nearest
 	drawList->PushTexture(tex.getImGui());
 	drawList->PrimReserve(6 * num, 4 * num);
 	for (auto row : xrange(numCells.y)) {
@@ -206,6 +207,7 @@ void addHexNumbers(ImDrawList* drawList, const gl::Texture& hexDigits, gl::vec2 
                    gl::ivec2 numCells, gl::vec2 step, int numDigits, function_ref<unsigned(int column, int row)> number)
 {
 	auto num = numCells.x * numCells.y * numDigits;
+	im::ScopedTextureParams texParams(drawList); // nearest
 	drawList->PushTexture(hexDigits.getImGui());
 	drawList->PrimReserve(6 * num, 4 * num);
 	for (auto row : xrange(numCells.y)) {

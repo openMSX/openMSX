@@ -314,6 +314,7 @@ void ImGuiBitmapViewer::paint(MSXMotherBoard* motherBoard)
 		auto availSize = gl::vec2(ImGui::GetContentRegionAvail()) - gl::vec2(0.0f, ImGui::GetTextLineHeightWithSpacing());
 		auto reqSize = size + gl::vec2(ImGui::GetStyle().ScrollbarSize);
 		im::Child("##bitmap", min(availSize, reqSize), 0, ImGuiWindowFlags_HorizontalScrollbar, [&]{
+			im::ScopedTextureParams texParams; // textures use their own (nearest / repeat) parameters
 			scrnPos = ImGui::GetCursorScreenPos();
 			auto pos = ImGui::GetCursorPos();
 			ImGui::Image(bitmapTex.getImGui(), size);

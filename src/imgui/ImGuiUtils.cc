@@ -369,12 +369,14 @@ void updateCheckerBoardTexture(gl::Texture& tex, uint32_t color1, uint32_t color
 void drawCheckerBoard(const gl::Texture& tex, gl::vec2 size, int checkerBoardSize)
 {
 	if (checkerBoardSize == 0) return;
+	im::ScopedTextureParams texParams; // nearest, repeat
 	ImGui::Image(tex.getImGui(), size, {}, size / (4.0f * float(checkerBoardSize)));
 }
 
 void imageWithGrid(const gl::Texture& tex, gl::vec2 size, gl::vec2 uv1, gl::vec2 uv2,
                    const gl::Texture* gridTex, gl::vec2 gridCells)
 {
+	im::ScopedTextureParams texParams; // nearest, repeat
 	auto pos = ImGui::GetCursorPos();
 	ImGui::Image(tex.getImGui(), size, uv1, uv2);
 	if (gridTex) {

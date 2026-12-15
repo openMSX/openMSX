@@ -7,7 +7,9 @@
 #include <imgui.h>
 #include <imgui_internal.h>
 
+#include <cassert>
 #include <concepts>
+#include <vector>
 
 // C++ wrapper around the Dear ImGui C-API
 //
@@ -155,6 +157,66 @@ struct ScopedFont {
 	ScopedFont(ScopedFont&&) = delete;
 	ScopedFont& operator=(const ScopedFont&) = delete;
 	ScopedFont& operator=(ScopedFont&&) = delete;
+};
+
+// im::ScopedTextureParams: within this scope textures are drawn with their own
+// sampling parameters (interpolation and wrap-mode, see gl::Texture).
+//
+// By default Dear ImGui draws all textures (e.g. via ImGui::Image() or
+// ImDrawList::AddImage()) with bilinear interpolation and clamp-to-edge. The
+// parameters set on the texture itself are ignored (overruled by an openGL
+// sampler object). That's fine for stuff like icons. But e.g. the debugger
+// viewers want nearest-neighbor filtering for zoomed images, and they want to
+// repeat a small texture to draw a grid.
+//
+// * This only has an effect on the draw-list of the current window (or on the
+//   given draw-list). So when you e.g. open a child-window inside this scope,
+//   then that child needs its own scope.
+// * The scope should not span multiple table-cells or columns.
+// * It's fine to nest these scopes.
+struct ScopedTextureParams {
+	explicit ScopedTextureParams(ImDrawList* drawList_ = ImGui::GetWindowDrawList())
+		: drawList(drawList_), channel(drawList->_Splitter._Current)
+	{
+		auto& stack = getStack();
+		if (stack.empty() || stack.back().drawList != drawList) {
+			drawList->AddCallback(ImGui::GetPlatformIO().DrawCallback_SetSamplerFromTex, nullptr);
+			stack.push_back(Entry{.drawList = drawList, .depth = 1});
+		} else {
+			++stack.back().depth;
+		}
+	}
+	~ScopedTextureParams()
+	{
+		auto& stack = getStack();
+		assert(!stack.empty());
+		assert(stack.back().drawList == drawList); // scopes must be properly nested
+		assert(drawList->_Splitter._Current == channel); // must not span table-cells/columns
+		if (--stack.back().depth == 0) {
+			drawList->AddCallback(ImGui::GetPlatformIO().DrawCallback_ResetRenderState, nullptr);
+			stack.pop_back();
+		}
+	}
+
+	ScopedTextureParams(const ScopedTextureParams&) = delete;
+	ScopedTextureParams(ScopedTextureParams&&) = delete;
+	ScopedTextureParams& operator=(const ScopedTextureParams&) = delete;
+	ScopedTextureParams& operator=(ScopedTextureParams&&) = delete;
+
+private:
+	struct Entry {
+		ImDrawList* drawList;
+		int depth;
+	};
+	// The currently active scopes. Typically there's at most one entry,
+	// there are more when (the draw-lists of) different windows are nested.
+	[[nodiscard]] static std::vector<Entry>& getStack() {
+		static std::vector<Entry> stack;
+		return stack;
+	}
+
+	ImDrawList* drawList;
+	int channel;
 };
 
 // im::StyleColor(): wrapper around ImGui::PushStyleColor() / ImGui::PopStyleColor()

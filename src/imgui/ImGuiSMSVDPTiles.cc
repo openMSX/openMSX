@@ -475,6 +475,7 @@ void ImGuiSMSVDPTiles::paint(MSXMotherBoard* motherBoard)
 		im::TreeNode("Pattern Table", ImGuiTreeNodeFlags_DefaultOpen, [&]{
 			auto size = gl::vec2(patternDisplaySize) * zm;
 			im::Child("##pattern", {0, childHeightWithScrollbar(size.y)}, 0, ImGuiWindowFlags_HorizontalScrollbar, [&]{
+				im::ScopedTextureParams texParams; // textures use their own (nearest / repeat) parameters
 				auto pos1 = ImGui::GetCursorPos();
 				gl::vec2 scrnPos = ImGui::GetCursorScreenPos();
 				ImGui::Image(patternTex.getImGui(), size, patternViewUV.first, patternViewUV.second);
@@ -508,6 +509,7 @@ void ImGuiSMSVDPTiles::paint(MSXMotherBoard* motherBoard)
 			auto hostSize = msxSize * zm; // (x * y) number of host pixels
 
 			im::Child("##name", {0.0f, childHeightWithScrollbar(hostSize.y)}, 0, ImGuiWindowFlags_HorizontalScrollbar, [&]{
+				im::ScopedTextureParams texParams; // textures use their own (nearest / repeat) parameters
 				gl::vec2 scrnPos = ImGui::GetCursorScreenPos();
 				auto* drawList = ImGui::GetWindowDrawList();
 
