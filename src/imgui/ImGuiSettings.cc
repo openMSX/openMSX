@@ -135,7 +135,12 @@ void ImGuiSettings::loadEnd()
 void ImGuiSettings::setStyle() const
 {
 	switch (selectedStyle) {
-	case 0: ImGui::StyleColorsDark();    break;
+	case 0:
+		ImGui::StyleColorsDark();
+		// Dear ImGui 1.93 made the window background of this style
+		// opaque. Keep it translucent, like it was before.
+		ImGui::GetStyle().Colors[ImGuiCol_WindowBg].w = 0.94f;
+		break;
 	case 1: ImGui::StyleColorsLight();   break;
 	case 2: ImGui::StyleColorsClassic(); break;
 	case 3: ImGui::StyleColorsClassic(); break; // colorblind adjustments
