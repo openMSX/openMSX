@@ -1093,6 +1093,19 @@ uint8_t Keyboard::getLocksOn() const
 	return locks;
 }
 
+uint8_t Keyboard::getActiveModifiers() const
+{
+	auto matrix = getKeys();
+	uint8_t pressed = 0;
+	for (auto [i, mp] : enumerate(modifierPos)) {
+		if (mp.isValid() && !(matrix[mp.getRow()] & mp.getMask())) {
+			pressed |= uint8_t(1 << i);
+		}
+	}
+	auto lockMods = getLockMods();
+	return uint8_t((pressed & ~lockMods) | (getLocksOn() & lockMods));
+}
+
 uint8_t Keyboard::getBiosLockMask() const
 {
 	uint8_t mask = 0;

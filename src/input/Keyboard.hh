@@ -91,6 +91,11 @@ public:
 		return hasKeypad || keyboardSettings.getAlwaysEnableKeypad();
 	}
 	[[nodiscard]] const UnicodeKeymap& getUnicodeKeymap() const { return unicodeKeymap; }
+	/** Mask (see UnicodeKeymap::KeyInfo) with the active modifiers: those of
+	  * which the key is pressed, or for lock keys (e.g. KANA on Japanese
+	  * machines) those of which the lock is on.
+	  */
+	[[nodiscard]] uint8_t getActiveModifiers() const;
 
 	void transferHostKeyMatrix(const Keyboard& source);
 	void setFocus(bool newFocus, EmuTime time);
