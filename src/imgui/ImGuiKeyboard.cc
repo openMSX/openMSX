@@ -16,6 +16,7 @@
 
 #include <imgui.h>
 
+#include <algorithm>
 #include <array>
 #include <iterator>
 #include <optional>
@@ -413,8 +414,18 @@ void ImGuiKeyboard::paint(MSXMotherBoard* motherBoard)
 
 			ImGui::SetCursorPos(origin + scale * key.pos);
 			im::StyleColor(ImGuiCol_Button, getColor(active ? imColor::KEY_ACTIVE : imColor::KEY_NOT_ACTIVE), [&]{
-				ImGui::Button(labels[i].c_str(), scale * key.size);
+				ImGui::Button("##key", scale * key.size);
 			});
+			// Center the label, but if it's too high show the bottom part: that's
+			// what the key types without SHIFT. (Button() would show the top.)
+			const char* label = labels[i].c_str();
+			gl::vec2 tl = ImGui::GetItemRectMin();
+			gl::vec2 br = ImGui::GetItemRectMax();
+			auto space = br - tl - gl::vec2(ImGui::CalcTextSize(label));
+			gl::vec2 offset(std::max(0.5f * space.x, 0.0f), std::min(0.5f * space.y, space.y));
+			ImVec4 clip(tl.x, tl.y, br.x, br.y);
+			ImGui::GetWindowDrawList()->AddText(nullptr, 0.0f, tl + offset,
+				ImGui::GetColorU32(ImGuiCol_Text), label, nullptr, 0.0f, &clip);
 
 			if (ImGui::IsItemActivated()) {
 				manager.execute(makeTclList("keymatrixdown", row, mask));
