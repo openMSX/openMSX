@@ -47,6 +47,8 @@
 #include <array>
 #include <cassert>
 #include <cstring>
+#include <functional>
+#include <utility>
 #include <string>
 
 namespace openmsx {
@@ -534,42 +536,43 @@ template<uint32_t CYCLES> ALWAYS_INLINE bool YM2413::envelopeGenerate1()
 	return level == 0x7f; // eg_silent
 }
 
+// Is the operator that's handled in this cycle keyed on? Either via its
+// channel or (in rhythm mode) via its rhythm instrument.
+template<uint32_t CYCLES> ALWAYS_INLINE bool YM2413::isKeyOn(bool use_rm_patches) const
+{
+	bool result = sk_on[CH_OFFSET[CYCLES]] & 1;
+	if (is_rm_cycle(CYCLES) && use_rm_patches) {
+		switch (rm_for_cycle(CYCLES)) {
+			using enum RmNum;
+			case bd0:
+			case bd1:
+				result |= bool(rhythm & 0x10);
+				break;
+			case sd:
+				result |= bool(rhythm & 0x08);
+				break;
+			case tom:
+				result |= bool(rhythm & 0x04);
+				break;
+			case tc:
+				result |= bool(rhythm & 0x02);
+				break;
+			case hh:
+				result |= bool(rhythm & 0x01);
+				break;
+			default:
+				break; // suppress warning
+		}
+	}
+	return result;
+}
+
 template<uint32_t CYCLES> ALWAYS_INLINE void YM2413::envelopeGenerate2(const Patch& patch1, bool use_rm_patches)
 {
-	constexpr uint32_t mcsel = ((CYCLES + 1) / 3) & 1;
-	constexpr uint32_t ch = CH_OFFSET[CYCLES];
-
 	bool new_eg_off = eg_level[CYCLES] >= 124; // (eg_level[CYCLES] >> 2) == 0x1f;
 	eg_off[CYCLES & 1] = new_eg_off;
 
-	auto sk = sk_on[CH_OFFSET[CYCLES]];
-	bool new_eg_kon = [&] {
-		bool result = sk & 1;
-		if (is_rm_cycle(CYCLES) && use_rm_patches) {
-			switch (rm_for_cycle(CYCLES)) {
-				using enum RmNum;
-				case bd0:
-				case bd1:
-					result |= bool(rhythm & 0x10);
-					break;
-				case sd:
-					result |= bool(rhythm & 0x08);
-					break;
-				case tom:
-					result |= bool(rhythm & 0x04);
-					break;
-				case tc:
-					result |= bool(rhythm & 0x02);
-					break;
-				case hh:
-					result |= bool(rhythm & 0x01);
-					break;
-				default:
-					break; // suppress warning
-			}
-		}
-		return result;
-	}();
+	bool new_eg_kon = isKeyOn<CYCLES>(use_rm_patches);
 	eg_kon[CYCLES & 1] = new_eg_kon;
 
 	// Calculate rate
@@ -582,15 +585,30 @@ template<uint32_t CYCLES> ALWAYS_INLINE void YM2413::envelopeGenerate2(const Pat
 		eg_dokon[CYCLES] = false;
 	}
 
+	eg_rate[CYCLES & 1] = envelopeRate<CYCLES>(patch1, use_rm_patches, new_eg_kon, new_eg_off, state_rate);
+}
+
+// The rate at which the envelope of the operator of this cycle changes.
+//   kon: is the operator keyed on
+//   off: is the envelope (close to) the maximum attenuation
+//   state_rate: the envelope state, with a pending key-on already taken into account
+template<uint32_t CYCLES> ALWAYS_INLINE uint8_t YM2413::envelopeRate(
+	const Patch& patch1, bool use_rm_patches, bool kon, bool off, EgState state_rate) const
+{
+	constexpr uint32_t mcsel = ((CYCLES + 1) / 3) & 1;
+	constexpr uint32_t ch = CH_OFFSET[CYCLES];
+	using enum EgState;
+
+	auto sk = sk_on[ch];
 	auto rate4 = [&] {
-		if (!new_eg_kon && !(sk & 2) && mcsel == 1 && !patch1.et[mcsel]) {
+		if (!kon && !(sk & 2) && mcsel == 1 && !patch1.et[mcsel]) {
 			return 7 * 4;
 		}
-		if (new_eg_kon && eg_state[CYCLES] == release && !new_eg_off) {
+		if (kon && eg_state[CYCLES] == release && !off) {
 			return 12 * 4;
 		}
 		bool tom_or_hh = (rm_for_cycle(CYCLES) == one_of(RmNum::tom, RmNum::hh)) && use_rm_patches;
-		if (!new_eg_kon && !mcsel && !tom_or_hh) {
+		if (!kon && !mcsel && !tom_or_hh) {
 			return 0 * 4;
 		}
 		return (state_rate == attack ) ?   patch1.ar4[mcsel]
@@ -599,12 +617,10 @@ template<uint32_t CYCLES> ALWAYS_INLINE void YM2413::envelopeGenerate2(const Pat
 		   : /*(state_rate == release) ?*/ ((sk & 2) ? (5 * 4) : patch1.rr4[mcsel]);
 	}();
 
-	eg_rate[CYCLES & 1] = narrow_cast<uint8_t>([&] {
-		if (rate4 == 0) return 0;
-		auto tmp = rate4 + (p_ksr_freq[ch] >> patch1.ksr_t[mcsel]);
-		return (tmp < 0x40) ? tmp
-		                    : (0x3c | (tmp & 3));
-	}());
+	if (rate4 == 0) return 0;
+	auto tmp = rate4 + (p_ksr_freq[ch] >> patch1.ksr_t[mcsel]);
+	return narrow_cast<uint8_t>((tmp < 0x40) ? tmp
+	                                         : (0x3c | (tmp & 3)));
 }
 
 template<uint32_t CYCLES, bool TEST_MODE> ALWAYS_INLINE void YM2413::doLFO(bool& lfo_am_car)
@@ -858,7 +874,7 @@ void YM2413::doModeWrite(uint8_t address, uint8_t value)
 	}
 }
 
-template<uint32_t CYCLES> ALWAYS_INLINE void YM2413::doOperator(std::span<float*, 9 + 5> out, bool eg_silent)
+template<uint32_t CYCLES> ALWAYS_INLINE int32_t YM2413::doOperator(bool eg_silent)
 {
 	bool ismod1 = ((rhythm & 0x20) && (CYCLES == one_of(14u, 15u)))
 	            ? false
@@ -887,11 +903,10 @@ template<uint32_t CYCLES> ALWAYS_INLINE void YM2413::doOperator(std::span<float*
 		op_fb2[cycles9] = op_fb1[cycles9];
 		op_fb1[cycles9] = narrow_cast<int16_t>(output);
 	}
-	channelOutput<CYCLES>(out, output >> 3);
-
 	if (is_next_mod3) {
 		op_mod = output & 0x1ff;
 	}
+	return output;
 }
 
 template<uint32_t CYCLES, bool TEST_MODE> ALWAYS_INLINE uint32_t YM2413::getPhase(uint8_t& rm_hh_bits)
@@ -1012,7 +1027,16 @@ template<uint32_t CYCLES, bool TEST_MODE> ALWAYS_INLINE uint8_t YM2413::envelope
 	return narrow_cast<uint8_t>(std::min(127, level));
 }
 
-template<uint32_t CYCLES, bool TEST_MODE>
+// IDLE: the chip is idle, see isIdle(). Then these parts have no effect, so
+// they are skipped:
+//  - the envelope generators: the state and level of the envelopes are stable
+//  - register writes: there are none in progress
+//  - the output of the channels: silence
+//  - the carriers, except for their phase: they are silent, so nothing uses
+//    the other values that are calculated for them
+// This leaves stale values behind (e.g. in the pipeline registers). The caller
+// repairs that: it ends with a normal sample, see idleSamples().
+template<uint32_t CYCLES, bool TEST_MODE, bool IDLE>
 ALWAYS_INLINE void YM2413::step(Locals& l)
 {
 	if constexpr (CYCLES == 11) {
@@ -1021,34 +1045,54 @@ ALWAYS_INLINE void YM2413::step(Locals& l)
 		l.use_rm_patches = rhythm & 0x20;
 	}
 	const Patch& patch1 = preparePatch1<CYCLES>(l.use_rm_patches);
-	uint32_t ksltl = envelopeKSLTL<CYCLES>(patch1, l.use_rm_patches);
+	constexpr uint32_t mcsel = ((CYCLES + 1) / 3) & 1;
+	constexpr bool skip = IDLE && (mcsel == 1); // carrier of an idle chip
+	uint32_t ksltl = skip ? 0 : envelopeKSLTL<CYCLES>(patch1, l.use_rm_patches);
 	envelopeTimer1<CYCLES>();
-	bool eg_silent = envelopeGenerate1<CYCLES>();
+	bool eg_silent = IDLE ? (eg_level[(CYCLES + 16) % 18] == 0x7f)
+	                      : envelopeGenerate1<CYCLES>();
 	envelopeTimer2<CYCLES, TEST_MODE>(l.eg_timer_carry);
-	envelopeGenerate2<CYCLES>(patch1, l.use_rm_patches);
-	bool key_on_event = keyOnEvent<CYCLES>();
+	if constexpr (!IDLE) {
+		envelopeGenerate2<CYCLES>(patch1, l.use_rm_patches);
+	}
+	bool key_on_event = IDLE ? false : keyOnEvent<CYCLES>();
 
 	doLFO<CYCLES, TEST_MODE>(l.lfo_am_car);
 	doRhythm<CYCLES, TEST_MODE>();
-	uint32_t phaseMod = getPhaseMod<CYCLES>(patch1.fb_t);
+	uint32_t phaseMod = skip ? 0 : getPhaseMod<CYCLES>(patch1.fb_t);
 
-	constexpr uint32_t mcsel = ((CYCLES + 1) / 3) & 1;
-	eg_sl[CYCLES & 1] = patch1.sl[mcsel];
+	if constexpr (!IDLE) {
+		eg_sl[CYCLES & 1] = patch1.sl[mcsel];
+	}
 	auto patch2_am_t = patch1.am_t[mcsel];
 
-	uint32_t phase_incr = phaseCalcIncrement<CYCLES>(patch1);
-	c_dcm[CYCLES % 3] = patch1.dcm;
+	// While idle the caller already calculated this. Except for the last
+	// operator: that comes after the LFO, which can change the vibrato.
+	uint32_t phase_incr = (IDLE && (CYCLES != 17)) ? l.idleIncr[CYCLES]
+	                                               : phaseCalcIncrement<CYCLES>(patch1);
+	if constexpr (!skip) {
+		c_dcm[CYCLES % 3] = patch1.dcm;
+	}
 
-	doRegWrite<CYCLES>();
-	doIO<CYCLES>();
+	if constexpr (!IDLE) {
+		doRegWrite<CYCLES>();
+		doIO<CYCLES>();
+	}
 
-	doOperator<CYCLES>(l.out, eg_silent);
+	auto output = doOperator<CYCLES>(eg_silent);
+	if constexpr (!IDLE) {
+		channelOutput<CYCLES>(l.out, output >> 3);
+	}
 
-	uint32_t pg_out = getPhase<CYCLES, TEST_MODE>(l.rm_hh_bits);
-	op_phase[CYCLES & 1] = narrow_cast<uint16_t>(phaseMod + pg_out);
+	if constexpr (!skip) {
+		uint32_t pg_out = getPhase<CYCLES, TEST_MODE>(l.rm_hh_bits);
+		op_phase[CYCLES & 1] = narrow_cast<uint16_t>(phaseMod + pg_out);
+	}
 	incrementPhase<CYCLES, TEST_MODE>(phase_incr, key_on_event);
 
-	eg_out[CYCLES & 1] = envelopeOutput<CYCLES, TEST_MODE>(ksltl, patch2_am_t);
+	if constexpr (!skip) {
+		eg_out[CYCLES & 1] = envelopeOutput<CYCLES, TEST_MODE>(ksltl, patch2_am_t);
+	}
 }
 
 void YM2413::generateChannels(std::span<float*> bufs, unsigned num)
@@ -1060,35 +1104,195 @@ void YM2413::generateChannels(std::span<float*> bufs, unsigned num)
 	// Loop here (instead of in step18) seems faster. (why?)
 	if (test_mode_active) [[unlikely]] {
 		repeat(num, [&] { step18<true >(out); });
+	} else if (auto idle = isIdle(); idle != Idle::NO) {
+		// Only tested once per call (so not immediately when the chip
+		// becomes idle): that keeps the overhead low while there is
+		// sound. An idle chip remains idle till the next register write,
+		// so at least for the whole of this call.
+		std::ranges::fill(bufs, nullptr); // all channels are silent
+		idleSamples(out, num, idle == Idle::FROZEN);
 	} else {
 		repeat(num, [&] { step18<false>(out); });
 	}
 	test_mode_active = testMode;
 }
 
-template<bool TEST_MODE>
-NEVER_INLINE void YM2413::step18(std::span<float*, 9 + 5> out)
+// --- Idle detection ---
+//
+// The chip is 'idle' when it produces silence and when it's certain that this
+// remains so till the next register write. Then we can skip a part of the
+// emulation, see step<IDLE>(). But not everything, an idle chip is not standing
+// still. These things go on and have an effect on the sound that is produced
+// later:
+//  - The envelope timer, the LFO (AM and vibrato) and the noise generator.
+//  - The phase of all 18 operators. A key-on only restarts the phase of the
+//    operators of that channel, and in rhythm mode the hi-hat, snare drum and
+//    top cymbal use the phase of each other.
+//  - Modulators that aren't at the maximum attenuation. After a key-off the
+//    envelope of a modulator stays where it is (only the carrier is released).
+//    So the modulator keeps on running, including its feedback. We don't hear
+//    this, but the next note of that channel starts from that feedback state.
+//
+// For this the envelope of each operator must be in one of these two states:
+//  - FROZEN: At the maximum attenuation and it stays there. So the output is
+//      zero. That's the state after a reset. A carrier returns to it each
+//      time its release has ended. A modulator only returns to it when it
+//      fades out while the key is still on (a percussive tone).
+//  - HELD: At a level that doesn't change (rate 0). The operator is not
+//      silent. This is only OK for operators that we don't hear: the
+//      modulators. That's the usual state of a modulator after a key-off.
+
+template<uint32_t CYCLES> ALWAYS_INLINE YM2413::Idle YM2413::idleOperator(bool use_rm_patches) const
+{
+	using enum Idle;
+	using enum EgState;
+	constexpr bool mcsel = ((CYCLES + 1) / 3) & 1;
+
+	// The envelope state must not change. That's so after:
+	//  - key-off: the release state
+	//  - key-on: the sustain state. That's left again via a key-off.
+	// (In the other cases it changes, e.g. because of a pending key-on.)
+	bool kon = isKeyOn<CYCLES>(use_rm_patches);
+	if (eg_state[CYCLES] != (kon ? sustain : release)) return NO;
+
+	// At the maximum attenuation? Then it remains there (in the two states
+	// above).
+	auto level = eg_level[CYCLES];
+	if (level == 0x7f) return FROZEN;
+
+	// Not silent. Do we hear it? The carriers, and in rhythm mode also
+	// the hi-hat and the tom.
+	if (mcsel) return NO;
+	if (use_rm_patches && (rm_for_cycle(CYCLES) == one_of(RmNum::hh, RmNum::tom))) return NO;
+
+	// A modulator, does its level change? Not after a key-off (rate 0),
+	// and not in the sustain state of a non-percussive tone (also rate 0).
+	// Levels 124-126 jump to 127.
+	if (level >= 124) return NO;
+	const Patch& patch1 = preparePatch1<CYCLES>(use_rm_patches);
+	if (envelopeRate<CYCLES>(patch1, use_rm_patches, kon, false, eg_state[CYCLES]) != 0) return NO;
+	return HELD;
+}
+
+// Returns FROZEN when all operators are, HELD when at least one of them is.
+YM2413::Idle YM2413::isIdle() const
+{
+	using enum Idle;
+
+	// No register write in progress.
+	if (write_fm_cycle != uint8_t(-1)) return NO;
+	if (std::ranges::any_of(writes, [](const auto& w) { return w.port != uint8_t(-1); })) return NO;
+
+	// The envelopes are stable: envelopeGenerate1() has no effect.
+	bool use_rm_patches = rhythm & 0x20;
+	if (std::ranges::any_of(eg_dokon, std::identity{})) return NO;
+	std::array<Idle, 18> ops;
+	[&]<size_t... C>(std::index_sequence<C...>) {
+		((ops[C] = idleOperator<C>(use_rm_patches)), ...);
+	}(std::make_index_sequence<18>{});
+	if (contains(ops, NO)) return NO;
+	// The first two cycles of a sample still handle the envelope of the
+	// last two operators of the previous sample. For that they use these
+	// values, calculated two cycles earlier.
+	if (eg_off[16 & 1] != (ops[16] == FROZEN)) return NO;
+	if (eg_off[17 & 1] != (ops[17] == FROZEN)) return NO;
+	if (eg_kon[16 & 1] != isKeyOn<16>(use_rm_patches)) return NO;
+	if (eg_kon[17 & 1] != isKeyOn<17>(use_rm_patches)) return NO;
+	if ((ops[17] == HELD) && (eg_rate[17 & 1] != 0)) return NO;
+
+	// The last output of the carriers has left the pipeline.
+	if ((delay6 | delay7 | delay10 | delay11 | delay12) != 0) return NO;
+
+	return contains(ops, HELD) ? HELD : FROZEN;
+}
+
+// Emulate 'num' samples of an idle chip.
+void YM2413::idleSamples(std::span<float*, 9 + 5> out, unsigned num, bool allFrozen)
+{
+	// The last sample is done in the normal way (that only adds zeros to
+	// 'out'). After that the pipeline registers are exact again. When all
+	// operators are frozen we need two samples: that's the length of the
+	// feedback history of the modulators, see below.
+	auto tail = std::min(num, allFrozen ? 2u : 1u);
+	num -= tail;
+
+	// The phase increment of each operator. While idle this only changes
+	// when the vibrato LFO steps. That happens once per 1024 samples, in
+	// cycle 17: there the last operator already uses the new increment.
+	bool use_rm_patches = rhythm & 0x20;
+	std::array<uint32_t, 18> incr;
+	auto calcIncrements = [&] {
+		[&]<size_t... C>(std::index_sequence<C...>) {
+			((incr[C] = phaseCalcIncrement<C>(preparePatch1<C>(use_rm_patches))), ...);
+		}(std::make_index_sequence<18>{});
+	};
+	calcIncrements();
+
+	if (allFrozen) {
+		// All operators are silent: the chip wasn't used since the last
+		// reset, or all modulators have faded out as well. Then nothing
+		// depends on the phases. So it's enough to advance the phases
+		// and the counters, that's a lot faster than going over the 18
+		// operators for each sample.
+		auto n = std::exchange(num, 0);
+		allowed_offset = std::max<int>(0, allowed_offset - 18 * narrow<int>(n)); // see writePort()
+		while (n) {
+			// up to and including the sample where the LFO steps
+			auto k = std::min(n, 0x400u - (lfo_counter & 0x3ff));
+			for (auto i : xrange(17)) {
+				pg_phase[i] += k * incr[i];
+			}
+			pg_phase[17] += (k - 1) * incr[17];
+			auto old_vib = lfo_vib;
+			repeat(k, [&] {
+				bool dummy = false;
+				envelopeTimer1<0>();
+				envelopeTimer2<0, false>(dummy);
+				doLFO<17, false>(dummy);
+				doRhythm<17, false>();
+			});
+			if (lfo_vib != old_vib) {
+				calcIncrements();
+			}
+			pg_phase[17] += incr[17];
+			n -= k;
+		}
+	}
+
+	repeat(num, [&] {
+		auto old_vib = lfo_vib;
+		step18<false, true>(out, incr.data());
+		if (lfo_vib != old_vib) [[unlikely]] {
+			calcIncrements();
+		}
+	});
+	repeat(tail, [&] { step18<false>(out); });
+}
+
+template<bool TEST_MODE, bool IDLE>
+NEVER_INLINE void YM2413::step18(std::span<float*, 9 + 5> out, const uint32_t* idleIncr)
 {
 	Locals l(out);
+	l.idleIncr = idleIncr;
 
-	step< 0, TEST_MODE>(l);
-	step< 1, TEST_MODE>(l);
-	step< 2, TEST_MODE>(l);
-	step< 3, TEST_MODE>(l);
-	step< 4, TEST_MODE>(l);
-	step< 5, TEST_MODE>(l);
-	step< 6, TEST_MODE>(l);
-	step< 7, TEST_MODE>(l);
-	step< 8, TEST_MODE>(l);
-	step< 9, TEST_MODE>(l);
-	step<10, TEST_MODE>(l);
-	step<11, TEST_MODE>(l);
-	step<12, TEST_MODE>(l);
-	step<13, TEST_MODE>(l);
-	step<14, TEST_MODE>(l);
-	step<15, TEST_MODE>(l);
-	step<16, TEST_MODE>(l);
-	step<17, TEST_MODE>(l);
+	step< 0, TEST_MODE, IDLE>(l);
+	step< 1, TEST_MODE, IDLE>(l);
+	step< 2, TEST_MODE, IDLE>(l);
+	step< 3, TEST_MODE, IDLE>(l);
+	step< 4, TEST_MODE, IDLE>(l);
+	step< 5, TEST_MODE, IDLE>(l);
+	step< 6, TEST_MODE, IDLE>(l);
+	step< 7, TEST_MODE, IDLE>(l);
+	step< 8, TEST_MODE, IDLE>(l);
+	step< 9, TEST_MODE, IDLE>(l);
+	step<10, TEST_MODE, IDLE>(l);
+	step<11, TEST_MODE, IDLE>(l);
+	step<12, TEST_MODE, IDLE>(l);
+	step<13, TEST_MODE, IDLE>(l);
+	step<14, TEST_MODE, IDLE>(l);
+	step<15, TEST_MODE, IDLE>(l);
+	step<16, TEST_MODE, IDLE>(l);
+	step<17, TEST_MODE, IDLE>(l);
 
 	allowed_offset = std::max<int>(0, allowed_offset - 18); // see writePort()
 }
