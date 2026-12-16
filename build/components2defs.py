@@ -19,7 +19,7 @@ def iterComponentDefs(probeMakePath, linkMode):
 
 	yield 'LIBRARY_COMPILE_FLAGS:='
 	yield 'LIBRARY_LINK_FLAGS:='
-	for libName in requiredLibrariesFor(iterBuildableComponents(probeVars)):
+	for libName in sorted(requiredLibrariesFor(iterBuildableComponents(probeVars))):
 		yield '# %s' % libName
 		yield 'LIBRARY_COMPILE_FLAGS+=' + probeVars.get(libName + '_CFLAGS', '')
 		yield 'LIBRARY_LINK_FLAGS+=' + probeVars.get(libName + '_LDFLAGS', '')
