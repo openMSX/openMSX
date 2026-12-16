@@ -41,7 +41,7 @@
 	<li><a class="internal" href="#other">Other</a>:
 	<ul class="toc">
 		<li><a class="internal" href="#codec">What codec do you use to record videos and where do I get it (because I only get eternal darkness in my videos)?</a> </li>
-		<li><a class="internal" href="#soundproblems">Why do I hear serious sound glitches and/or stuttering, especially when using Windows?</a> </li>
+		<li><a class="internal" href="#soundproblems">Why do I hear sound glitches and/or stuttering?</a> </li>
 		<li><a class="internal" href="#techinfo">Where can I find more technical info about openMSX?</a> </li>
 		<li><a class="internal" href="#tworeversebars">Why do I see/get two reverse bars in openMSX?</a> </li>
 		<li><a class="internal" href="#twolediconbars">Why do I see/get two LED/icon bars in openMSX?</a> </li>
@@ -699,23 +699,23 @@ use any video player which supports this codec; e.g. <code>mplayer</code>.
 Re-encoding can be done with e.g. <code>mencoder</code>.
 </p>
 
-<h3><a id="soundproblems">Why do I hear serious sound glitches and/or stuttering, especially when using Windows?</a></h3>
+<h3><a id="soundproblems">Why do I hear sound glitches and/or stuttering?</a></h3>
 
 <p>
-Not sure, but for some reason, especially on Windows, we can't find default
-settings that work for everyone. If you indeed have glitches like sound delay
-or stuttering, you can try the following. </p>
+openMSX must deliver new sound in time, all the time. If your computer is too
+busy for that, even for a very short time, you'll hear a glitch. You can try
+the following: </p>
 
 <ul>
- <li>Chances are that your CPU load is very high, which may cause stutters.
- Check the <a class="external" href="setup.html#tuning">Performance Tuning</a>
- section of the Setup Guide to see what you can do to get it lower. Also, peaks
- in CPU usage (e.g. caused by certain P2P programs) can cause stuttering, in
- some cases.</li>
- <li>Try to tune the value of the <a class="external"
- href="commands.html#samples"><code>samples</code></a> setting. If you have
- stutters, double it and see if that helps. If you have delays, halve it and
- see if that helps.</li>
+ <li>Chances are that your CPU load is very high. Check the <a class="external"
+ href="setup.html#tuning">Performance Tuning</a> section of the Setup Guide to
+ see what you can do to get it lower. Short peaks in CPU usage, e.g. caused by
+ other programs, can also cause stuttering.</li>
+ <li>On systems other than Windows, you can tune the value of the <a
+ class="external" href="commands.html#samples"><code>samples</code></a>
+ setting. If you have stutters, double it and see if that helps. If the sound
+ is delayed too much, halve it. (On Windows this setting often has no
+ effect.)</li>
 </ul>
 
 <h3><a id="techinfo">Where can I find more technical info about openMSX?</a></h3>
