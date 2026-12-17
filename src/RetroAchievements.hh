@@ -27,6 +27,10 @@ class VDP;
   * evaluated by the rcheevos runtime once per VDP frame, on the end of frame
   * event (as 'after frame' in Tcl). Nothing is sent to the server.
   *
+  * Unlocked achievements are kept per game in
+  * persistent/achievements/<game id>.txt (one line per achievement: id, date
+  * and title); those are not evaluated again.
+  *
   * Achievement addresses refer to the raw main RAM of the MSX2+ of blueMSX,
   * on which the sets are made: the memory mapper segments one after the
   * other (segment N at N * 16kB). Plain RAM (without a mapper) is read as a
@@ -82,6 +86,8 @@ private:
 	};
 	[[nodiscard]] MainRam findMainRam() const;
 
+	void loadUnlocks(std::vector<uint32_t>& ids) const;
+	void saveUnlock(const Achievement& achievement) const;
 	void handleEvent(const rc_runtime_event_t& event);
 
 	static uint32_t peekCallback(uint32_t address, uint32_t numBytes, void* userData);
@@ -96,6 +102,7 @@ private:
 	MainRam mainRam; // while a set is loaded
 	VDP* vdp = nullptr; // while a set is loaded
 	EmuTime lastFrameStart = EmuTime::zero();
+	uint32_t gameId = 0;
 };
 
 } // namespace openmsx

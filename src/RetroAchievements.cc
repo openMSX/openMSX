@@ -8,6 +8,8 @@
 #include "EventDistributor.hh"
 #include "File.hh"
 #include "FileContext.hh"
+#include "FileException.hh"
+#include "FileOperations.hh"
 #include "MSXCliComm.hh"
 #include "MSXMemoryMapperBase.hh"
 #include "MSXMotherBoard.hh"
@@ -24,6 +26,9 @@
 #include <algorithm>
 #include <array>
 #include <cassert>
+#include <charconv>
+#include <ctime>
+#include <fstream>
 #include <span>
 
 namespace openmsx {
@@ -31,6 +36,9 @@ namespace openmsx {
 // Achievement that the server adds to every set for an emulator it does not
 // know. It is not part of the game's set.
 static constexpr uint32_t UNKNOWN_EMULATOR_WARNING_ID = 101000001;
+
+// Where the unlocked achievements are kept (below the persistent dir).
+static constexpr std::string_view UNLOCKS_DIR = "achievements";
 
 // rcheevos calls the event handler without user data.
 static RetroAchievements* current = nullptr;
@@ -134,17 +142,23 @@ std::string RetroAchievements::load(const std::string& filename)
 	}
 
 	unload();
+	gameId = response.id;
+	std::vector<uint32_t> unlocked;
+	loadUnlocks(unlocked);
+
 	auto rt = std::make_unique<rc_runtime_t>();
 	rc_runtime_init(rt.get());
 	unsigned failed = 0;
 	for (const auto& a : std::span(response.achievements, response.num_achievements)) {
 		if (a.id == UNKNOWN_EMULATOR_WARNING_ID) continue;
 		if (a.category != RC_ACHIEVEMENT_CATEGORY_CORE) continue;
-		if (rc_runtime_activate_achievement(rt.get(), a.id, a.definition, nullptr, 0) != RC_OK) {
+		bool done = std::ranges::contains(unlocked, a.id);
+		if (!done &&
+		    rc_runtime_activate_achievement(rt.get(), a.id, a.definition, nullptr, 0) != RC_OK) {
 			++failed;
 			continue;
 		}
-		achievements.push_back(Achievement{a.id, a.points, a.title, a.description});
+		achievements.push_back(Achievement{a.id, a.points, a.title, a.description, done});
 	}
 	title = response.title ? response.title : "";
 	rc_api_destroy_fetch_game_data_response(&response);
@@ -155,7 +169,9 @@ std::string RetroAchievements::load(const std::string& filename)
 	motherBoard.getReactor().getEventDistributor().registerEventListener(
 		EventType::FINISH_FRAME, *this);
 
-	auto msg = strCat("Loaded ", achievements.size(), " achievements for ", title);
+	auto n = std::ranges::count_if(achievements, &Achievement::unlocked);
+	auto msg = strCat("Loaded ", achievements.size(), " achievements for ", title,
+	                  " (", n, " unlocked)");
 	if (failed) strAppend(msg, " (", failed, " could not be parsed)");
 	if (mainRam.empty()) {
 		motherBoard.getMSXCliComm().printWarning(
@@ -179,6 +195,44 @@ void RetroAchievements::unload()
 	achievements.clear();
 	mainRam = {};
 	title.clear();
+	gameId = 0;
+}
+
+void RetroAchievements::loadUnlocks(std::vector<uint32_t>& ids) const
+{
+	auto filename = userFileContext(UNLOCKS_DIR).resolveCreate(strCat(gameId, ".txt"));
+	if (!FileOperations::isRegularFile(filename)) return;
+	try {
+		File file(filename);
+		auto data = file.mmap<char>();
+		std::string_view text(data.data(), data.size());
+		while (!text.empty()) {
+			auto eol = text.find('\n');
+			auto line = text.substr(0, eol);
+			text = (eol == std::string_view::npos) ? std::string_view{} : text.substr(eol + 1);
+			uint32_t id = 0;
+			auto [ptr, ec] = std::from_chars(line.data(), line.data() + line.size(), id);
+			if (ec == std::errc{} && ptr != line.data()) ids.push_back(id);
+		}
+	} catch (FileException& e) {
+		motherBoard.getMSXCliComm().printWarning(
+			"Couldn't read unlocked achievements: ", e.getMessage());
+	}
+}
+
+void RetroAchievements::saveUnlock(const Achievement& achievement) const
+{
+	auto filename = userFileContext(UNLOCKS_DIR).resolveCreate(strCat(gameId, ".txt"));
+	std::ofstream file;
+	FileOperations::openOfStream(file, filename, std::ios::app);
+	std::array<char, 32> date{};
+	auto now = std::time(nullptr);
+	std::strftime(date.data(), date.size(), "%Y-%m-%d %H:%M:%S", std::localtime(&now));
+	file << achievement.id << '\t' << date.data() << '\t' << achievement.title << '\n';
+	if (!file) {
+		motherBoard.getMSXCliComm().printWarning(
+			"Couldn't save unlocked achievement to ", filename);
+	}
 }
 
 bool RetroAchievements::signalEvent(const Event& /*event*/)
@@ -209,6 +263,7 @@ void RetroAchievements::handleEvent(const rc_runtime_event_t& event)
 	if (it == achievements.end()) return;
 	if (it->unlocked) return;
 	it->unlocked = true;
+	saveUnlock(*it);
 	motherBoard.getMSXCliComm().printInfo(
 		strCat("Achievement unlocked: ", it->title, " - ", it->description,
 		       " (", it->points, " points)"));
