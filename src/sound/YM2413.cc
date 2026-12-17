@@ -1034,8 +1034,12 @@ template<uint32_t CYCLES, bool TEST_MODE> ALWAYS_INLINE uint8_t YM2413::envelope
 //  - the output of the channels: silence
 //  - the carriers, except for their phase: they are silent, so nothing uses
 //    the other values that are calculated for them
-// This leaves stale values behind (e.g. in the pipeline registers). The caller
-// repairs that: it ends with a normal sample, see idleSamples().
+// This leaves stale values behind (e.g. in the pipeline registers of the last
+// two operators). So the internal state is not always the same as without
+// this optimization. That's fine: these values are only used for operators
+// that are not silent, and by then they have been calculated again.
+// (Not so for 'rm_tc_bits': that's not calculated again when the rhythm mode
+// gets switched off. So we keep that one up to date.)
 template<uint32_t CYCLES, bool TEST_MODE, bool IDLE>
 ALWAYS_INLINE void YM2413::step(Locals& l)
 {
@@ -1087,6 +1091,11 @@ ALWAYS_INLINE void YM2413::step(Locals& l)
 	if constexpr (!skip) {
 		uint32_t pg_out = getPhase<CYCLES, TEST_MODE>(l.rm_hh_bits);
 		op_phase[CYCLES & 1] = narrow_cast<uint16_t>(phaseMod + pg_out);
+	} else if constexpr (IDLE && (CYCLES == 16)) {
+		// Only when idle: the top cymbal is a carrier, so it's skipped.
+		// But 'rm_tc_bits' must remain up to date (see above), and
+		// getPhase() calculates that.
+		(void)getPhase<CYCLES, TEST_MODE>(l.rm_hh_bits);
 	}
 	incrementPhase<CYCLES, TEST_MODE>(phase_incr, key_on_event);
 
@@ -1209,63 +1218,66 @@ YM2413::Idle YM2413::isIdle() const
 // Emulate 'num' samples of an idle chip.
 void YM2413::idleSamples(std::span<float*, 9 + 5> out, unsigned num, bool allFrozen)
 {
-	// The last sample is done in the normal way (that only adds zeros to
-	// 'out'). After that the pipeline registers are exact again. When all
-	// operators are frozen we need two samples: that's the length of the
-	// feedback history of the modulators, see below.
-	auto tail = std::min(num, allFrozen ? 2u : 1u);
-	num -= tail;
-
 	// The phase increment of each operator. While idle this only changes
 	// when the vibrato LFO steps. That happens once per 1024 samples, in
 	// cycle 17: there the last operator already uses the new increment.
 	bool use_rm_patches = rhythm & 0x20;
 	std::array<uint32_t, 18> incr;
-	auto calcIncrements = [&] {
+	int incrVib = 256; // 'incr' is valid for this 'lfo_vib', initially: not valid
+	auto updateIncrements = [&] {
+		if (lfo_vib == incrVib) [[likely]] return;
+		incrVib = lfo_vib;
 		[&]<size_t... C>(std::index_sequence<C...>) {
 			((incr[C] = phaseCalcIncrement<C>(preparePatch1<C>(use_rm_patches))), ...);
 		}(std::make_index_sequence<18>{});
 	};
-	calcIncrements();
 
-	if (allFrozen) {
-		// All operators are silent: the chip wasn't used since the last
-		// reset, or all modulators have faded out as well. Then nothing
-		// depends on the phases. So it's enough to advance the phases
-		// and the counters, that's a lot faster than going over the 18
-		// operators for each sample.
-		auto n = std::exchange(num, 0);
-		allowed_offset = std::max<int>(0, allowed_offset - 18 * narrow<int>(n)); // see writePort()
-		while (n) {
-			// up to and including the sample where the LFO steps
-			auto k = std::min(n, 0x400u - (lfo_counter & 0x3ff));
-			for (auto i : xrange(17)) {
-				pg_phase[i] += k * incr[i];
-			}
-			pg_phase[17] += (k - 1) * incr[17];
-			auto old_vib = lfo_vib;
-			repeat(k, [&] {
-				bool dummy = false;
-				envelopeTimer1<0>();
-				envelopeTimer2<0, false>(dummy);
-				doLFO<17, false>(dummy);
-				doRhythm<17, false>();
-			});
-			if (lfo_vib != old_vib) {
-				calcIncrements();
-			}
-			pg_phase[17] += incr[17];
-			n -= k;
-		}
+	if (!allFrozen) {
+		repeat(num, [&] {
+			updateIncrements();
+			step18<false, true>(out, incr.data());
+		});
+		return;
 	}
 
-	repeat(num, [&] {
-		auto old_vib = lfo_vib;
-		step18<false, true>(out, incr.data());
-		if (lfo_vib != old_vib) [[unlikely]] {
-			calcIncrements();
+	// All operators are silent: the chip wasn't used since the last reset,
+	// or all modulators have faded out as well. Then nothing depends on the
+	// phases. So it's enough to advance the phases and the counters, that's
+	// a lot faster than going over the 18 operators for each sample.
+	//
+	// Except for the feedback history of the modulators: that still holds
+	// their output of the last two samples, and the next note starts from
+	// it. So right after the chip became silent we do the last two samples
+	// in the normal way (that only adds zeros to 'out'), that clears it.
+	auto isZero = [](auto x) { return x == 0; };
+	bool cleared = std::ranges::all_of(op_fb1, isZero) && std::ranges::all_of(op_fb2, isZero);
+	auto tail = cleared ? 0 : std::min(num, 2u);
+	num -= tail;
+
+	allowed_offset = std::max<int>(0, allowed_offset - 18 * narrow<int>(num)); // see writePort()
+	while (num) {
+		updateIncrements();
+		// up to and including the sample where the LFO steps
+		auto k = std::min(num, 0x400u - (lfo_counter & 0x3ff));
+		for (auto i : xrange(17)) {
+			pg_phase[i] += k * incr[i];
 		}
-	});
+		pg_phase[17] += (k - 1) * incr[17];
+		if (rhythm & 0x20) {
+			// see getPhase(): the phase of the top cymbal in the last sample
+			rm_tc_bits = narrow_cast<uint8_t>((pg_phase[16] - incr[16]) >> 8);
+		}
+		repeat(k, [&] {
+			bool dummy = false;
+			envelopeTimer1<0>();
+			envelopeTimer2<0, false>(dummy);
+			doLFO<17, false>(dummy);
+			doRhythm<17, false>();
+		});
+		// the last operator in the last sample: after the LFO
+		pg_phase[17] += phaseCalcIncrement<17>(preparePatch1<17>(use_rm_patches));
+		num -= k;
+	}
 	repeat(tail, [&] { step18<false>(out); });
 }
 
