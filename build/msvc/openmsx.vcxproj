@@ -700,6 +700,7 @@
     <ClCompile Include="$(OpenMSXSrcDir)\sound\KeyClick.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\sound\Mixer.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\sound\MidiRecorder.cc" />
+    <ClCompile Include="$(OpenMSXSrcDir)\sound\MidiTap.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\sound\MidiConvert.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\sound\MSXMakoto.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\sound\YM2608.cc" />
@@ -723,6 +724,7 @@
     <ClCompile Include="$(OpenMSXSrcDir)\sound\SDLSoundDriver.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\sound\SN76489.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\sound\SNPSG.cc" />
+    <ClCompile Include="$(OpenMSXSrcDir)\sound\SoundChipTracker.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\sound\SoundDevice.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\sound\VLM5030.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\sound\WavAudioInput.cc" />
@@ -1354,6 +1356,7 @@
     <None Include="$(OpenMSXSrcDir)\sound\KeyClick.hh" />
     <None Include="$(OpenMSXSrcDir)\sound\Mixer.hh" />
     <None Include="$(OpenMSXSrcDir)\sound\MidiRecorder.hh" />
+    <None Include="$(OpenMSXSrcDir)\sound\MidiTap.hh" />
     <None Include="$(OpenMSXSrcDir)\sound\MidiConvert.hh" />
     <None Include="$(OpenMSXSrcDir)\sound\MSXAudio.hh" />
     <None Include="$(OpenMSXSrcDir)\sound\MSXFmPac.hh" />
@@ -1376,6 +1379,7 @@
     <None Include="$(OpenMSXSrcDir)\sound\SDLSoundDriver.hh" />
     <None Include="$(OpenMSXSrcDir)\sound\SN76489.hh" />
     <None Include="$(OpenMSXSrcDir)\sound\SNPSG.hh" />
+    <None Include="$(OpenMSXSrcDir)\sound\SoundChipTracker.hh" />
     <None Include="$(OpenMSXSrcDir)\sound\SoundDevice.hh" />
     <None Include="$(OpenMSXSrcDir)\sound\SoundDriver.hh" />
     <None Include="$(OpenMSXSrcDir)\sound\VLM5030.hh" />

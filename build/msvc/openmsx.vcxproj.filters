@@ -1086,6 +1086,9 @@
     <ClCompile Include="$(OpenMSXSrcDir)\sound\MidiRecorder.cc">
       <Filter>sound</Filter>
     </ClCompile>
+    <ClCompile Include="$(OpenMSXSrcDir)\sound\MidiTap.cc">
+      <Filter>sound</Filter>
+    </ClCompile>
     <ClCompile Include="$(OpenMSXSrcDir)\sound\MidiConvert.cc">
       <Filter>sound</Filter>
     </ClCompile>
@@ -1144,6 +1147,9 @@
       <Filter>sound</Filter>
     </ClCompile>
     <ClCompile Include="$(OpenMSXSrcDir)\sound\SNPSG.cc">
+      <Filter>sound</Filter>
+    </ClCompile>
+    <ClCompile Include="$(OpenMSXSrcDir)\sound\SoundChipTracker.cc">
       <Filter>sound</Filter>
     </ClCompile>
     <ClCompile Include="$(OpenMSXSrcDir)\sound\SoundDevice.cc">
@@ -2762,6 +2768,9 @@
     <None Include="$(OpenMSXSrcDir)\sound\MidiRecorder.hh">
       <Filter>sound</Filter>
     </None>
+    <None Include="$(OpenMSXSrcDir)\sound\MidiTap.hh">
+      <Filter>sound</Filter>
+    </None>
     <None Include="$(OpenMSXSrcDir)\sound\MidiConvert.hh">
       <Filter>sound</Filter>
     </None>
@@ -2823,6 +2832,9 @@
       <Filter>sound</Filter>
     </None>
     <None Include="$(OpenMSXSrcDir)\sound\SNPSG.hh">
+      <Filter>sound</Filter>
+    </None>
+    <None Include="$(OpenMSXSrcDir)\sound\SoundChipTracker.hh">
       <Filter>sound</Filter>
     </None>
     <None Include="$(OpenMSXSrcDir)\sound\SoundDevice.hh">

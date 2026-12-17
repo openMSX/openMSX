@@ -18,8 +18,6 @@ namespace {
 // Conversion parameters
 // ---------------------------------------------------------------------------
 
-// Pitch bend range configured on every channel (RPN 0), in semitones.
-constexpr double BEND_RANGE = 2.0;
 // Deviations up to this many semitones from the sounding note are rendered as
 // pitch bend only (vibrato, slides), never as a new note.
 constexpr double BEND_ONLY_WINDOW = 0.75;
