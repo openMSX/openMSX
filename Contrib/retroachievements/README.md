@@ -30,7 +30,11 @@ the game page on the website lists the supported files.
 
 ## 2. Play
 
-Start the game in openMSX and load its set in the console (F10):
+Start the game in openMSX and load its set in the console (F10). Use the
+machine "RetroAchievements MSX2+" (`-machine RetroAchievements_MSX2+`): it is
+like the machine of blueMSX on which the sets are made (an MSX2+ with 512kB
+RAM, filled with 0xFF at power on). Many sets also work on other machines with
+a memory mapper, but some depend on these details.
 
     achievements load ~/.openMSX/share/achievements/<md5>.json
 
@@ -50,6 +54,3 @@ zero, and the set has to be loaded again.
 
 - Loading the right set automatically for the inserted game.
 - A window with all achievements and their progress.
-- Some sets only work on the machine they were made on: the blueMSX MSX2+
-  with 512kB RAM (filled with 0xFF at power on). openMSX has no such machine
-  yet.
