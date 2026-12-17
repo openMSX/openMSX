@@ -47,6 +47,7 @@
 #include <array>
 #include <cassert>
 #include <cstring>
+#include <bit>
 #include <functional>
 #include <utility>
 #include <string>
@@ -1215,6 +1216,90 @@ YM2413::Idle YM2413::isIdle() const
 	return contains(ops, HELD) ? HELD : FROZEN;
 }
 
+// The noise generator is a LFSR: 'rm_noise' is a window of 23 bits on a bit
+// sequence 's' with: s[t + 23] = s[t] ^ s[t + 14]. Or with polynomials over
+// GF(2): x^23 = x^14 + 1. One sample is 18 steps. NOISE_JUMP[j] is the
+// polynomial x^(18 * 2^j), so for 2^j samples.
+static constexpr auto NOISE_JUMP = [] {
+	auto mulX = [](uint32_t a) {
+		a <<= 1;
+		return (a & (1 << 23)) ? (a ^ ((1 << 23) | (1 << 14) | 1)) : a;
+	};
+	auto mul = [&](uint32_t a, uint32_t b) {
+		uint32_t r = 0;
+		for (int i = 22; i >= 0; --i) {
+			r = mulX(r);
+			if (b & (1 << i)) r ^= a;
+		}
+		return r;
+	};
+	std::array<uint32_t, 11> result = {};
+	uint32_t g = 1;
+	for (int i = 0; i < 18; ++i) g = mulX(g);
+	for (auto& r : result) {
+		r = g;
+		g = mul(g, g);
+	}
+	return result;
+}();
+static_assert(NOISE_JUMP[0] == (1 << 18));
+static_assert(NOISE_JUMP[1] == ((1 << 18) | (1 << 13) | (1 << 4))); // x^36
+
+// Advance the envelope timer, the LFO and the noise generator by 'k' samples.
+// Same result as 'k' times the non-test-mode variant of:
+//    envelopeTimer1<0>(); envelopeTimer2<0>(); doLFO<17>(); doRhythm<17>();
+void YM2413::advanceCounters(unsigned k)
+{
+	assert(k <= 1024);
+	bool dummy = false;
+
+	// Noise: for each bit in 'k' one jump. A jump with polynomial 'g'
+	// takes the xor of the windows at the offsets of the bits in 'g'.
+	for (unsigned j = 0, n = k; n; ++j, n >>= 1) {
+		if (!(n & 1)) continue;
+		uint64_t e = rm_noise; // extend the window from 23 to 45 bits
+		e |= (( e        ^ (e >> 14)) & 0x1ff) << 23;
+		e |= (((e >>  9) ^ (e >> 23)) & 0x1ff) << 32;
+		e |= (((e >> 18) ^ (e >> 32)) & 0x00f) << 41;
+		uint32_t r = 0;
+		for (auto g = NOISE_JUMP[j]; g; g &= g - 1) {
+			r ^= uint32_t(e >> std::countr_zero(g));
+		}
+		rm_noise = r & 0x7fffff;
+	}
+
+	// LFO: most samples only increment 'lfo_counter'. The others are: the
+	// ones where the counter reaches a multiple of 64, and after that the
+	// one or two where the tremolo steps and settles.
+	for (auto n = k; n; --n) {
+		bool settled = !lfo_am_step
+		            && !( lfo_am_dir && ((lfo_am_counter & 0x7f) == 0))
+		            && !(!lfo_am_dir && ((lfo_am_counter & 0x69) == 0x69))
+		            && (lfo_am_out == ((lfo_am_counter >> 3) & 0x0f));
+		if (settled) {
+			auto j = std::min(n, 0x3fu - (lfo_counter & 0x3f));
+			lfo_counter = narrow_cast<uint16_t>(lfo_counter + j);
+			n -= j;
+			if (n == 0) break;
+		}
+		doLFO<17, false>(dummy);
+	}
+
+	// Envelope timer: it increments once per 4 samples. The last (at
+	// least) 2 samples are done in the normal way, that sets all values
+	// that are derived from the timer.
+	if (k >= 6) {
+		auto m = (k - 2) / 4;
+		eg_timer = (eg_timer + m) & 0x3ffff;
+		eg_timer_shift = narrow_cast<uint8_t>(Math::findFirstSet(eg_timer));
+		k -= 4 * m;
+	}
+	repeat(k, [&] {
+		envelopeTimer1<0>();
+		envelopeTimer2<0, false>(dummy);
+	});
+}
+
 // Emulate 'num' samples of an idle chip.
 void YM2413::idleSamples(std::span<float*, 9 + 5> out, unsigned num, bool allFrozen)
 {
@@ -1267,13 +1352,7 @@ void YM2413::idleSamples(std::span<float*, 9 + 5> out, unsigned num, bool allFro
 			// see getPhase(): the phase of the top cymbal in the last sample
 			rm_tc_bits = narrow_cast<uint8_t>((pg_phase[16] - incr[16]) >> 8);
 		}
-		repeat(k, [&] {
-			bool dummy = false;
-			envelopeTimer1<0>();
-			envelopeTimer2<0, false>(dummy);
-			doLFO<17, false>(dummy);
-			doRhythm<17, false>();
-		});
+		advanceCounters(k);
 		// the last operator in the last sample: after the LFO
 		pg_phase[17] += phaseCalcIncrement<17>(preparePatch1<17>(use_rm_patches));
 		num -= k;

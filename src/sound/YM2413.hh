@@ -233,6 +233,7 @@ private:
 	enum class Idle : uint8_t { NO, FROZEN, HELD };
 	[[nodiscard]] Idle isIdle() const;
 	template<uint32_t CYCLES> [[nodiscard]] ALWAYS_INLINE Idle idleOperator(bool use_rm_patches) const;
+	void advanceCounters(unsigned k);
 	NEVER_INLINE void idleSamples(std::span<float*, 9 + 5> out, unsigned num, bool allFrozen);
 
 	template<uint32_t CYCLES>                 [[nodiscard]] ALWAYS_INLINE uint32_t phaseCalcIncrement(const Patch& patch1) const;
