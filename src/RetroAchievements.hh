@@ -27,6 +27,10 @@ class VDP;
   * evaluated by the rcheevos runtime once per VDP frame, on the end of frame
   * event (as 'after frame' in Tcl). Nothing is sent to the server.
   *
+  * With 'achievements autoload' the set is chosen automatically, now and at
+  * each boot: the one for the MD5 of the inserted game (cartridge, disk or
+  * cassette), from share/achievements/<md5>.json.
+  *
   * Unlocked achievements are kept per game in
   * persistent/achievements/<game id>.txt (one line per achievement: id, date
   * and title); those are not evaluated again.
@@ -54,10 +58,21 @@ public:
 	RetroAchievements(const RetroAchievements&) = delete;
 	RetroAchievements& operator=(const RetroAchievements&) = delete;
 
-	/** Loads an achievement set (JSON), replacing the current one.
+	/** Loads an achievement set (JSON), replacing the current one, and
+	  * stops autoload.
 	  * @return Message describing what was loaded. */
 	std::string load(const std::string& filename);
+
+	/** Loads the set for the inserted game, now and at each boot.
+	  * @return Message describing what was (not) found. */
+	std::string autoload();
+
+	/** Unloads the set and stops autoload. */
 	void unload();
+
+	[[nodiscard]] bool isAutoload() const { return autoloadActive; }
+	/** What the last autoload found (or why it found nothing). */
+	[[nodiscard]] const std::string& getAutoloadResult() const { return autoloadResult; }
 
 	[[nodiscard]] bool isActive() const { return runtime != nullptr; }
 	[[nodiscard]] const std::string& getTitle() const { return title; }
@@ -67,6 +82,10 @@ private:
 	// EventListener
 	bool signalEvent(const Event& event) override;
 
+	std::string loadSet(const std::string& filename);
+	void unloadSet();
+	void stopAutoload();
+	std::string loadSetForInsertedGame();
 	void evaluateFrame();
 
 	// The main RAM, as the achievement addresses see it (see above).
@@ -102,7 +121,9 @@ private:
 	MainRam mainRam; // while a set is loaded
 	VDP* vdp = nullptr; // while a set is loaded
 	EmuTime lastFrameStart = EmuTime::zero();
+	std::string autoloadResult;
 	uint32_t gameId = 0;
+	bool autoloadActive = false;
 };
 
 } // namespace openmsx

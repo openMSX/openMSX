@@ -17,11 +17,17 @@
 #include "Reactor.hh"
 #include "TclObject.hh"
 #include "VDP.hh"
+
+#include "join.hh"
+#include "narrow.hh"
+#include "one_of.hh"
+#include "stl.hh"
 #include "strCat.hh"
 
 #include "3rdparty/rcheevos/include/rc_api_runtime.h"
 #include "3rdparty/rcheevos/include/rc_consoles.h"
 #include "3rdparty/rcheevos/include/rc_runtime.h"
+#include "3rdparty/rcheevos/src/rhash/md5.h"
 
 #include <algorithm>
 #include <array>
@@ -40,6 +46,27 @@ static constexpr uint32_t UNKNOWN_EMULATOR_WARNING_ID = 101000001;
 // Where the unlocked achievements are kept (below the persistent dir).
 static constexpr std::string_view UNLOCKS_DIR = "achievements";
 
+// Where autoload looks for <md5>.json (below the user and system data dirs).
+static constexpr std::string_view SETS_DIR = "achievements";
+
+[[nodiscard]] static std::string md5OfFile(const std::string& filename)
+{
+	File file(filename); // also unpacks .gz and .zip, as RetroAchievements does
+	auto data = file.mmap<uint8_t>();
+	md5_state_t state;
+	md5_init(&state);
+	md5_append(&state, data.data(), narrow<int>(data.size()));
+	std::array<md5_byte_t, 16> digest;
+	md5_finish(&state, digest.data());
+	std::string result;
+	for (auto b : digest) {
+		static constexpr std::string_view HEX = "0123456789abcdef";
+		result += HEX[b >> 4];
+		result += HEX[b & 15];
+	}
+	return result;
+}
+
 // rcheevos calls the event handler without user data.
 static RetroAchievements* current = nullptr;
 
@@ -57,6 +84,9 @@ public:
 		if (sub == "load") {
 			checkNumArgs(tokens, 3, "load filename");
 			result = ra.load(userFileContext().resolve(tokens[2].getString()));
+		} else if (sub == "autoload") {
+			checkNumArgs(tokens, 2, "autoload");
+			result = ra.autoload();
 		} else if (sub == "unload") {
 			checkNumArgs(tokens, 2, "unload");
 			ra.unload();
@@ -69,13 +99,18 @@ public:
 			}
 		} else if (sub == "status") {
 			checkNumArgs(tokens, 2, "status");
+			std::string s;
 			if (!ra.isActive()) {
-				result = "no achievement set loaded";
+				s = "no achievement set loaded";
 			} else {
 				const auto& all = ra.getAchievements();
 				auto n = std::ranges::count_if(all, &RetroAchievements::Achievement::unlocked);
-				result = strCat(ra.getTitle(), ": ", n, " of ", all.size(), " unlocked");
+				s = strCat(ra.getTitle(), ": ", n, " of ", all.size(), " unlocked");
 			}
+			if (ra.isAutoload()) {
+				strAppend(s, " (autoload: ", ra.getAutoloadResult(), ')');
+			}
+			result = s;
 		} else {
 			throw CommandException("Unknown subcommand: ", sub);
 		}
@@ -85,7 +120,9 @@ public:
 	{
 		return "achievements load <file>   load a RetroAchievements set (JSON) and detect its\n"
 		       "                           achievements while playing (nothing is sent anywhere)\n"
-		       "achievements unload        stop detecting achievements\n"
+		       "achievements autoload      load the set for the inserted game, now and at each boot,\n"
+		       "                           from share/achievements/<md5>.json\n"
+		       "achievements unload        stop detecting achievements (also stops autoload)\n"
 		       "achievements status        show how many achievements are unlocked\n"
 		       "achievements list          list the achievements: id, state, points, title, description\n";
 	}
@@ -93,7 +130,7 @@ public:
 	void tabCompletion(std::vector<std::string>& tokens) const override
 	{
 		if (tokens.size() == 2) {
-			completeString(tokens, std::array<std::string_view, 4>{"load", "unload", "status", "list"});
+			completeString(tokens, std::array<std::string_view, 5>{"load", "autoload", "unload", "status", "list"});
 		} else if (tokens.size() == 3 && tokens[1] == "load") {
 			completeFileName(tokens, userFileContext());
 		}
@@ -115,6 +152,85 @@ RetroAchievements::~RetroAchievements()
 }
 
 std::string RetroAchievements::load(const std::string& filename)
+{
+	auto msg = loadSet(filename); // only stop autoload when this succeeded
+	stopAutoload();
+	return msg;
+}
+
+std::string RetroAchievements::autoload()
+{
+	if (!autoloadActive) {
+		motherBoard.getReactor().getEventDistributor().registerEventListener(
+			EventType::BOOT, *this);
+		autoloadActive = true;
+	}
+	return loadSetForInsertedGame();
+}
+
+void RetroAchievements::unload()
+{
+	stopAutoload();
+	unloadSet();
+}
+
+void RetroAchievements::stopAutoload()
+{
+	if (!autoloadActive) return;
+	motherBoard.getReactor().getEventDistributor().unregisterEventListener(
+		EventType::BOOT, *this);
+	autoloadActive = false;
+}
+
+std::string RetroAchievements::loadSetForInsertedGame()
+{
+	// First the cartridges, then the disks, then the cassette. Other media
+	// (hard disk, laserdisc, ...) are not used.
+	static constexpr int OTHER = 3;
+	auto order = [](std::string_view name) {
+		return name.starts_with("cart")  ? 0
+		     : name.starts_with("disk")  ? 1
+		     : name == "cassetteplayer"  ? 2
+		     : OTHER;
+	};
+	auto providers = to_vector(motherBoard.getMediaProviders());
+	std::ranges::stable_sort(providers, {}, [&](const auto& p) { return order(p.name); });
+
+	std::vector<std::string> checked;
+	for (const auto& [name, provider] : providers) {
+		if (order(name) == OTHER) break;
+		TclObject info;
+		provider->getMediaInfo(info);
+		auto target = info.getOptionalDictValue(TclObject("target"));
+		if (!target || target->getString().empty()) continue;
+		if (auto type = info.getOptionalDictValue(TclObject("type"))) {
+			// no extensions, empty drives, dir-as-disk, ...
+			if (type->getString() != one_of("rom", "file")) continue;
+		}
+		std::string md5;
+		try {
+			md5 = md5OfFile(std::string(target->getString()));
+		} catch (FileException&) {
+			continue;
+		}
+		std::string setFile;
+		try {
+			setFile = systemFileContext().resolve(strCat(SETS_DIR, '/', md5, ".json"));
+		} catch (FileException&) {
+			checked.push_back(strCat(name, ' ', md5));
+			continue;
+		}
+		autoloadResult = loadSet(setFile);
+		return autoloadResult;
+	}
+	unloadSet();
+	autoloadResult = checked.empty()
+		? std::string("no game inserted")
+		: strCat("no achievement set for ", join(checked, ", "));
+	return autoloadResult;
+}
+
+std::string RetroAchievements::loadSet(const std::string& filename)
 {
 	File file(filename);
 	auto json = file.mmap<char>();
@@ -141,7 +257,7 @@ std::string RetroAchievements::load(const std::string& filename)
 		throw CommandException("This machine has no VDP");
 	}
 
-	unload();
+	unloadSet();
 	gameId = response.id;
 	std::vector<uint32_t> unlocked;
 	loadUnlocks(unlocked);
@@ -181,7 +297,7 @@ std::string RetroAchievements::load(const std::string& filename)
 	return msg;
 }
 
-void RetroAchievements::unload()
+void RetroAchievements::unloadSet()
 {
 	if (vdp) {
 		motherBoard.getReactor().getEventDistributor().unregisterEventListener(
@@ -235,8 +351,15 @@ void RetroAchievements::saveUnlock(const Achievement& achievement) const
 	}
 }
 
-bool RetroAchievements::signalEvent(const Event& /*event*/)
+bool RetroAchievements::signalEvent(const Event& event)
 {
+	if (getType(event) == EventType::BOOT) {
+		// The inserted game may have changed (and progress starts again).
+		motherBoard.getMSXCliComm().printInfo(
+			strCat("Achievements: ", loadSetForInsertedGame()));
+		return false;
+	}
+
 	// Also other video sources (V9990, laserdisc) and fake frames (interleaved
 	// black frames) send this event: only evaluate once per VDP frame.
 	auto frameStart = vdp->getFrameStartTime();
