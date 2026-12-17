@@ -7,6 +7,9 @@
     <Filter Include="3rdparty\imgui">
       <UniqueIdentifier>{3b13637c-13a0-4e77-a5aa-d68d68fdf5a9}</UniqueIdentifier>
     </Filter>
+    <Filter Include="3rdparty\rcheevos">
+      <UniqueIdentifier>{e84c07a0-a01e-4250-8601-d38b7dadd2ac}</UniqueIdentifier>
+    </Filter>
     <Filter Include="3rdparty\imgui_memory_editor">
       <UniqueIdentifier>{305ed602-57dc-4f3c-9fdd-e372d1403920}</UniqueIdentifier>
     </Filter>
@@ -116,6 +119,9 @@
     </ClCompile>
     <ClCompile Include="$(OpenMSXSrcDir)\3rdparty\imgui\misc\freetype\imgui_freetype.cc">
       <Filter>3rdparty\imgui</Filter>
+    </ClCompile>
+    <ClCompile Include="$(OpenMSXSrcDir)\3rdparty\rcheevos\rcheevos.cc">
+      <Filter>3rdparty\rcheevos</Filter>
     </ClCompile>
     <ClCompile Include="$(OpenMSXSrcDir)\cassette\CasImage.cc">
       <Filter>cassette</Filter>
@@ -1582,6 +1588,7 @@
     <ClCompile Include="$(OpenMSXSrcDir)\RealTime.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\RenShaTurbo.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\ReplayCLI.cc" />
+    <ClCompile Include="$(OpenMSXSrcDir)\RetroAchievements.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\ReverseManager.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\RP5C01.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\RTSchedulable.cc" />
@@ -3420,6 +3427,7 @@
     <None Include="$(OpenMSXSrcDir)\RealTime.hh" />
     <None Include="$(OpenMSXSrcDir)\RenShaTurbo.hh" />
     <None Include="$(OpenMSXSrcDir)\ReplayCLI.hh" />
+    <None Include="$(OpenMSXSrcDir)\RetroAchievements.hh" />
     <None Include="$(OpenMSXSrcDir)\ReverseManager.hh" />
     <None Include="$(OpenMSXSrcDir)\RP5C01.hh" />
     <None Include="$(OpenMSXSrcDir)\RTSchedulable.hh" />

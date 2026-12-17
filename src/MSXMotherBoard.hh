@@ -54,6 +54,7 @@ class PanasonicMemory;
 class PluggingController;
 class Reactor;
 class RealTime;
+class RetroAchievements;
 class RemoveExtCmd;
 class RenShaTurbo;
 class ResetCmd;
@@ -175,6 +176,7 @@ public:
 	[[nodiscard]] MSXMixer& getMSXMixer() { return *msxMixer; }
 	[[nodiscard]] MidiRecorder& getMidiRecorder() { return *midiRecorder; }
 	[[nodiscard]] MidiTap& getMidiTap();
+	[[nodiscard]] RetroAchievements& getRetroAchievements() { return *retroAchievements; }
 	[[nodiscard]] PluggingController& getPluggingController();
 	[[nodiscard]] MSXCPU& getCPU();
 	[[nodiscard]] MSXCPUInterface& getCPUInterface();
@@ -317,6 +319,7 @@ private:
 	std::unique_ptr<Debugger> debugger;
 	std::unique_ptr<MSXMixer> msxMixer;
 	std::unique_ptr<MidiRecorder> midiRecorder;
+	std::unique_ptr<RetroAchievements> retroAchievements;
 	// machineMediaInfo must be BEFORE PluggingController!
 	std::vector<MediaProviderInfo> mediaProviders; // unsorted, there will only be a few
 	std::unique_ptr<MachineMediaInfo> machineMediaInfo;

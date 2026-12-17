@@ -1,0 +1,103 @@
+#ifndef RETROACHIEVEMENTS_HH
+#define RETROACHIEVEMENTS_HH
+
+#include "EmuTime.hh"
+#include "EventListener.hh"
+
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
+
+struct rc_runtime_t;
+struct rc_runtime_event_t;
+
+namespace openmsx {
+
+class AchievementsCmd;
+class Debuggable;
+class MSXMotherBoard;
+class VDP;
+
+/** Detects RetroAchievements (https://retroachievements.org) locally.
+  *
+  * An achievement set (the JSON as the RetroAchievements server sends it for
+  * a game) is loaded with the 'achievements' command. Its conditions are
+  * evaluated by the rcheevos runtime once per VDP frame, on the end of frame
+  * event (as 'after frame' in Tcl). Nothing is sent to the server.
+  *
+  * Achievement addresses refer to the raw main RAM of the MSX2+ of blueMSX,
+  * on which the sets are made: the memory mapper segments one after the
+  * other (segment N at N * 16kB). Plain RAM (without a mapper) is read as a
+  * mapper in the state the BIOS leaves it in: segment 0 in page 3, segment 1
+  * in page 2, and so on.
+  */
+class RetroAchievements final : private EventListener
+{
+public:
+	struct Achievement {
+		uint32_t id;
+		uint32_t points;
+		std::string title;
+		std::string description;
+		bool unlocked = false;
+	};
+
+	explicit RetroAchievements(MSXMotherBoard& motherBoard);
+	~RetroAchievements();
+
+	RetroAchievements(const RetroAchievements&) = delete;
+	RetroAchievements& operator=(const RetroAchievements&) = delete;
+
+	/** Loads an achievement set (JSON), replacing the current one.
+	  * @return Message describing what was loaded. */
+	std::string load(const std::string& filename);
+	void unload();
+
+	[[nodiscard]] bool isActive() const { return runtime != nullptr; }
+	[[nodiscard]] const std::string& getTitle() const { return title; }
+	[[nodiscard]] const std::vector<Achievement>& getAchievements() const { return achievements; }
+
+private:
+	// EventListener
+	bool signalEvent(const Event& event) override;
+
+	void evaluateFrame();
+
+	// The main RAM, as the achievement addresses see it (see above).
+	struct MainRam {
+		// A memory mapper: its segments one after the other.
+		Debuggable* mapper = nullptr;
+		// Otherwise the plain RAM, as one or more blocks in the Z80's
+		// address space.
+		struct Block {
+			Debuggable* ram;
+			unsigned base, size;
+		};
+		std::vector<Block> blocks;
+
+		[[nodiscard]] bool empty() const { return !mapper && blocks.empty(); }
+		[[nodiscard]] uint8_t read(uint32_t address) const;
+	};
+	[[nodiscard]] MainRam findMainRam() const;
+
+	void handleEvent(const rc_runtime_event_t& event);
+
+	static uint32_t peekCallback(uint32_t address, uint32_t numBytes, void* userData);
+	static void eventCallback(const rc_runtime_event_t* event);
+
+private:
+	MSXMotherBoard& motherBoard;
+	std::unique_ptr<AchievementsCmd> command;
+	std::unique_ptr<rc_runtime_t> runtime;
+	std::string title;
+	std::vector<Achievement> achievements;
+	MainRam mainRam; // while a set is loaded
+	VDP* vdp = nullptr; // while a set is loaded
+	EmuTime lastFrameStart = EmuTime::zero();
+};
+
+} // namespace openmsx
+
+#endif

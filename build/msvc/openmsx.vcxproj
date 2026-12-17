@@ -340,6 +340,7 @@
     <ClCompile Include="$(OpenMSXSrcDir)\3rdparty\imgui\imgui_tables.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\3rdparty\imgui\imgui_widgets.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\3rdparty\imgui\misc\freetype\imgui_freetype.cc" />
+    <ClCompile Include="$(OpenMSXSrcDir)\3rdparty\rcheevos\rcheevos.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\cassette\CasImage.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\cassette\CassetteDevice.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\cassette\CassetteImage.cc" />
@@ -925,6 +926,7 @@
     <ClCompile Include="$(OpenMSXSrcDir)\RealTime.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\RenShaTurbo.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\ReplayCLI.cc" />
+    <ClCompile Include="$(OpenMSXSrcDir)\RetroAchievements.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\ReverseManager.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\RP5C01.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\RTSchedulable.cc" />
@@ -1755,6 +1757,7 @@ popd</Command>
     <None Include="$(OpenMSXSrcDir)\RealTime.hh" />
     <None Include="$(OpenMSXSrcDir)\RenShaTurbo.hh" />
     <None Include="$(OpenMSXSrcDir)\ReplayCLI.hh" />
+    <None Include="$(OpenMSXSrcDir)\RetroAchievements.hh" />
     <None Include="$(OpenMSXSrcDir)\ReverseManager.hh" />
     <None Include="$(OpenMSXSrcDir)\RP5C01.hh" />
     <None Include="$(OpenMSXSrcDir)\RTSchedulable.hh" />
