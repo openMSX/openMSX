@@ -537,6 +537,7 @@
     <ClCompile Include="$(OpenMSXSrcDir)\imgui\ImGuiTraceViewer.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\imgui\ImGuiTrainer.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\imgui\ImGuiSCCViewer.cc" />
+    <ClCompile Include="$(OpenMSXSrcDir)\imgui\ImGuiRetroAchievements.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\imgui\ImGuiVdpRegs.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\imgui\ImGuiUtils.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\imgui\ImGuiV9990Bitmap.cc" />
@@ -1182,6 +1183,7 @@
     <None Include="$(OpenMSXSrcDir)\imgui\ImGuiTraceViewer.hh" />
     <None Include="$(OpenMSXSrcDir)\imgui\ImGuiTrainer.hh" />
     <None Include="$(OpenMSXSrcDir)\imgui\ImGuiSCCViewer.hh" />
+    <None Include="$(OpenMSXSrcDir)\imgui\ImGuiRetroAchievements.hh" />
     <None Include="$(OpenMSXSrcDir)\imgui\ImGuiVdpRegs.hh" />
     <None Include="$(OpenMSXSrcDir)\imgui\ImGuiUtils.hh" />
     <None Include="$(OpenMSXSrcDir)\imgui\ImGuiV9990Bitmap.hh" />

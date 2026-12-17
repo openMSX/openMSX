@@ -49,6 +49,7 @@ class ImGuiPalette;
 class ImGuiPlotterViewer;
 class ImGuiRasterViewer;
 class ImGuiReverseBar;
+class ImGuiRetroAchievements;
 class ImGuiSCCViewer;
 class ImGuiSettings;
 class ImGuiSlotMap;
@@ -175,6 +176,7 @@ public:
 	std::unique_ptr<ImGuiTools> tools;
 	std::unique_ptr<ImGuiTrainer> trainer;
 	std::unique_ptr<ImGuiSCCViewer> sccViewer;
+	std::unique_ptr<ImGuiRetroAchievements> retroAchievements;
 	std::unique_ptr<ImGuiMsxMusicViewer> msxMusicViewer;
 	std::unique_ptr<ImGuiWaveViewer> waveViewer;
 	std::unique_ptr<ImGuiCheatFinder> cheatFinder;

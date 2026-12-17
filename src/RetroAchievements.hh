@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -50,6 +51,13 @@ public:
 		std::string title;
 		std::string description;
 		bool unlocked = false;
+		std::string unlockDate; // only when unlocked (may be unknown)
+	};
+
+	struct Progress {
+		unsigned value;
+		unsigned target;
+		std::string text; // e.g. "37000/50000" or "74%"
 	};
 
 	explicit RetroAchievements(MSXMotherBoard& motherBoard);
@@ -78,6 +86,13 @@ public:
 	[[nodiscard]] const std::string& getTitle() const { return title; }
 	[[nodiscard]] const std::vector<Achievement>& getAchievements() const { return achievements; }
 
+	/** Progress towards a (locked) achievement, if the set measures it. */
+	[[nodiscard]] std::optional<Progress> getProgress(uint32_t id) const;
+
+	/** What the player is doing, as the set's rich presence script describes
+	  * it (e.g. "Lives: 3 | Stage 2"). Empty if the set has no such script. */
+	[[nodiscard]] std::string getRichPresence();
+
 private:
 	// EventListener
 	bool signalEvent(const Event& event) override;
@@ -105,8 +120,12 @@ private:
 	};
 	[[nodiscard]] MainRam findMainRam() const;
 
-	void loadUnlocks(std::vector<uint32_t>& ids) const;
-	void saveUnlock(const Achievement& achievement) const;
+	struct Unlock {
+		uint32_t id;
+		std::string date;
+	};
+	[[nodiscard]] std::vector<Unlock> loadUnlocks() const;
+	void saveUnlock(Achievement& achievement) const;
 	void handleEvent(const rc_runtime_event_t& event);
 
 	static uint32_t peekCallback(uint32_t address, uint32_t numBytes, void* userData);
@@ -123,6 +142,7 @@ private:
 	EmuTime lastFrameStart = EmuTime::zero();
 	std::string autoloadResult;
 	uint32_t gameId = 0;
+	bool hasRichPresence = false;
 	bool autoloadActive = false;
 };
 

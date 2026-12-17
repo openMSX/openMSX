@@ -10,6 +10,7 @@
 #include "ImGuiMessages.hh"
 #include "ImGuiMsxMusicViewer.hh"
 #include "ImGuiPlotterViewer.hh"
+#include "ImGuiRetroAchievements.hh"
 #include "ImGuiSCCViewer.hh"
 #include "ImGuiSlotMap.hh"
 #include "ImGuiTrainer.hh"
@@ -146,6 +147,10 @@ void ImGuiTools::showMenu(MSXMotherBoard* motherBoard)
 
 		ImGui::MenuItem("Trainer Selector", nullptr, &manager.trainer->show);
 		ImGui::MenuItem("Cheat Finder", nullptr, &manager.cheatFinder->show);
+		ImGui::Separator();
+
+		ImGui::MenuItem("RetroAchievements", nullptr, &manager.retroAchievements->show);
+		simpleToolTip("Detect achievements of retroachievements.org while playing");
 		ImGui::Separator();
 
 		ImGui::MenuItem("SCC viewer", nullptr, &manager.sccViewer->show);

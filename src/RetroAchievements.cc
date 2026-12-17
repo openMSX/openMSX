@@ -259,8 +259,7 @@ std::string RetroAchievements::loadSet(const std::string& filename)
 
 	unloadSet();
 	gameId = response.id;
-	std::vector<uint32_t> unlocked;
-	loadUnlocks(unlocked);
+	auto unlocks = loadUnlocks();
 
 	auto rt = std::make_unique<rc_runtime_t>();
 	rc_runtime_init(rt.get());
@@ -268,15 +267,19 @@ std::string RetroAchievements::loadSet(const std::string& filename)
 	for (const auto& a : std::span(response.achievements, response.num_achievements)) {
 		if (a.id == UNKNOWN_EMULATOR_WARNING_ID) continue;
 		if (a.category != RC_ACHIEVEMENT_CATEGORY_CORE) continue;
-		bool done = std::ranges::contains(unlocked, a.id);
+		auto it = std::ranges::find(unlocks, a.id, &Unlock::id);
+		bool done = it != unlocks.end();
 		if (!done &&
 		    rc_runtime_activate_achievement(rt.get(), a.id, a.definition, nullptr, 0) != RC_OK) {
 			++failed;
 			continue;
 		}
-		achievements.push_back(Achievement{a.id, a.points, a.title, a.description, done});
+		achievements.push_back(Achievement{a.id, a.points, a.title, a.description,
+		                                   done, done ? it->date : std::string{}});
 	}
 	title = response.title ? response.title : "";
+	hasRichPresence = response.rich_presence_script && *response.rich_presence_script &&
+		rc_runtime_activate_richpresence(rt.get(), response.rich_presence_script, nullptr, 0) == RC_OK;
 	rc_api_destroy_fetch_game_data_response(&response);
 	runtime = std::move(rt);
 	mainRam = findMainRam();
@@ -312,12 +315,14 @@ void RetroAchievements::unloadSet()
 	mainRam = {};
 	title.clear();
 	gameId = 0;
+	hasRichPresence = false;
 }
 
-void RetroAchievements::loadUnlocks(std::vector<uint32_t>& ids) const
+std::vector<RetroAchievements::Unlock> RetroAchievements::loadUnlocks() const
 {
+	std::vector<Unlock> result;
 	auto filename = userFileContext(UNLOCKS_DIR).resolveCreate(strCat(gameId, ".txt"));
-	if (!FileOperations::isRegularFile(filename)) return;
+	if (!FileOperations::isRegularFile(filename)) return result;
 	try {
 		File file(filename);
 		auto data = file.mmap<char>();
@@ -328,15 +333,24 @@ void RetroAchievements::loadUnlocks(std::vector<uint32_t>& ids) const
 			text = (eol == std::string_view::npos) ? std::string_view{} : text.substr(eol + 1);
 			uint32_t id = 0;
 			auto [ptr, ec] = std::from_chars(line.data(), line.data() + line.size(), id);
-			if (ec == std::errc{} && ptr != line.data()) ids.push_back(id);
+			if (ec != std::errc{} || ptr == line.data()) continue;
+			// id <tab> date <tab> title
+			auto rest = line.substr(ptr - line.data());
+			std::string date;
+			if (rest.starts_with('\t')) {
+				rest.remove_prefix(1);
+				date = rest.substr(0, rest.find('\t'));
+			}
+			result.push_back(Unlock{id, std::move(date)});
 		}
 	} catch (FileException& e) {
 		motherBoard.getMSXCliComm().printWarning(
 			"Couldn't read unlocked achievements: ", e.getMessage());
 	}
+	return result;
 }
 
-void RetroAchievements::saveUnlock(const Achievement& achievement) const
+void RetroAchievements::saveUnlock(Achievement& achievement) const
 {
 	auto filename = userFileContext(UNLOCKS_DIR).resolveCreate(strCat(gameId, ".txt"));
 	std::ofstream file;
@@ -344,7 +358,8 @@ void RetroAchievements::saveUnlock(const Achievement& achievement) const
 	std::array<char, 32> date{};
 	auto now = std::time(nullptr);
 	std::strftime(date.data(), date.size(), "%Y-%m-%d %H:%M:%S", std::localtime(&now));
-	file << achievement.id << '\t' << date.data() << '\t' << achievement.title << '\n';
+	achievement.unlockDate = date.data();
+	file << achievement.id << '\t' << achievement.unlockDate << '\t' << achievement.title << '\n';
 	if (!file) {
 		motherBoard.getMSXCliComm().printWarning(
 			"Couldn't save unlocked achievement to ", filename);
@@ -377,6 +392,27 @@ void RetroAchievements::evaluateFrame()
 	current = this;
 	rc_runtime_do_frame(runtime.get(), eventCallback, peekCallback, &mainRam, nullptr);
 	current = nullptr;
+}
+
+std::optional<RetroAchievements::Progress> RetroAchievements::getProgress(uint32_t id) const
+{
+	if (!runtime) return {};
+	unsigned value = 0, target = 0;
+	if (!rc_runtime_get_achievement_measured(runtime.get(), id, &value, &target) || target == 0) {
+		return {};
+	}
+	std::array<char, 32> buf{};
+	rc_runtime_format_achievement_measured(runtime.get(), id, buf.data(), buf.size());
+	return Progress{value, target, buf.data()};
+}
+
+std::string RetroAchievements::getRichPresence()
+{
+	if (!runtime || !hasRichPresence) return {};
+	if (mainRam.empty()) return {};
+	std::array<char, 256> buf{};
+	rc_runtime_get_richpresence(runtime.get(), buf.data(), buf.size(), peekCallback, &mainRam, nullptr);
+	return buf.data();
 }
 
 void RetroAchievements::handleEvent(const rc_runtime_event_t& event)
