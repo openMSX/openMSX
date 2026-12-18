@@ -1028,7 +1028,7 @@ template<uint32_t CYCLES, bool TEST_MODE> ALWAYS_INLINE uint8_t YM2413::envelope
 	return narrow_cast<uint8_t>(std::min(127, level));
 }
 
-// IDLE: the chip is idle, see isIdle(). Then these parts have no effect, so
+// IS_IDLE: the chip is idle, see isIdle(). Then these parts have no effect, so
 // they are skipped:
 //  - the envelope generators: the state and level of the envelopes are stable
 //  - register writes: there are none in progress
@@ -1041,7 +1041,7 @@ template<uint32_t CYCLES, bool TEST_MODE> ALWAYS_INLINE uint8_t YM2413::envelope
 // that are not silent, and by then they have been calculated again.
 // (Not so for 'rm_tc_bits': that's not calculated again when the rhythm mode
 // gets switched off. So we keep that one up to date.)
-template<uint32_t CYCLES, bool TEST_MODE, bool IDLE>
+template<uint32_t CYCLES, bool TEST_MODE, bool IS_IDLE>
 ALWAYS_INLINE void YM2413::step(Locals& l)
 {
 	if constexpr (CYCLES == 11) {
@@ -1051,48 +1051,48 @@ ALWAYS_INLINE void YM2413::step(Locals& l)
 	}
 	const Patch& patch1 = preparePatch1<CYCLES>(l.use_rm_patches);
 	constexpr uint32_t mcsel = ((CYCLES + 1) / 3) & 1;
-	constexpr bool skip = IDLE && (mcsel == 1); // carrier of an idle chip
+	constexpr bool skip = IS_IDLE && (mcsel == 1); // carrier of an idle chip
 	uint32_t ksltl = skip ? 0 : envelopeKSLTL<CYCLES>(patch1, l.use_rm_patches);
 	envelopeTimer1<CYCLES>();
-	bool eg_silent = IDLE ? (eg_level[(CYCLES + 16) % 18] == 0x7f)
+	bool eg_silent = IS_IDLE ? (eg_level[(CYCLES + 16) % 18] == 0x7f)
 	                      : envelopeGenerate1<CYCLES>();
 	envelopeTimer2<CYCLES, TEST_MODE>(l.eg_timer_carry);
-	if constexpr (!IDLE) {
+	if constexpr (!IS_IDLE) {
 		envelopeGenerate2<CYCLES>(patch1, l.use_rm_patches);
 	}
-	bool key_on_event = IDLE ? false : keyOnEvent<CYCLES>();
+	bool key_on_event = IS_IDLE ? false : keyOnEvent<CYCLES>();
 
 	doLFO<CYCLES, TEST_MODE>(l.lfo_am_car);
 	doRhythm<CYCLES, TEST_MODE>();
 	uint32_t phaseMod = skip ? 0 : getPhaseMod<CYCLES>(patch1.fb_t);
 
-	if constexpr (!IDLE) {
+	if constexpr (!IS_IDLE) {
 		eg_sl[CYCLES & 1] = patch1.sl[mcsel];
 	}
 	auto patch2_am_t = patch1.am_t[mcsel];
 
 	// While idle the caller already calculated this. Except for the last
 	// operator: that comes after the LFO, which can change the vibrato.
-	uint32_t phase_incr = (IDLE && (CYCLES != 17)) ? l.idleIncr[CYCLES]
+	uint32_t phase_incr = (IS_IDLE && (CYCLES != 17)) ? l.idleIncr[CYCLES]
 	                                               : phaseCalcIncrement<CYCLES>(patch1);
 	if constexpr (!skip) {
 		c_dcm[CYCLES % 3] = patch1.dcm;
 	}
 
-	if constexpr (!IDLE) {
+	if constexpr (!IS_IDLE) {
 		doRegWrite<CYCLES>();
 		doIO<CYCLES>();
 	}
 
 	auto output = doOperator<CYCLES>(eg_silent);
-	if constexpr (!IDLE) {
+	if constexpr (!IS_IDLE) {
 		channelOutput<CYCLES>(l.out, output >> 3);
 	}
 
 	if constexpr (!skip) {
 		uint32_t pg_out = getPhase<CYCLES, TEST_MODE>(l.rm_hh_bits);
 		op_phase[CYCLES & 1] = narrow_cast<uint16_t>(phaseMod + pg_out);
-	} else if constexpr (IDLE && (CYCLES == 16)) {
+	} else if constexpr (IS_IDLE && (CYCLES == 16)) {
 		// Only when idle: the top cymbal is a carrier, so it's skipped.
 		// But 'rm_tc_bits' must remain up to date (see above), and
 		// getPhase() calculates that.
@@ -1131,7 +1131,7 @@ void YM2413::generateChannels(std::span<float*> bufs, unsigned num)
 //
 // The chip is 'idle' when it produces silence and when it's certain that this
 // remains so till the next register write. Then we can skip a part of the
-// emulation, see step<IDLE>(). But not everything, an idle chip is not standing
+// emulation, see step<IS_IDLE>(). But not everything, an idle chip is not standing
 // still. These things go on and have an effect on the sound that is produced
 // later:
 //  - The envelope timer, the LFO (AM and vibrato) and the noise generator.
@@ -1360,30 +1360,30 @@ void YM2413::idleSamples(std::span<float*, 9 + 5> out, unsigned num, bool allFro
 	repeat(tail, [&] { step18<false>(out); });
 }
 
-template<bool TEST_MODE, bool IDLE>
+template<bool TEST_MODE, bool IS_IDLE>
 NEVER_INLINE void YM2413::step18(std::span<float*, 9 + 5> out, const uint32_t* idleIncr)
 {
 	Locals l(out);
 	l.idleIncr = idleIncr;
 
-	step< 0, TEST_MODE, IDLE>(l);
-	step< 1, TEST_MODE, IDLE>(l);
-	step< 2, TEST_MODE, IDLE>(l);
-	step< 3, TEST_MODE, IDLE>(l);
-	step< 4, TEST_MODE, IDLE>(l);
-	step< 5, TEST_MODE, IDLE>(l);
-	step< 6, TEST_MODE, IDLE>(l);
-	step< 7, TEST_MODE, IDLE>(l);
-	step< 8, TEST_MODE, IDLE>(l);
-	step< 9, TEST_MODE, IDLE>(l);
-	step<10, TEST_MODE, IDLE>(l);
-	step<11, TEST_MODE, IDLE>(l);
-	step<12, TEST_MODE, IDLE>(l);
-	step<13, TEST_MODE, IDLE>(l);
-	step<14, TEST_MODE, IDLE>(l);
-	step<15, TEST_MODE, IDLE>(l);
-	step<16, TEST_MODE, IDLE>(l);
-	step<17, TEST_MODE, IDLE>(l);
+	step< 0, TEST_MODE, IS_IDLE>(l);
+	step< 1, TEST_MODE, IS_IDLE>(l);
+	step< 2, TEST_MODE, IS_IDLE>(l);
+	step< 3, TEST_MODE, IS_IDLE>(l);
+	step< 4, TEST_MODE, IS_IDLE>(l);
+	step< 5, TEST_MODE, IS_IDLE>(l);
+	step< 6, TEST_MODE, IS_IDLE>(l);
+	step< 7, TEST_MODE, IS_IDLE>(l);
+	step< 8, TEST_MODE, IS_IDLE>(l);
+	step< 9, TEST_MODE, IS_IDLE>(l);
+	step<10, TEST_MODE, IS_IDLE>(l);
+	step<11, TEST_MODE, IS_IDLE>(l);
+	step<12, TEST_MODE, IS_IDLE>(l);
+	step<13, TEST_MODE, IS_IDLE>(l);
+	step<14, TEST_MODE, IS_IDLE>(l);
+	step<15, TEST_MODE, IS_IDLE>(l);
+	step<16, TEST_MODE, IS_IDLE>(l);
+	step<17, TEST_MODE, IS_IDLE>(l);
 
 	allowed_offset = std::max<int>(0, allowed_offset - 18); // see writePort()
 }

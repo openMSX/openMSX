@@ -225,9 +225,9 @@ private:
 	};
 
 private:
-	template<bool TEST_MODE, bool IDLE = false> NEVER_INLINE void step18(std::span<float*, 9 + 5> out,
+	template<bool TEST_MODE, bool IS_IDLE = false> NEVER_INLINE void step18(std::span<float*, 9 + 5> out,
 	                                                                     const uint32_t* idleIncr = nullptr);
-	template<uint32_t CYCLES, bool TEST_MODE, bool IDLE> ALWAYS_INLINE void step(Locals& l);
+	template<uint32_t CYCLES, bool TEST_MODE, bool IS_IDLE> ALWAYS_INLINE void step(Locals& l);
 
 	// Skip most of the work while the chip is idle, see isIdle().
 	enum class Idle : uint8_t { NO, FROZEN, HELD };
