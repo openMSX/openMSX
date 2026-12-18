@@ -1,6 +1,6 @@
-# MIDI export and MIDI Tap
+# MIDI export and live MIDI output
 
-openMSX can turn what the PSG, the SCC and the MSX-Music play into MIDI in two ways: it can record the music into a Standard MIDI File (the `midi_record` command), and it can send it to a synthesizer or a MIDI program while the game runs (the MIDI tap: plug a MIDI device into the `midi-tap-out` connector).
+openMSX can turn what the PSG, the SCC and the MSX-Music play into MIDI in two ways: it can record the music into a Standard MIDI File (the `midi_record` command), and it can send it to a synthesizer or a MIDI program while the game runs (live MIDI output: plug a MIDI device into the `live-midi-out` connector).
 
 ## What it does
 
@@ -157,14 +157,14 @@ fluidsynth -a pipewire /usr/share/soundfonts/FluidR3_GM.sf2 song.mid
 
 Good editors to inspect the tracks: Rosegarden, MuseScore, Ardour, LMMS.
 
-## Real-time output (MIDI Tap)
+## Live MIDI output
 
-Every machine has a MIDI out connector, `midi-tap-out`. Plug a MIDI device into
+Every machine has a MIDI out connector, `live-midi-out`. Plug a MIDI device into
 it and the music goes there **while the game runs**, so you can hear it on a
 synthesizer, record it in a sequencer, or route it to any MIDI program. It
 converts PSG, SCC and MSX-Music with the same rules as the export. Unplug the
 device to stop. While nothing is plugged in, the chips are not followed, so it
-costs nothing. Recording a MIDI file and the real-time output are independent:
+costs nothing. Recording a MIDI file and the live MIDI output are independent:
 you can use one, the other or both.
 
 **Quick start on Linux** (with [FluidSynth](https://www.fluidsynth.org) or
@@ -173,10 +173,10 @@ you can use one, the other or both.
 in the openMSX console (F10):
 
 ```
-plug midi-tap-out <TAB>                    ;# lists the MIDI ports you can plug
-plug midi-tap-out "FLUID Synth (12345)"    ;# e.g. the name of your synthesizer
+plug live-midi-out <TAB>                   ;# lists the MIDI ports you can plug
+plug live-midi-out "FLUID Synth (12345)"   ;# e.g. the name of your synthesizer
 set master_volume 0                        ;# optional: mute openMSX, hear only the synth
-set midi_tap_mode clean                    ;# optional: cleaner output (see below)
+set live_midi_out_mode clean               ;# optional: cleaner output (see below)
 ```
 
 **On Windows** the MIDI ports are called `midi-out` (the MIDI mapper),
@@ -186,7 +186,7 @@ on the synthesizer that comes with Windows:
 
 ```
 machine_info pluggable midi-out-0            ;# Microsoft_GS_Wavetable_Synth
-plug midi-tap-out midi-out-0
+plug live-midi-out midi-out-0
 ```
 
 The ports are listed when the machine starts: a virtual port created later
@@ -203,10 +203,10 @@ fluidsynth -is -m coremidi -a coreaudio MySoundFont.sf2
 
 ```
 machine_info pluggable                     ;# look for "FluidSynth virtual port (...) OUT"
-plug midi-tap-out "FluidSynth virtual port (1234) OUT"
+plug live-midi-out "FluidSynth virtual port (1234) OUT"
 ```
 
-`plug midi-tap-out midi-out-logger` writes the raw MIDI bytes to the file of the
+`plug live-midi-out midi-out-logger` writes the raw MIDI bytes to the file of the
 setting `midi-out-logfilename` instead (useful to test, not to listen).
 
 **Which MIDI channel is what.** Each chip gets a block of channels (one per
@@ -217,7 +217,7 @@ Example: a game with PSG and SCC uses channels 1-3 for the PSG, 4-8 for the
 SCC, and 10 for the drums. Voices beyond 15 are not sent. Each channel gets its
 program, pan and volume when it is opened.
 
-**Two modes** (setting `midi_tap_mode`, `raw` or `clean`):
+**Two modes** (setting `live_midi_out_mode`, `raw` or `clean`):
 
 | | `raw` (default) | `clean` |
 |---|---|---|
@@ -239,7 +239,7 @@ the MSX, load a state or switch to another machine, "All Sound Off", "Reset All
 Controllers" and "All Notes Off" are sent on all 16 channels, so no note is left
 hanging in the synthesizer. A reset silences the chips, so their notes end too.
 
-**Savestates and rewind.** They work: what is plugged into `midi-tap-out` is
+**Savestates and rewind.** They work: what is plugged into `live-midi-out` is
 saved. After a load or a `reverse goback` the output starts again, as if you
 just plugged in the device: the synthesizer is silenced and the voices that
 sound start a new note. The voices can get other MIDI channels than before.
