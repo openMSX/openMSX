@@ -25,12 +25,16 @@ public:
 
 	/** How the interface board connects the drive signals to the FDC. */
 	struct Wiring {
+		/** Where the READY input of the FDC is connected to. */
+		enum class Ready : uint8_t {
+			DRIVE,  ///< READY signal of the selected drive
+			MOTOR,  ///< latched motor bit
+			ALWAYS, ///< tied active, e.g. to +5V
+		};
 		/** What the write protect signal reads as for a drive that
 		  * isn't connected, see DummyDrive. */
 		bool missingDriveWriteProtected = true;
-		/** The READY input of the FDC is connected to the motor latch
-		  * instead of to the READY signal of the selected drive. */
-		bool readyFromMotor = false;
+		Ready ready = Ready::DRIVE;
 	};
 
 	// Multiplexer interface
@@ -75,7 +79,7 @@ private:
 	Drive selected = Drive::NONE;
 	bool motor = false;
 	bool side = false;
-	bool readyFromMotor;
+	Wiring::Ready ready;
 };
 
 } // namespace openmsx

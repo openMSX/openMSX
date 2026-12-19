@@ -107,6 +107,7 @@ with serial FF02 621010083 and FF02 611010683
       <secondary slot="3">
         <WD2793 id="Memory Mapped FDC">
           <connectionstyle>Philips</connectionstyle>
+          <ready>always</ready> <!-- the internal drive cable has no READY, jumper JP1 ties READY of the FDC active (service manual VG 8235/00/02/19) -->
           <singlesided/>
           <drives>1</drives>
           <rom>
