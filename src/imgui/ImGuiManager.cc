@@ -41,7 +41,13 @@
 #include "FileContext.hh"
 #include "FileOperations.hh"
 #include "FilePool.hh"
+#include "GlobalSettings.hh"
 #include "HardwareConfig.hh"
+#include "HotKey.hh"
+#include "InputEventGenerator.hh"
+#include "MSXMotherBoard.hh"
+#include "Pluggable.hh"
+#include "PluggingController.hh"
 #include "Reactor.hh"
 #include "RealDrive.hh"
 #include "RomDatabase.hh"
@@ -49,6 +55,7 @@
 #include "SettingsConfig.hh"
 #include "VDP.hh"
 
+#include "enumerate.hh"
 #include "format.hh"
 #include "stl.hh"
 #include "strCat.hh"
@@ -391,6 +398,109 @@ void ImGuiManager::printError(std::string_view message)
 	getCliComm().printError(message);
 }
 
+void ImGuiManager::updateMouseCaptureMode()
+{
+	auto& input = reactor.getInputEventGenerator();
+	auto* board = reactor.getMotherBoard();
+	input.setMouseCaptureMode((board && input.getAutoMouseCapture().getBoolean())
+		? board->getPluggingController().getHostMouse()
+		: Pluggable::HostMouse::NONE);
+	updateMouseCapture();
+}
+
+void ImGuiManager::updateMouseCapture()
+{
+	const auto& input = reactor.getInputEventGenerator();
+	auto& io = ImGui::GetIO();
+	if (input.isMouseCaptured()) {
+		io.ConfigFlags |= ImGuiConfigFlags_NoMouse;
+	} else {
+		io.ConfigFlags &= ~ImGuiConfigFlags_NoMouse;
+	}
+}
+
+std::string ImGuiManager::getMouseCaptureHint() const
+{
+	const auto& hotKey = reactor.getHotKey();
+	std::vector<std::string> names;
+	for (const auto& info : hotKey.getLayerBindings(InputEventGenerator::MOUSE_CAPTURE_LAYER)) {
+		if (info.command == "escape_grab") names.push_back(getBindingName(info.event));
+	}
+	// pausing also releases the mouse
+	if (auto pause = getShortCutForCommand(hotKey, "toggle pause"); !pause.empty()) {
+		names.emplace_back(pause);
+	}
+	if (names.empty()) return "Mouse captured";
+	std::string result = "Mouse captured: ";
+	for (auto [i, name] : enumerate(names)) {
+		if (i != 0) strAppend(result, (i == names.size() - 1) ? " or " : ", ");
+		strAppend(result, name);
+	}
+	strAppend(result, " to release");
+	return result;
+}
+
+std::optional<bool> ImGuiManager::handleMouseCapture(const SDL_Event& event)
+{
+	auto& input = reactor.getInputEventGenerator();
+	bool buttonEvent = event.type == one_of(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_EVENT_MOUSE_BUTTON_UP);
+	unsigned buttonMask = (buttonEvent && event.button.button > 0 && event.button.button <= 32)
+		? 1u << (event.button.button - 1) : 0;
+	if (suppressedMouseButtons & buttonMask) {
+		if (event.type == SDL_EVENT_MOUSE_BUTTON_UP) suppressedMouseButtons &= ~buttonMask;
+		return true;
+	}
+	if (!input.isMouseCaptureMode()) return {};
+
+	// Forward directly to the MSX, without feeding ImGui. (Releasing the
+	// mouse is done by the bindings in the mouse capture input layer.)
+	if (input.isMouseCaptured()) return false;
+
+	if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
+	    event.button.button == one_of(SDL_BUTTON_LEFT, SDL_BUTTON_MIDDLE) &&
+	    WindowEvent::isMainWindow(event.button.windowID) &&
+	    (event.button.button == SDL_BUTTON_MIDDLE ||
+	     !reactor.getGlobalSettings().getPauseSetting().getBoolean())) {
+		// Hit-test this event's coordinates, not the previous frame's hover or
+		// WantCaptureMouse flag. A fast click after leaving a menu must work,
+		// and a fast click ON a menu must never capture the MSX mouse.
+		auto* viewport = ImGui::GetMainViewport();
+		ImVec2 pos(viewport->Pos.x + float(event.button.x), viewport->Pos.y + float(event.button.y));
+		ImGuiWindow* hovered = nullptr;
+		ImGuiWindow* under = nullptr;
+		auto& context = *ImGui::GetCurrentContext();
+		// MouseViewport also belongs to the previous frame. The event identifies
+		// the main window even when arriving directly from a detached tool.
+		auto* previousViewport = std::exchange(context.MouseViewport, static_cast<ImGuiViewportP*>(viewport));
+		ImGui::FindHoveredWindowEx(pos, true, &hovered, &under);
+		context.MouseViewport = previousViewport;
+		auto* display = ImGui::FindWindowByName("MSX Display Area");
+		if (display && hovered == display && display->InnerRect.Contains(pos) &&
+		    ImGui::IsWindowContentHoverable(display) && !ImGui::GetCurrentContext()->MovingWindow) {
+			// While released, keep the middle-click binding (paste by default).
+			if (event.button.button == SDL_BUTTON_MIDDLE) return false;
+			suppressedMouseButtons |= buttonMask;
+			ImGui::SetWindowFocus("MSX Display Area");
+			SDL_ClearError();
+			if (input.captureMouse()) {
+				ImGui::GetIO().ClearInputMouse();
+				if (!mouseCaptureHintShown) {
+					mouseCaptureHintShown = true;
+					mouseCaptureHint = 3.0f;
+					mouseCaptureHintText = getMouseCaptureHint();
+				}
+				updateMouseCapture();
+			} else if (const char* error = SDL_GetError(); *error) {
+				// (Without an error, the window didn't have the
+				// keyboard focus yet: the next click captures.)
+				printError("Could not capture mouse: ", error);
+			}
+			return true; // consume both halves of the activating click
+		}
+	}
+	return {};
+}
+
 bool ImGuiManager::signalEvent(const Event& event)
 {
 	if (const auto* evt = get_event_if<SdlEvent>(event)) {
@@ -400,7 +510,19 @@ bool ImGuiManager::signalEvent(const Event& event)
 			return false;
 		}
 		const SDL_Event& sdlEvent = evt->getSdlEvent();
+		updateMouseCapture();
+		bool mouseEvent = sdlEvent.type == one_of(SDL_EVENT_MOUSE_MOTION, SDL_EVENT_MOUSE_WHEEL,
+		                                        SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_EVENT_MOUSE_BUTTON_UP);
+		auto& input = reactor.getInputEventGenerator();
+		if (mouseEvent) {
+			auto windowId = sdlEvent.type == SDL_EVENT_MOUSE_MOTION ? sdlEvent.motion.windowID
+			              : sdlEvent.type == SDL_EVENT_MOUSE_WHEEL ? sdlEvent.wheel.windowID
+			                                                 : sdlEvent.button.windowID;
+			if (!WindowEvent::isMainWindow(windowId)) input.releaseMouse();
+			if (auto consume = handleMouseCapture(sdlEvent)) return *consume;
+		}
 		ImGui_ImplSDL3_ProcessEvent(&sdlEvent);
+		if (mouseEvent && input.isMouseCaptureMode()) return true;
 		if ((io.WantCaptureMouse &&
 		     sdlEvent.type == one_of(SDL_EVENT_MOUSE_MOTION, SDL_EVENT_MOUSE_WHEEL,
 		                             SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_EVENT_MOUSE_BUTTON_UP)) ||
@@ -441,6 +563,7 @@ bool ImGuiManager::signalEvent(const Event& event)
 			// (For now) this triggers the same behavior as BREAK: scroll debugger to PC
 			[[fallthrough]];
 		case BREAK:
+			reactor.getInputEventGenerator().releaseMouse();
 			debugger->signalBreak();
 			break;
 		case CONTINUE:
@@ -491,6 +614,7 @@ static std::vector<std::string> getSlots(MSXMotherBoard* motherBoard)
 
 void ImGuiManager::preNewFrame()
 {
+	updateMouseCaptureMode();
 	if (!loadIniFile.empty()) {
 		ImGui::LoadIniSettingsFromDisk(loadIniFile.c_str());
 		loadIniFile.clear();
@@ -536,6 +660,25 @@ void ImGuiManager::paintImGui(bool msxDisplayAreaFocused)
 			part->showMenu(motherBoard);
 		}
 	};
+	auto& input = reactor.getInputEventGenerator();
+	// A tool opened by keyboard may take focus during part->paint(). Use the
+	// current focus (not the display focus sampled at the start of the frame).
+	auto* focused = ImGui::GetCurrentContext()->NavWindow;
+	auto* displayWindow = ImGui::FindWindowByName("MSX Display Area");
+	bool toolFocused = focused && focused != displayWindow && !(focused->Flags & ImGuiWindowFlags_NoInputs);
+	if (input.isMouseCaptured() && (toolFocused || ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId))) {
+		input.releaseMouse();
+		updateMouseCapture();
+	}
+	bool active = !input.isMouseCaptured() &&
+		((!msxDisplayAreaFocused && (ImGui::IsWindowHovered(ImGuiHoveredFlags_AnyWindow) ||
+		                             ImGui::IsWindowFocused(ImGuiFocusedFlags_AnyWindow))) ||
+		 hoverMenuBar());
+	// Also update this state when the menu bar is undocked.
+	if (active != guiActive) {
+		guiActive = active;
+		reactor.getEventDistributor().distributeEvent(ImGuiActiveEvent(active));
+	}
 	if (mainMenuBarUndocked) {
 		im::Window("openMSX main menu", &mainMenuBarUndocked, ImGuiWindowFlags_MenuBar, [&]{
 			im::MenuBar([&]{
@@ -547,15 +690,6 @@ void ImGuiManager::paintImGui(bool msxDisplayAreaFocused)
 			});
 		});
 	} else {
-		bool imGuiActive = !msxDisplayAreaFocused &&
-		                  (ImGui::IsWindowHovered(ImGuiHoveredFlags_AnyWindow) ||
-		                   ImGui::IsWindowFocused(ImGuiHoveredFlags_AnyWindow));
-		bool active = imGuiActive || hoverMenuBar();
-		if (active != guiActive) {
-			guiActive = active;
-			auto& eventDistributor = reactor.getEventDistributor();
-			eventDistributor.distributeEvent(ImGuiActiveEvent(active));
-		}
 		menuAlpha = [&] {
 			if (!menuFade) return 1.0f;
 			auto target = active ? 1.0f : 0.0f;
@@ -601,6 +735,19 @@ void ImGuiManager::paintImGui(bool msxDisplayAreaFocused)
 	}
 
 	if (statusBarVisible) drawStatusBar(motherBoard);
+	if (input.isMouseCaptured() && mouseCaptureHint > 0.0f) {
+		mouseCaptureHint -= ImGui::GetIO().DeltaTime;
+		auto* viewport = ImGui::GetMainViewport();
+		ImGui::SetNextWindowPos(ImVec2(viewport->Pos.x + viewport->Size.x * 0.5f,
+		                            viewport->Pos.y + viewport->Size.y - 35.0f), ImGuiCond_Always, ImVec2(0.5f, 1.0f));
+		ImGui::SetNextWindowBgAlpha(0.8f);
+		im::Window("##mouse-capture-hint", nullptr,
+			ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
+			ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoNav |
+			ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoSavedSettings, [&] {
+				ImGui::TextUnformatted(mouseCaptureHintText);
+			});
+	}
 
 	// drag and drop  (move this to ImGuiMedia ?)
 	auto insert2 = [&](std::string_view displayName, const TclObject& cmd) {

@@ -84,6 +84,13 @@ public:
 	}
 
 	[[nodiscard]] const auto& getGlobalBindings() const { return cmdMap; }
+	/** The bindings of the given layer (empty if it has none). */
+	[[nodiscard]] const BindMap& getLayerBindings(std::string_view layer) const;
+
+	/** Activate the given input layer, see the 'activate_input_layer'
+	  * command. Activating a layer twice requires deactivating it twice. */
+	void activateLayer  (std::string layer, bool blocking);
+	void deactivateLayer(std::string_view layer);
 
 private:
 	struct LayerInfo {
@@ -99,9 +106,6 @@ private:
 	void bindLayer    (HotKeyInfo&& info, const std::string& layer);
 	void unbindLayer  (const Event& event, const std::string& layer);
 	void unbindFullLayer(const std::string& layer);
-	void activateLayer  (std::string layer, bool blocking);
-	void deactivateLayer(std::string_view layer);
-
 	bool executeEvent(const Event& event, EventDistributor::Priority priority);
 	void executeBinding(const Event& event, const HotKeyInfo& info);
 	void startRepeat  (const Event& event);

@@ -31,6 +31,11 @@ bind_default SHIFT+ALT+F10 "vdrive diskb -1"
 # MSX. By adding META, the combination will be so rarely used that we can
 # assume it's OK).
 bind_default -msx "mouse button2 down" type_clipboard
+
+# While the mouse is captured (see the 'auto_mouse_capture' setting), the
+# middle button releases it instead of pasting. Bindings in this input layer
+# are only active while the mouse is captured.
+bind -layer mouse_capture "mouse button2 down" escape_grab
 if {$tcl_platform(os) eq "Darwin"} { ;# Mac
 	bind_default -msx "keyb META+C" copy_screen_to_clipboard
 	bind_default -msx "keyb META+V" type_clipboard
