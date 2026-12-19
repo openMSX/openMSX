@@ -36,6 +36,7 @@
 #include "Reactor.hh"
 #include "RealTime.hh"
 #include "RenShaTurbo.hh"
+#include "RetroAchievements.hh"
 #include "ReverseManager.hh"
 #include "Schedulable.hh"
 #include "Scheduler.hh"
@@ -230,6 +231,7 @@ MSXMotherBoard::MSXMotherBoard(Reactor& reactor_)
 		reactor.getMixer(), *this,
 		reactor.getGlobalSettings()))
 	, midiRecorder(std::make_unique<MidiRecorder>(*this))
+	, retroAchievements(std::make_unique<RetroAchievements>(*this))
 	, videoSourceSetting(*msxCommandController)
 	, suppressMessagesSetting(*msxCommandController, "suppressmessages",
 		"Suppress info, warning and error messages for this machine. "
