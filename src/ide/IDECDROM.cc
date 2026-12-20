@@ -255,6 +255,22 @@ void IDECDROM::executePacketCommand(AlignedBuffer& packet)
 		senseKey = 0;
 		break;
 	}
+	case 0x25: { // READ CD-ROM CAPACITY Command
+		if (!file.is_open()) {
+			senseKey = 0x023A00; // not ready, medium not present
+			setError(0x02 << 4); // sense key in bits 7-4
+			break;
+		}
+		// address of the last block, and the block length
+		auto numBlocks = file.getSize() / 2048;
+		auto lastBlock = narrow<uint32_t>(std::max<size_t>(numBlocks, 1) - 1);
+		const int byteCount = 8;
+		startPacketReadTransfer(byteCount);
+		auto& buf = startShortReadTransfer(byteCount);
+		Endian::write_UA_B32(&buf[0], lastBlock);
+		Endian::write_UA_B32(&buf[4], 2048);
+		break;
+	}
 	case 0x43: { // READ TOC/PMA/ATIP Command
 		//bool msf = packet[1] & 2;
 		int format = packet[2] & 0x0F;
