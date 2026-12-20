@@ -401,10 +401,13 @@ bool ImGuiManager::signalEvent(const Event& event)
 		}
 		const SDL_Event& sdlEvent = evt->getSdlEvent();
 		if (openFile->isDialogOpen()) {
-			// Block input for both ImGui and the MSX. Still pass key/button
-			// releases to ImGui, so that nothing remains pressed. And pass
-			// mouse motion, so that ImGui knows where the mouse is when the
-			// dialog closes (e.g. when it disappears from under the mouse).
+			// Block keyboard and mouse input for both ImGui and the MSX.
+			// (Hotkeys that aren't bound with '-msx' are handled before this,
+			// so they still work. Joystick events don't pass through here.)
+			// Still pass key/button releases to ImGui, so that nothing remains
+			// pressed. And pass mouse motion, so that ImGui knows where the
+			// mouse is when the dialog closes (e.g. when it disappears from
+			// under the mouse).
 			switch (sdlEvent.type) {
 			case SDL_EVENT_KEY_DOWN:
 				if (sdlEvent.key.key == SDLK_ESCAPE) openFile->abandonDialog();
