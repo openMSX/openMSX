@@ -1,4 +1,4 @@
-C-BIOS 0.34
+C-BIOS 0.35
 ===========
 
 This software is a substitute BIOS which is can be used for running MSX
@@ -253,6 +253,12 @@ ver 0.34  2026-12-12(CET) "Disk Duck"
           * The interrupt routine raises BASIC's SPRITE, INTERVAL and
             STRIG traps
           * More BIOS fixes; see CHANGELOG.md for the full list
+ver 0.35  2026-12-20(CET) "spinning faster"
+          * The disk ROM is zerobas's cbios-disk-rom-7: MSX-DOS copies
+            files faster, with console, file and disk-error fixes
+          * The C-BIOS_Disk extension also starts on MSX2 machines with
+            their own BIOS
+          * MSX-DOS's prompts show a cursor while they wait for a key
 
 Special Thanks
 --------------

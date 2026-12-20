@@ -7,7 +7,7 @@
     <manufacturer>C-BIOS</manufacturer>
     <code>Disk</code>
     <release_year>2026</release_year>
-    <description>A disk drive cartridge with C-BIOS's disk ROM: MSX-DOS 1, and Disk BASIC on a machine with MSX BASIC.</description>
+    <description>A disk drive cartridge with C-BIOS's disk ROM, for machines without a disk drive.</description>
     <type>external disk drive</type>
   </info>
 
@@ -19,7 +19,7 @@
           <connectionstyle>National</connectionstyle>
           <drives>1</drives>
           <rom>
-            <sha1>d2e7c4ec699d3bbc7622525a768013c485482adf</sha1>
+            <sha1>5411945c63aa253782ec2e690bdc698a396034cb</sha1>
             <filename>cbios_disk.rom</filename>
           </rom>
         </WD2793>
