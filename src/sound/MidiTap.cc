@@ -89,7 +89,7 @@ struct MidiTap::OpllState final : ChipState {
 // -- the connector --
 
 MidiTap::TapConnector::TapConnector(PluggingController& pluggingController_, MidiTap& tap_)
-	: MidiOutConnector(pluggingController_, "midi-tap-out")
+	: MidiOutConnector(pluggingController_, "live-midi-out")
 	, tap(tap_)
 {
 }
@@ -118,8 +118,8 @@ void MidiTap::SyncStep::executeUntil(EmuTime time)
 MidiTap::MidiTap(MSXMotherBoard& motherBoard_)
 	: SoundChipTracker(motherBoard_)
 	, syncStep(motherBoard_.getScheduler())
-	, modeSetting(motherBoard_.getCommandController(), "midi_tap_mode",
-		"Output of the MIDI tap (connector midi-tap-out): 'raw' sends every "
+	, modeSetting(motherBoard_.getCommandController(), "live_midi_out_mode",
+		"Live MIDI output (connector live-midi-out): 'raw' sends every "
 		"note at once; 'clean' sends it 0.3 s late, without glitches and with "
 		"arpeggios as chords",
 		Mode::RAW,

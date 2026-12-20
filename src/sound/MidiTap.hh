@@ -17,7 +17,7 @@ namespace openmsx {
 class MSXMotherBoard;
 
 /** Sends the music of the sound chips of the machine to a MIDI out connector
-  * ("midi-tap-out"), in real time. The conversion is the same as the one of
+  * ("live-midi-out"), in real time. The conversion is the same as the one of
   * the MIDI export (see MidiRecorder), but without the processing that needs
   * to look ahead.
   *
@@ -28,7 +28,7 @@ class MSXMotherBoard;
   * in the order the chips are first used (channel 10 is for the drums); the
   * voices that do not fit in the 15 channels are not sent.
   *
-  * In the 'clean' mode (setting midi_tap_mode) the output is delayed by
+  * In the 'clean' mode (setting live_midi_out_mode) the output is delayed by
   * LIVE_LATENCY_TICKS, which lets it drop glitches and send arpeggios as
   * chords, as the export does.
   */
