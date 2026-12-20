@@ -39,9 +39,11 @@ public:
 
 	// While a dialog is open, the rest of the GUI and the MSX should not get
 	// (mouse/keyboard) input.
-	[[nodiscard]] bool isDialogOpen() const { return pending != nullptr; }
-	// Stop waiting for the open dialog, its result will be ignored.
-	void abandonDialog();
+	[[nodiscard]] bool isDialogOpen() const { return pending && !abandoned; }
+	// Stop waiting for the open dialog: the GUI and the MSX get input again.
+	// A file that is still selected in that dialog is used, unless another
+	// dialog was opened in the meantime.
+	void abandonDialog() { abandoned = true; }
 
 	[[nodiscard]] zstring_view iniName() const override { return "open file dialog"; }
 	void save(ImGuiTextBuffer& buf) override;
@@ -63,6 +65,7 @@ private:
 	std::string lastTitle;
 	std::function<void(const std::string&)> openFileCallback;
 	std::shared_ptr<Dialog> pending;
+	bool abandoned = false; // stopped waiting for 'pending'
 	Type pendingType = Type::OPEN_FILE;
 };
 
