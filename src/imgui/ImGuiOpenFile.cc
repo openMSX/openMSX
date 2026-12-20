@@ -167,12 +167,15 @@ void ImGuiOpenFile::common(Type type, const std::string& title, std::vector<File
                            zstring_view lastLocationHint)
 {
 	if (isDialogOpen()) return;
-#ifdef __APPLE__
-	// Without a "*" filter, the macOS save panel appends the extension itself
-	// (and then confirms overwriting the full name).
-	if (type == Type::OPEN_FILE) addAllFilesFilter(filters);
-#else
+#ifdef _WIN32
 	if (type != Type::OPEN_DIRECTORY) addAllFilesFilter(filters);
+#else
+	// Only Windows reports which filter was selected. Elsewhere a save dialog
+	// only offers its own filters, so the extension that paint() appends is
+	// that of the filter the user saw. And without a "*" filter, the macOS save
+	// panel appends the extension itself (and then confirms overwriting the
+	// full name).
+	if (type == Type::OPEN_FILE) addAllFilesFilter(filters);
 #endif
 
 	lastTitle = title;
