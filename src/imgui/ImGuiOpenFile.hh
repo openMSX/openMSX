@@ -67,6 +67,7 @@ private:
 	std::shared_ptr<Dialog> pending;
 	bool abandoned = false; // stopped waiting for 'pending'
 	Type pendingType = Type::OPEN_FILE;
+	uint32_t parentWindowId = 0; // SDL_WindowID
 };
 
 } // namespace openmsx
