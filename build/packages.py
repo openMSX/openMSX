@@ -124,11 +124,11 @@ class SDL3(DownloadablePackage):
 	downloadURL = 'https://www.libsdl.org/release'
 	niceName = 'SDL3'
 	sourceName = 'SDL3'
-	version = '3.4.18'
-	fileLength = 15651004
+	version = '3.4.22'
+	fileLength = 15668511
 	checksums = {
 		'sha256':
-			'9c75cf16330322c217dedd2e0609f1124f1b54b8633e763467b4684d0f4334a3',
+			'60311d7eb782ba4db8dcf29c01c25e04071973a464a31dd96016dcdbe3ec9427',
 		}
 
 class SDL3_ttf(DownloadablePackage):
