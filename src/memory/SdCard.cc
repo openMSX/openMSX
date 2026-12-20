@@ -10,6 +10,7 @@
 #include "narrow.hh"
 #include "unreachable.hh"
 
+#include <cstdio>
 #include <memory>
 
 // TODO:
@@ -240,6 +241,13 @@ void SdCard::executeCommand()
 	using enum Mode;
 	uint8_t command = cmdBuf[0] & 0x3F;
 	if (waitingForCmd0 && command != 0) return; // no response
+	bool appCmd = mode == APP_COMMAND;
+	if (appCmd) mode = COMMAND;
+	auto unsupported = [&] {
+		fprintf(stderr, "unsupported SD card command %s%d\n",
+		        appCmd ? "ACMD" : "CMD", command);
+		responseQueue.push_back(R1_ILLEGAL_COMMAND);
+	};
 	transferDelayCounter = 2;
 	switch (command) {
 	case 0:  // GO_IDLE_STATE
@@ -330,12 +338,23 @@ void SdCard::executeCommand()
 			currentByteInSector = -1; // wait for token
 		}
 		break;
+	case 23:
+		if (!appCmd) { // CMD23 is reserved in SPI mode
+			unsupported();
+			break;
+		}
+		// ACMD23 SET_WR_BLK_ERASE_COUNT: the number of blocks to pre-erase
+		// before the next multiple block write; only a hint, nothing to do.
+		responseQueue.push_back(R1_BUSY);
+		break;
 	case 41: // implementation of ACMD 41!!
 		 // SD_SEND_OP_COND
+		// TODO: only accept this after CMD55 (appCmd); CMD41 is reserved
+		// in SPI mode.
 		responseQueue.push_back(R1_BUSY);
 		break;
 	case 55: // APP_CMD
-		// TODO: go to ACMD mode, but not necessary now
+		mode = APP_COMMAND;
 		responseQueue.push_back(R1_IDLE);
 		break;
 	case 58: // READ_OCR
@@ -348,13 +367,14 @@ void SdCard::executeCommand()
 		break;
 
 	default:
-		responseQueue.push_back(R1_ILLEGAL_COMMAND);
+		unsupported();
 		break;
 	}
 }
 
 static constexpr auto modeInfo = std::to_array<enum_string<SdCard::Mode>>({
 	{ "COMMAND",     SdCard::Mode::COMMAND  },
+	{ "APP_COMMAND", SdCard::Mode::APP_COMMAND },
 	{ "READ",        SdCard::Mode::READ },
 	{ "MULTI_READ",  SdCard::Mode::MULTI_READ },
 	{ "WRITE",       SdCard::Mode::WRITE },

@@ -32,6 +32,7 @@ public:
 // private:
 	enum class Mode : uint8_t {
 		COMMAND,
+		APP_COMMAND, // after CMD55: the next command is an ACMD
 		READ,
 		MULTI_READ,
 		WRITE,
