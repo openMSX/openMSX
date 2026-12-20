@@ -181,6 +181,18 @@ void ImGuiOpenFile::common(Type type, const std::string& title, std::vector<File
 	lastTitle = title;
 	openFileCallback = callback;
 	pendingType = type;
+	// The dialog's parent is the (platform) window of the ImGui window that
+	// asked for it. When the dialog closes, the system activates its parent
+	// (on macOS the dialog is a sheet attached to it), so with the main window
+	// as parent, e.g. a media window outside it would end up behind it.
+	// A menu that sticks out of its window has its own platform window, which
+	// is gone once the menu closes; then use the window that opened the menu.
+	// (Only menus and popups have a ParentViewport, because we set
+	// ConfigViewportsNoDefaultParent.)
+	// (The SDL3 backend of ImGui stores the SDL_WindowID as PlatformHandle.)
+	const auto* viewport = ImGui::GetWindowViewport();
+	while (viewport->ParentViewport) viewport = viewport->ParentViewport;
+	parentWindowId = narrow<uint32_t>(reinterpret_cast<intptr_t>(viewport->PlatformHandle));
 	showDialog(std::move(filters), toDialogLocation(getStartPath(lastLocationHint)));
 }
 
@@ -203,8 +215,9 @@ void ImGuiOpenFile::showDialog(std::vector<FileFilter> filters, const std::strin
 	// Note: macOS probably doesn't show the title (the dialog is a sheet), and
 	// SDL has no property for the 'message' that could be shown instead.
 	SDL_SetStringProperty(props, SDL_PROP_FILE_DIALOG_TITLE_STRING, lastTitle.c_str());
-	SDL_SetPointerProperty(props, SDL_PROP_FILE_DIALOG_WINDOW_POINTER,
-	                       SDL_GetWindowFromID(WindowEvent::getMainWindowId()));
+	auto* parent = SDL_GetWindowFromID(parentWindowId); // may be closed by now
+	if (!parent) parent = SDL_GetWindowFromID(WindowEvent::getMainWindowId());
+	SDL_SetPointerProperty(props, SDL_PROP_FILE_DIALOG_WINDOW_POINTER, parent);
 	if (!location.empty()) {
 		SDL_SetStringProperty(props, SDL_PROP_FILE_DIALOG_LOCATION_STRING, location.c_str());
 	}
