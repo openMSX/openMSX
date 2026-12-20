@@ -1,0 +1,35 @@
+<?xml version="1.0" ?>
+<!DOCTYPE msxconfig SYSTEM 'msxconfig2.dtd'>
+<msxconfig>
+  <info>
+    <name>ATA-IDE (Nextor 3)</name>
+    <manufacturer>Sunrise</manufacturer>
+    <code/>
+    <release_year>1995</release_year>
+    <description>ATA-IDE interface with hard disk and Nextor 3 ROM.</description>
+    <type>external hard disk</type>
+  </info>
+  <devices>
+    <primary slot="any">
+      <secondary slot="any">
+        <SunriseIDE id="Sunrise IDE">
+          <mem base="0x0000" size="0x10000"/>
+          <rom>
+            <filename>Nextor-3.0.1.SunriseIDE.ROM</filename>
+            <sha1>7721aa8a6c2a2dc43d980cd8626d887906c067dd</sha1> <!-- 3.0.1 -->
+          </rom>
+          <master>
+            <type>IDEHD</type>
+            <filename>hd_master.dsk</filename>
+            <size>100</size>
+          </master>
+          <slave>
+            <type>IDEHD</type>
+            <filename>hd_slave.dsk</filename>
+            <size>100</size>
+          </slave>
+        </SunriseIDE>
+      </secondary>
+    </primary>
+  </devices>
+</msxconfig>

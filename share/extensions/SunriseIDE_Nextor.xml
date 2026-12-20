@@ -2,11 +2,11 @@
 <!DOCTYPE msxconfig SYSTEM 'msxconfig2.dtd'>
 <msxconfig>
   <info>
-    <name>Sunrise ATA-IDE</name>
+    <name>ATA-IDE (Nextor 2)</name>
     <manufacturer>Sunrise</manufacturer>
     <code/>
     <release_year>1995</release_year>
-    <description>ATA-IDE interface with hard disk and Nextor ROM.</description>
+    <description>ATA-IDE interface with hard disk and Nextor 2 ROM.</description>
     <type>external hard disk</type>
   </info>
   <devices>
@@ -15,7 +15,10 @@
         <SunriseIDE id="Sunrise IDE">
           <mem base="0x0000" size="0x10000"/>
           <rom>
-            <filename>Nextor-2.1.1.SunriseIDE.ROM</filename>
+            <filename>Nextor-2.1.4.SunriseIDE.ROM</filename>
+            <sha1>d03ea188cb0d6cfcb07a02fcc8ec01896a3a7fb7</sha1> <!-- 2.1.4 -->
+            <sha1>f7c1ba07590dd12e107b76decf48c957ef95c54d</sha1> <!-- 2.1.3 -->
+            <sha1>a879f4caefbcb1bfd6bf9409382fd2707f473bb1</sha1> <!-- 2.1.2 -->
             <sha1>dca824d7b0ddf25c6e87a8098e97ab7489725f57</sha1> <!-- 2.1.1 -->
             <sha1>d3a4375ff5f58cf59cc609dd41c90af285f033c2</sha1> <!-- 2.1.0 -->
             <sha1>61cba1680ac6cb448dc3e8c710a43f4e7ab49457</sha1> <!-- 2.0.1 -->
