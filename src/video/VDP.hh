@@ -79,7 +79,9 @@ public:
 	// Number of lines per frame.
 	static constexpr int PAL_LINES = 313;
 	static constexpr int NTSC_LINES = 262;
-	static constexpr int NUM_LINES_MAX = std::max(PAL_LINES, NTSC_LINES);
+	/** A field is longer than PAL_LINES when NT changes to 60 Hz after the
+	  * 60 Hz field end: the line counter then runs on to its wrap. */
+	static constexpr int NUM_LINES_MAX = 512;
 
 	explicit VDP(const DeviceConfig& config);
 	~VDP() override;
@@ -120,6 +122,22 @@ public:
 	  */
 	[[nodiscard]] bool hasWideFLostWindow() const {
 		return fLostWide;
+	}
+
+	/** Is this a Toshiba MSX1 VDP (T6950 or T7937A)? The VRAM access
+	  * timing was measured on a T6950; the T7937A was not measured and is
+	  * assumed to behave like the T6950.
+	  */
+	[[nodiscard]] bool hasToshibaVramTiming() const {
+		return isMSX1VDP() && (version & VM_TOSHIBA_PALETTE);
+	}
+
+	/** Is this a Texas Instruments TMS99xx? (Too fast VRAM writes were
+	  * measured on a TMS9928A; the Toshiba MSX1 VDPs have their own
+	  * rules.)
+	  */
+	[[nodiscard]] bool hasTexasWriteTiming() const {
+		return isMSX1VDP() && !hasToshibaVramTiming();
 	}
 
 	/** Is this a VDP only capable of PAL?
@@ -424,12 +442,14 @@ public:
 		return line;
 	}
 
-	/** Is PAL timing active?
-	  * This setting is fixed at start of frame.
-	  * @return True if PAL timing, false if NTSC timing.
+	/** Is this a PAL (50Hz) field, as far as where the picture goes in the
+	  * output is concerned? The VDP itself latches nothing for this: the
+	  * field's length follows NT (see 'linesPerFrame'), and the display
+	  * start takes NT at the line counter reset.
+	  * @return True for a field longer than an NTSC one.
 	  */
 	[[nodiscard]] bool isPalTiming() const {
-		return palTiming;
+		return linesPerFrame != NTSC_LINES;
 	}
 
 	/** Get interlace status.
@@ -612,7 +632,7 @@ public:
 	/** Gets the number of lines per frame.
 	  */
 	[[nodiscard]] int getLinesPerFrame() const {
-		return palTiming ? PAL_LINES : NTSC_LINES;
+		return linesPerFrame;
 	}
 
 	/** Gets the number of display lines per screen.
@@ -649,10 +669,26 @@ public:
 	}
 
 	/** This is a combination of the (horizontal) set adjust register and
-	  * the YJK-mode bit.
+	  * the YJK-mode bit: where the picture is.
 	  */
 	[[nodiscard]] int getHorizontalAdjust() const {
 		return horizontalAdjust;
+	}
+
+	/** The YJK part of getHorizontalAdjust(): a YJK picture comes this
+	  * many pixels later (4, or 0 when YJK is off).
+	  */
+	[[nodiscard]] int getYjkAdjust() const {
+		return (controlRegs[25] & 0x08) ? 4 : 0;
+	}
+
+	/** The (horizontal) set adjust register alone: where the VDP's timing
+	  * is (HR, FH, the line latch, the line counter reset). YJK delays the
+	  * pixels, but doesn't move the timing, see
+	  * doc/internal/vdp-status-race/yjk-timing.md.
+	  */
+	[[nodiscard]] int getTimingAdjust() const {
+		return horizontalAdjust - getYjkAdjust();
 	}
 
 	/** Gets the number of VDP clock ticks between start of line and the start
@@ -686,6 +722,13 @@ public:
 	[[nodiscard]] int getRightBorder() const {
 		return getLeftSprites()
 			+ (displayMode.isTextMode() ? 960 : 1024);
+	}
+
+	/** getRightBorder() without the YJK shift of the picture: where HR and
+	  * FH change, see getTimingAdjust().
+	  */
+	[[nodiscard]] int getTimingRightBorder() const {
+		return getRightBorder() - getYjkAdjust() * 4;
 	}
 
 	/** Gets the number of VDP clock ticks between start of line and the time
@@ -1031,7 +1074,7 @@ private:
 		  * ticks.
 		  */
 		static constexpr int HBLANK_LEN_GFX = 312;
-		return (ticksThisFrame + TICKS_PER_LINE - getRightBorder()) % TICKS_PER_LINE
+		return (ticksThisFrame + TICKS_PER_LINE - getTimingRightBorder()) % TICKS_PER_LINE
 		     < (displayMode.isTextMode() ? HBLANK_LEN_TXT : HBLANK_LEN_GFX);
 	}
 
@@ -1396,12 +1439,19 @@ private:
 	  * earlier. See isSlotTableDisplayEnabled(). */
 	bool isSlotTableDisplayArea;
 
-	/** Is PAL timing active? False means NTSC timing.
-	  * This value is updated at the start of every frame,
-	  * to avoid problems with mid-screen PAL/NTSC switching.
-	  * @see isPalTiming.
+	/** The number of lines of this frame: usually 262 (NTSC_LINES) or 313
+	  * (PAL_LINES), exceptionally 512 (NUM_LINES_MAX).
+	  *
+	  * The VDP compares its line counter once per line with the last line
+	  * of a field of the rate that NT (R#9 bit 1) selects at that moment.
+	  * On a match the field ends. So the value is set from NT at the start
+	  * of the frame, and an NT write during the frame changes it (see
+	  * changeRegister()). When NT changes to 60Hz after line 262 the
+	  * compare comes too late: the 9-bit counter runs on to its wrap and
+	  * the field gets 512 lines.
+	  * See doc/internal/vdp-status-race/nt-field.md.
 	  */
-	bool palTiming;
+	int linesPerFrame;
 
 	/** Is interlace active?
 	  * @see isInterlaced.
@@ -1470,6 +1520,38 @@ private:
 	uint8_t cpuVramReqData;
 	bool pendingCpuAccess; // always equal to syncCpuVramAccess.isPending()
 
+	/** Texas TMS99x8 only, see scheduleTMS99x8VramAccess().
+	  * - The VRAM pointer increments that are still owed by write requests
+	  *   that overwrote a waiting write.
+	  * - When and where the last CPU write reached VRAM (address -1: none
+	  *   since the last request).
+	  */
+	int tmsOwedIncrements = 0;
+	EmuTime tmsLastWriteTime = EmuTime::zero();
+	EmuTime tmsPendingSlot = EmuTime::zero();
+	int tmsLastWriteAddr = -1;
+
+	/** Toshiba MSX1 VDPs only, see scheduleTMS99x8VramAccess(): the waiting
+	  * write is an 'empty' access, only the VRAM pointer advances. */
+	bool tmsEmptyAccess = false;
+
+	/** A write that arrives less than this number of VDP ticks (2 TMS
+	  * cycles) after the previous write went to VRAM still changes that
+	  * byte. */
+	static constexpr unsigned TMS_LATE_WRITE_WINDOW = 8;
+
+	/** Texas chips, reads: extra delay (in VDP ticks) before a read
+	  * request looks for a slot, and how long before its slot a waiting
+	  * read can no longer be replaced. Fitted, see
+	  * doc/internal/tms99x8-too-fast-writes/README.md. */
+	static constexpr unsigned TMS_READ_EXTRA_DELAY = 9;
+	static constexpr unsigned TMS_READ_COMMIT_WINDOW = 20;
+
+	/** Toshiba MSX1 VDPs (measured on a T6950): a write request must arrive this number of VDP ticks
+	  * before a slot to use it, and an access lasts this long. */
+	static constexpr unsigned T6950_SETUP_TIME = 17;
+	static constexpr unsigned T6950_ACCESS_TIME = 10;
+
 	/** The slot granted to the most recently accepted CPU-VRAM request, and
 	  * its class. It stays valid after that access has taken place, because
 	  * the V9938 has only one request buffer and the next request has to
@@ -1528,7 +1610,7 @@ private:
 	MSXCPU& cpu;
 	const uint8_t fixedVDPIOdelayCycles;
 };
-SERIALIZE_CLASS_VERSION(VDP, 15);
+SERIALIZE_CLASS_VERSION(VDP, 17);
 
 } // namespace openmsx
 

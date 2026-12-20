@@ -302,9 +302,8 @@ void ImGuiReverseBar::paint(MSXMotherBoard* motherBoard)
 
 			for (double s : reverseManager.getSnapshotTimes()) {
 				float x = narrow_cast<float>((s - b) * recipLength) * innerSize.x;
-				drawList->AddLine(gl::vec2(innerTopLeft.x + x, innerTopLeft.y),
-				                  gl::vec2(innerTopLeft.x + x, innerBottomRight.y),
-				                  color(gl::vec4(0.25f, 0.25f, 0.25f, 1.00f)));
+				drawList->AddLineV(innerTopLeft.x + x, innerTopLeft.y, innerBottomRight.y,
+				                   color(gl::vec4(0.25f, 0.25f, 0.25f, 1.00f)));
 			}
 
 			static constexpr std::array barColors = {

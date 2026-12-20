@@ -460,9 +460,9 @@ void DebuggableEditor::drawContents(const Sizes& s, Debuggable& debuggable, unsi
 	auto* drawList = ImGui::GetWindowDrawList();
 	ImVec2 windowPos = ImGui::GetWindowPos();
 	if (showAscii) {
-		drawList->AddLine(ImVec2(windowPos.x + s.posAsciiStart - s.glyphWidth, windowPos.y),
-		                  ImVec2(windowPos.x + s.posAsciiStart - s.glyphWidth, windowPos.y + 9999),
-		                  ImGui::GetColorU32(ImGuiCol_Border));
+		drawList->AddLineV(windowPos.x + s.posAsciiStart - s.glyphWidth,
+		                   windowPos.y, windowPos.y + 9999,
+		                   ImGui::GetColorU32(ImGuiCol_Border));
 	}
 
 	auto handleInput = [&](unsigned addr, int width, auto formatData, auto parseData, int extraFlags = 0) {

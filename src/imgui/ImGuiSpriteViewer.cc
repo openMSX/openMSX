@@ -64,6 +64,7 @@ static void renderSpriteAttrib(const VramTable& att, int sprite, int mode, int s
 		return ImGui::ColorConvertU32ToFloat4(palette[color]);
 	};
 
+	im::ScopedTextureParams texParams; // nearest
 	if (mode == 1) {
 		auto attrib = att[addr + 3];
 		auto color = attrib & 0x0f;
@@ -241,6 +242,7 @@ void ImGuiSpriteViewer::paint(MSXMotherBoard* motherBoard)
 		im::TreeNode("Sprite patterns", ImGuiTreeNodeFlags_DefaultOpen, [&]{
 			auto fullSize = gl::vec2(256, 64) * float(zm);
 			im::Child("##pattern", {0, childHeightWithScrollbar(fullSize.y)}, 0, ImGuiWindowFlags_HorizontalScrollbar, [&]{
+				im::ScopedTextureParams texParams; // textures use their own (nearest / repeat) parameters
 				auto pos1 = ImGui::GetCursorPos();
 				gl::vec2 scrnPos = ImGui::GetCursorScreenPos();
 				ImGui::Image(patternTex.getImGui(), fullSize);
@@ -286,6 +288,7 @@ void ImGuiSpriteViewer::paint(MSXMotherBoard* motherBoard)
 			auto hoverY = 3.0f * (ImGui::GetTextLineHeight() - 1.0f)
 			            + float(3 * zm) * float(size);
 			im::Child("##attrib", {0, childHeightWithScrollbar(std::max(fullSize.y, hoverY))}, 0, ImGuiWindowFlags_HorizontalScrollbar, [&]{
+				im::ScopedTextureParams texParams; // textures use their own (nearest / repeat) parameters
 				if (mode == 0) {
 					ImGui::TextUnformatted("No sprites in this screen mode"sv);
 				} else {
@@ -530,6 +533,7 @@ void ImGuiSpriteViewer::paint(MSXMotherBoard* motherBoard)
 
 			auto fullSize = float(zm) * gl::vec2(256, float(lines));
 			im::Child("##screen", {0.0f, childHeightWithScrollbar(fullSize.y)}, 0, ImGuiWindowFlags_HorizontalScrollbar, [&]{
+				im::ScopedTextureParams texParams; // textures use their own (nearest / repeat) parameters
 				auto* drawList = ImGui::GetWindowDrawList();
 				gl::vec2 scrnPos = ImGui::GetCursorScreenPos();
 

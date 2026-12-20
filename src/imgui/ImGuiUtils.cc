@@ -369,12 +369,14 @@ void updateCheckerBoardTexture(gl::Texture& tex, uint32_t color1, uint32_t color
 void drawCheckerBoard(const gl::Texture& tex, gl::vec2 size, int checkerBoardSize)
 {
 	if (checkerBoardSize == 0) return;
+	im::ScopedTextureParams texParams; // nearest, repeat
 	ImGui::Image(tex.getImGui(), size, {}, size / (4.0f * float(checkerBoardSize)));
 }
 
 void imageWithGrid(const gl::Texture& tex, gl::vec2 size, gl::vec2 uv1, gl::vec2 uv2,
                    const gl::Texture* gridTex, gl::vec2 gridCells)
 {
+	im::ScopedTextureParams texParams; // nearest, repeat
 	auto pos = ImGui::GetCursorPos();
 	ImGui::Image(tex.getImGui(), size, uv1, uv2);
 	if (gridTex) {
@@ -387,11 +389,13 @@ void addCrosshair(ImDrawList* drawList, gl::vec2 center, gl::vec2 halfSize, ImU3
 {
 	auto zm1 = 1.5f * halfSize;
 	auto zm3 = 3.5f * halfSize;
-	drawList->AddRect(center - halfSize, center + halfSize, color, 0.0f, thickness);
-	drawList->AddLine(center - gl::vec2{zm1.x, 0.0f}, center - gl::vec2{zm3.x, 0.0f}, color, thickness);
-	drawList->AddLine(center + gl::vec2{zm1.x, 0.0f}, center + gl::vec2{zm3.x, 0.0f}, color, thickness);
-	drawList->AddLine(center - gl::vec2{0.0f, zm1.y}, center - gl::vec2{0.0f, zm3.y}, color, thickness);
-	drawList->AddLine(center + gl::vec2{0.0f, zm1.y}, center + gl::vec2{0.0f, zm3.y}, color, thickness);
+	// Stroke centered on the given coordinates (the default is 'inside').
+	auto flags = ImDrawFlags_StrokeCenterBiased;
+	drawList->AddRect(center - halfSize, center + halfSize, color, 0.0f, thickness, flags);
+	drawList->AddLineH(center.x - zm3.x, center.x - zm1.x, center.y, color, thickness, flags);
+	drawList->AddLineH(center.x + zm1.x, center.x + zm3.x, center.y, color, thickness, flags);
+	drawList->AddLineV(center.x, center.y - zm3.y, center.y - zm1.y, color, thickness, flags);
+	drawList->AddLineV(center.x, center.y + zm1.y, center.y + zm3.y, color, thickness, flags);
 }
 
 TemporaryString getShortCutForCommand(const HotKey& hotkey, std::string_view command)

@@ -3,6 +3,7 @@
 
 #include "ImGuiPart.hh"
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -22,10 +23,13 @@ public:
 	bool show = false;
 
 private:
-	// The labels of the keys are calculated once per machine (they come
-	// from its unicodemap, which doesn't change during its lifetime).
+	// The labels of the keys, in the order of the key table. They come from
+	// the unicodemap of the machine, so are only recalculated for another
+	// machine, or (for 'modLabels') when other modifiers are active.
 	std::string labelsMachineID;
-	std::vector<std::string> labels; // in the order of the key table
+	uint8_t labelsModifiers = 0;
+	std::vector<std::string> labels; // without modifiers
+	std::vector<std::string> modLabels; // with 'labelsModifiers'
 
 	static constexpr auto persistentElements = std::tuple{
 		PersistentElement{"show", &ImGuiKeyboard::show}

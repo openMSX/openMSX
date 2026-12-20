@@ -114,6 +114,19 @@ static constexpr std::array<int16_t, 19 + 8> slotsMsx1Gfx12 = {
 	1368+124, 1368+132, 1368+140,
 };
 
+// Toshiba T6950 (also used for the T7937A), graphic mode 1 and 2. Measured on a Sony HB-20P, see
+//    doc/internal/t6950-vram-timing/README.md
+// 14 slots per line: 10 slots 20.6 Z80 cycles apart, then 4 more after 6.7,
+// 6.9, 14.2 and 3.9 cycles, and 12.9 cycles until the first one of the next
+// line. Unlike the Texas chips there are no extra slots in the border. Only
+// the distances were measured: the position of the first slot in the line is
+// taken from the Texas table.
+static constexpr std::array<int16_t, 14 + 4> slotsT6950Gfx12 = {
+	  16,   93,  217,  340,  463,  587,  710,  833,  956, 1072,
+	1195, 1235, 1276, 1361,
+	1368+ 16, 1368+ 93, 1368+217, 1368+340,
+};
+
 // MSX1 graphic mode 3 (aka screen 3).
 static constexpr std::array<int16_t, 51 + 8> slotsMsx1Gfx3 = {
 	   4,   12,   20,   28,  116,  124,  132,  140,  220,  228,
@@ -316,6 +329,7 @@ static constexpr CycleTable tabChar         {false, slotsChar,        Timing{.la
 static constexpr CycleTable tabText         {false, slotsText};
 static constexpr CycleTable tabScreenOff    {false, slotsScreenOff,  Timing{.pad = {{{1334, 2}, {1344, 2}}}, .extra = 0}};
 static constexpr CycleTable tabMsx1Gfx12    {true,  slotsMsx1Gfx12};
+static constexpr CycleTable tabT6950Gfx12   {true,  slotsT6950Gfx12};
 static constexpr CycleTable tabMsx1Gfx3     {true,  slotsMsx1Gfx3};
 static constexpr CycleTable tabMsx1Text     {true,  slotsMsx1Text};
 static constexpr CycleTable tabMsx1ScreenOff{true,  slotsMsx1ScreenOff};
@@ -338,7 +352,8 @@ static constexpr AccessTable tabBroken{};
 		if (!enabled) return tabMsx1ScreenOff;
 		return text ? tabMsx1Text
 		            : (gfx3 ? tabMsx1Gfx3
-		                    : tabMsx1Gfx12);
+		                    : (vdp.hasToshibaVramTiming() ? tabT6950Gfx12
+		                                          : tabMsx1Gfx12));
 		// TODO undocumented modes
 	} else {
 		if (bitmap) {

@@ -18,11 +18,7 @@
 
 namespace openmsx {
 
-#ifdef _WIN32
-static constexpr int defaultSamples = 2048;
-#else
-static constexpr int defaultSamples = 1024;
-#endif
+static constexpr int defaultSamples = 512;
 
 static EnumSetting<Mixer::SoundDriverType>::Map getSoundDriverMap()
 {

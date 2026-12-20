@@ -192,6 +192,7 @@ void ImGuiV9990Sprites::paint(MSXMotherBoard* motherBoard)
 		}
 		const gl::Texture* gridOverlay = grid ? &gridTex : nullptr;
 		auto drawPreview = [&](const gl::Texture& tex, gl::vec2 uv1, gl::vec2 uv2) {
+			im::ScopedTextureParams texParams; // nearest, repeat
 			auto pos = ImGui::GetCursorPos();
 			drawCheckerBoard(checkerTex, previewSize, checkerBoardSize);
 			ImGui::SetCursorPos(pos);
@@ -224,6 +225,7 @@ void ImGuiV9990Sprites::paint(MSXMotherBoard* motherBoard)
 			auto patChars = gl::vec2{float(patsPerRow), float(patRows)};
 			auto fullSize = patChars * zoomSprSize;
 			im::Child("##pattern", {0, childHeightWithScrollbar(fullSize.y)}, 0, ImGuiWindowFlags_HorizontalScrollbar, [&]{
+				im::ScopedTextureParams texParams; // textures use their own (nearest / repeat) parameters
 				auto pos1 = ImGui::GetCursorPos();
 				gl::vec2 scrnPos = ImGui::GetCursorScreenPos();
 				drawCheckerBoard(checkerTex, fullSize, checkerBoardSize);
@@ -282,6 +284,7 @@ void ImGuiV9990Sprites::paint(MSXMotherBoard* motherBoard)
 			auto sprChars = gl::vec2{float(COLUMNS), float(ROWS)};
 			auto fullSize = sprChars * zoomSprSize;
 			im::Child("##attrib", {0, childHeightWithScrollbar(fullSize.y)}, 0, ImGuiWindowFlags_HorizontalScrollbar, [&]{
+				im::ScopedTextureParams texParams; // textures use their own (nearest / repeat) parameters
 				auto pos1 = ImGui::GetCursorPos();
 				gl::vec2 scrnPos = ImGui::GetCursorScreenPos();
 				drawCheckerBoard(checkerTex, fullSize, checkerBoardSize);
@@ -385,6 +388,7 @@ void ImGuiV9990Sprites::paint(MSXMotherBoard* motherBoard)
 
 			auto fullSize = zm * gl::vec2{float(width), float(visibleLines)};
 			im::Child("##screen", {0.0f, childHeightWithScrollbar(fullSize.y)}, 0, ImGuiWindowFlags_HorizontalScrollbar, [&]{
+				im::ScopedTextureParams texParams; // textures use their own (nearest / repeat) parameters
 				auto* drawList = ImGui::GetWindowDrawList();
 				gl::vec2 scrnPos = ImGui::GetCursorScreenPos();
 				auto topLeft = ImGui::GetCursorPos();

@@ -338,10 +338,10 @@ void VDP::resetInit()
 	// are loaded with these values at power on.
 	controlRegs[21] = 0x3B;
 	controlRegs[22] = 0x05;
-	// Note: frameStart is the actual place palTiming is written, but it
+	// Note: frameStart is the actual place linesPerFrame is set, but it
 	//       can be read before frameStart is called.
 	//       TODO: Clean up initialisation sequence.
-	palTiming = true; // controlRegs[9] & 0x02;
+	linesPerFrame = PAL_LINES;
 	displayMode.reset();
 	vramPointer = 0;
 	cpuVramData = 0;
@@ -426,6 +426,9 @@ void VDP::reset(EmuTime time)
 	previousCpuSlot = EmuTime::zero();
 	previousCpuSlotIsLate = false;
 	secondCpuSlot = EmuTime::infinity();
+	tmsOwedIncrements = 0;
+	tmsLastWriteAddr = -1;
+	tmsEmptyAccess = false;
 
 	// Reset subsystems.
 	cmdEngine->sync(time);
@@ -544,27 +547,27 @@ void VDP::execHScan(EmuTime time)
 
 void VDP::execHorAdjust(EmuTime time)
 {
-	int newHorAdjust = (controlRegs[18] & 0x0F) ^ 0x07;
-	if (controlRegs[25] & 0x08) {
-		newHorAdjust += 4;
-	}
+	int newHorAdjust = ((controlRegs[18] & 0x0F) ^ 0x07) + getYjkAdjust();
 	renderer->updateHorizontalAdjust(newHorAdjust, time);
 	horizontalAdjust = newHorAdjust;
+	// FH moves with the adjust, as HR does.
+	scheduleHScan(time);
 }
 
 int VDP::getScrollBurstTicks(EmuTime time) const
 {
 	// The new value is used from the first 8-pixel group that starts at
-	// least LEAD ticks after the write (the burst for that group is fetched
-	// ahead of the beam).
-	static constexpr int LEAD = 16;
+	// least "lead" ticks after the write (the burst for that group is fetched
+	// ahead of the beam). YJK delays the pixels by 4 more, not the fetch,
+	// so there the group comes that much later after the write.
+	int lead = 16 + getYjkAdjust() * 4;
 	static constexpr int GROUP = 8 * 4; // 8 pixels of 4 ticks
 	if (!isDisplayEnabled() || !getDisplayMode().isBitmapMode()) return -1;
 	int ticks = getTicksThisFrame(time);
 	int lineStart = ticks - ticks % TICKS_PER_LINE;
 	int x = ticks - lineStart - getLeftSprites(); // ticks into display
-	if (x + LEAD <= 0) return -1;
-	return lineStart + getLeftSprites() + (x + LEAD + GROUP - 1) / GROUP * GROUP;
+	if (x + lead <= 0) return -1;
+	return lineStart + getLeftSprites() + (x + lead + GROUP - 1) / GROUP * GROUP;
 }
 
 void VDP::execSetMode(EmuTime time)
@@ -630,7 +633,7 @@ void VDP::scheduleLineCountReset(EmuTime time)
 	// The reset happens at the start of the processing of the line, see
 	// syncAtNextLine().
 	int ticks = (8 + getVerticalAdjust()) * TICKS_PER_LINE
-	          + 144 + (horizontalAdjust - 7) * 4;
+	          + 144 + (getTimingAdjust() - 7) * 4;
 	EmuTime resetTime = frameStartTime + ticks;
 	if (resetTime <= time) {
 		// Moved behind us by an adjust change. If a reset is still
@@ -738,7 +741,7 @@ void VDP::scheduleHScan(EmuTime time)
 	// or after the next reset, the counter never gets there.
 	horizontalScanOffset = displayStart - (100 + 102)
 		+ ((controlRegs[19] - controlRegs[23]) & 0xFF) * TICKS_PER_LINE
-		+ getRightBorder();
+		+ getTimingRightBorder();
 	if (horizontalScanOffset < 0) {
 		// Before this frame, so already behind us. (Possible while the
 		// counter is still the previous frame's.)
@@ -778,11 +781,13 @@ void VDP::frameStart(EmuTime time)
 	// but for now this is accurate enough.
 	statusReg2 ^= 0x02;
 
-	// Settings which are fixed at start of frame.
+	// The new field's length as NT selects now; an NT write later in the
+	// field can still change it (see changeRegister()).
+	linesPerFrame = (controlRegs[9] & 0x02) ? PAL_LINES : NTSC_LINES;
+
 	// Not sure this is how real MSX does it, but close enough for now.
 	// TODO: Interlace is effectuated in border height, according to
 	//       the data book. Exactly when is the fixation point?
-	palTiming = (controlRegs[9] & 0x02) != 0;
 	interlaced = !isFastBlinkEnabled() && ((controlRegs[9] & 0x08) != 0);
 
 	// Blinking.
@@ -833,7 +838,7 @@ void VDP::frameStart(EmuTime time)
 		<< ", frameEnd = " << (frameStartTime + getTicksPerFrame())
 		<< ", hscan = " << hScanSyncTime
 		<< ", displayStart = " << displayStart
-		<< ", timing: " << (palTiming ? "PAL"sv : "NTSC"sv)
+		<< ", timing: " << (isPalTiming() ? "PAL"sv : "NTSC"sv)
 		<< "\n";
 	*/
 }
@@ -1017,6 +1022,31 @@ void VDP::scheduleTMS99x8VramAccess(bool isRead, EmuTime time)
 		if (!allowTooFastAccess) {
 			// The old request has been overwritten by the new request!
 			tooFastCallback.execute();
+			// Measured on a Toshiba HX-21 (Texas TMS9928A), see
+			//    doc/internal/tms99x8-too-fast-writes/README.md
+			// The waiting write is done with the new data, but the VRAM
+			// pointer still advances for both: one byte is wrong, the
+			// next address is left unwritten, and all later bytes are
+			// in place. (The Toshiba chips behave differently, see
+			// below.)
+			// Reads, measured on a Toshiba HX-10D (see the same
+			// README): when the waiting read is about to get its slot
+			// it is still done, one address further, and the pointer
+			// advances for both: the CPU gets one byte twice and
+			// misses one. Earlier than that the new read simply
+			// replaces the waiting one, and all later bytes arrive one
+			// read late.
+			if (hasTexasWriteTiming() && (isRead == cpuVramReqIsRead)) {
+				if (!isRead ||
+				    (time <= tmsPendingSlot &&
+				     VDPClock(time).getTicksTill(tmsPendingSlot) < TMS_READ_COMMIT_WINDOW)) {
+					++tmsOwedIncrements;
+				}
+			}
+			// On the Toshiba T6950 (see below) the new request simply
+			// replaces the waiting one. A waiting 'empty' access becomes
+			// a normal one.
+			tmsEmptyAccess = false;
 			cpuVramReqIsRead = isRead;
 			cpuVramReqData = cpuVramData;
 			return;
@@ -1051,11 +1081,68 @@ void VDP::scheduleTMS99x8VramAccess(bool isRead, EmuTime time)
 	// investigation. (Just guessing) possibly there are
 	// other variables that influence the exact timing (7
 	// vs 8 cycles).
+	//
+	// Update 2: on the HX-21 a second pattern shows up as often as the
+	// one above: one byte is wrong (it holds the next value) and nothing
+	// is left unwritten. So a write that arrives shortly after the
+	// previous one went to VRAM still changes that byte, and is then done
+	// normally at the next address. The length of this window was fitted
+	// to the number of wrong bytes per 1024 writes on the real machine,
+	// see doc/internal/tms99x8-too-fast-writes/README.md.
+	if (hasTexasWriteTiming() && !isRead && !allowTooFastAccess &&
+	    (tmsLastWriteAddr >= 0) && (tmsLastWriteTime <= time) &&
+	    (VDPClock(tmsLastWriteTime).getTicksTill(time) < TMS_LATE_WRITE_WINDOW)) {
+		tooFastCallback.execute();
+		vram->cpuWrite(tmsLastWriteAddr, cpuVramData, time);
+	}
+
+	// Update 3: Toshiba T6950, measured on a Sony HB-20P with isolated
+	// pairs of writes that can be placed inside the line, see
+	//    doc/internal/t6950-vram-timing/README.md
+	// The chip has its own slots (see slotsT6950Gfx12) and three rules:
+	//  1. A request must arrive T6950_SETUP_TIME ticks before a slot to
+	//     use it.
+	//  2. A request that arrives while the previous one is still waiting
+	//     replaces it (see above).
+	//  3. An access lasts T6950_ACCESS_TIME ticks. A write that arrives
+	//     in that time puts its data in the address being accessed, and
+	//     its own access, at the next slot, is 'empty': the pointer
+	//     advances but nothing is stored. An empty access is an access
+	//     too.
+	// These rules are for writes. Reads were measured too (vramtest5):
+	// they fail at 18 and 23 T-states and not from 25 T-states on, which
+	// is what the code below already gives, so reads are not changed.
+	// The T7937A was not measured and is assumed to behave like the
+	// T6950.
+	if (hasToshibaVramTiming() && !isRead && !allowTooFastAccess) {
+		if ((tmsLastWriteAddr >= 0) && (tmsLastWriteTime <= time) &&
+		    (VDPClock(tmsLastWriteTime).getTicksTill(time) < T6950_ACCESS_TIME)) {
+			tooFastCallback.execute();
+			vram->cpuWrite(tmsLastWriteAddr, cpuVramData, time);
+			tmsEmptyAccess = true;
+		}
+		tmsLastWriteAddr = -1;
+		cpuVramReqIsRead = false;
+		cpuVramReqData = cpuVramData;
+		pendingCpuAccess = true;
+		syncCpuVramAccess.setSyncPoint(getAccessSlot(
+			time + VDPClock::duration(T6950_SETUP_TIME),
+			VDPAccessSlots::Delta::D0));
+		return;
+	}
+	tmsLastWriteAddr = -1;
+
 	cpuVramReqIsRead = isRead;
 	cpuVramReqData = cpuVramData;
 	pendingCpuAccess = true;
-	syncCpuVramAccess.setSyncPoint(
-		getAccessSlot(time, VDPAccessSlots::Delta::CPU_28));
+	// Update 4: reads on the Texas chips still fail at 25 T-states (3% of
+	// them) and not at 26. This needs a slightly longer delay than for
+	// writes, fitted to the number of wrong bytes on the real machine.
+	if (isRead && hasTexasWriteTiming() && !allowTooFastAccess) {
+		time += VDPClock::duration(TMS_READ_EXTRA_DELAY);
+	}
+	tmsPendingSlot = getAccessSlot(time, VDPAccessSlots::Delta::CPU_28);
+	syncCpuVramAccess.setSyncPoint(tmsPendingSlot);
 }
 
 void VDP::scheduleV99x8VramAccess(bool isRead, EmuTime time)
@@ -1070,10 +1157,23 @@ void VDP::scheduleV99x8VramAccess(bool isRead, EmuTime time)
 
 	if (cpuRequestIsTooEarly(request)) [[unlikely]] {
 		if (!allowTooFastAccess) {
-			// The VDP has nowhere to put this request, so nothing at all
-			// happens for it: no VRAM access, and the VRAM pointer does
-			// not advance.
+			// The VDP has nowhere to put this request: there is no VRAM
+			// access for it, and the VRAM pointer does not advance. But
+			// the VDP has a single data register, which every write to
+			// the data port loads. So the write that is still waiting
+			// for its slot now stores this byte instead of its own:
+			// writing AAh and then 55h too quickly leaves one byte, 55h.
+			// See doc/internal/vdp-vram-timing/cpu-write-pairs/README.md.
 			tooFastCallback.execute();
+			if (!isRead && pendingCpuAccess) {
+				if (secondCpuSlot != EmuTime::infinity()) {
+					if (!secondCpuVramReqIsRead) {
+						secondCpuVramReqData = cpuVramData;
+					}
+				} else if (!cpuVramReqIsRead) {
+					cpuVramReqData = cpuVramData;
+				}
+			}
 			return;
 		}
 		// In 'ignore' mode no access may be lost, so free the buffer by
@@ -1193,7 +1293,10 @@ void VDP::flushCpuVramAccesses(EmuTime time)
 
 void VDP::executeCpuVramAccess(EmuTime time)
 {
-	int addr = (controlRegs[14] << 14) | vramPointer;
+	// 'tmsOwedIncrements' is only non-zero on the Texas MSX1 VDPs: a read
+	// that absorbed a second one is done one address further.
+	int addr = (controlRegs[14] << 14) |
+	           ((vramPointer + (cpuVramReqIsRead ? tmsOwedIncrements : 0)) & 0x3FFF);
 	if (displayMode.isPlanar()) {
 		// note: also extended VRAM is interleaved,
 		//       because there is only 64kB it's interleaved
@@ -1215,7 +1318,15 @@ void VDP::executeCpuVramAccess(EmuTime time)
 		if (cpuVramReqIsRead) {
 			cpuVramData = vram->cpuRead(addr, time);
 		} else {
-			vram->cpuWrite(addr, cpuVramReqData, time);
+			if (tmsEmptyAccess) [[unlikely]] {
+				tmsEmptyAccess = false;
+			} else {
+				vram->cpuWrite(addr, cpuVramReqData, time);
+			}
+			if (isMSX1VDP()) {
+				tmsLastWriteTime = time;
+				tmsLastWriteAddr = addr;
+			}
 		}
 	} else {
 		if (cpuVramReqIsRead) {
@@ -1225,7 +1336,8 @@ void VDP::executeCpuVramAccess(EmuTime time)
 		}
 	}
 
-	vramPointer = (vramPointer + 1) & 0x3FFF;
+	vramPointer = (vramPointer + 1 + tmsOwedIncrements) & 0x3FFF;
+	tmsOwedIncrements = 0;
 	if (vramPointer == 0 && displayMode.isV9938Mode()) {
 		// In MSX2 video modes, pointer range is 128K.
 		controlRegs[14] = (controlRegs[14] + 1) & 0x07;
@@ -1256,16 +1368,25 @@ uint8_t VDP::peekStatusReg(uint8_t reg, EmuTime time) const
 			return statusReg1 | (irqHorizontal.getState() ? 1:0);
 		} else { // line int disabled
 			// FH goes up at the start of the right border of IL and
-			// goes down at the start of the next left border.
+			// goes down at the start of the next left border. That
+			// is: in the text modes. In the other modes it goes up
+			// FH_LEAD cycles before the right border (before HR),
+			// and the window is FH_SHORTEN cycles shorter. Measured
+			// on a V9958 by reading S#1 and S#2 at every Z80 cycle
+			// of the line, see doc/internal/vdp-status-race/fh-window.md.
 			// TODO: Precalc matchLength?
+			static constexpr int FH_LEAD = 28;
+			static constexpr int FH_SHORTEN = 5;
+			bool text = displayMode.isTextMode();
 			int afterMatch =
-			       getTicksThisFrame(time) - horizontalScanOffset;
+			       getTicksThisFrame(time) - horizontalScanOffset
+			       + (text ? 0 : FH_LEAD);
 			if (afterMatch < 0) {
 				afterMatch += getTicksPerFrame();
 				// afterMatch can still be negative at this
 				// point, see scheduleHScan()
 			}
-			int matchLength = (displayMode.isTextMode() ? 87 : 59)
+			int matchLength = (text ? 87 : 59 - FH_SHORTEN)
 			                  + 27 + 100 + 102;
 			return statusReg1 |
 			       (0 <= afterMatch && afterMatch < matchLength);
@@ -1508,7 +1629,15 @@ void VDP::changeRegister(uint8_t reg, uint8_t val, EmuTime time)
 			                  time);
 		}
 		if (change & 0x08) {
-			syncAtNextLine(syncHorAdjust, time);
+			// YJK shifts the picture 4 pixels to the right. Unlike an
+			// R#18 write, which waits for the next line, this takes
+			// effect at the write itself, together with the YJK decode:
+			// see doc/internal/vdp-status-race/yjk-timing.md.
+			// Only the YJK part changes here: an R#18 write that is
+			// still waiting for the next line is not taken early.
+			int newHorAdjust = horizontalAdjust + ((val & 0x08) ? 4 : -4);
+			renderer->updateHorizontalAdjust(newHorAdjust, time);
+			horizontalAdjust = newHorAdjust;
 		}
 		if (change & 0x02) {
 			renderer->updateBorderMask((val & 0x02) != 0, time);
@@ -1584,6 +1713,33 @@ void VDP::changeRegister(uint8_t reg, uint8_t val, EmuTime time)
 			dotClockDirectionCallback.execute();
 			// TODO: Emulate such behaviour.
 		}
+		if (change & 0x02) {
+			// An NT write gives this field the length of the rate NT
+			// now selects. A write less than FIELD_END_LEAD cycles
+			// before the field's end comes too late and leaves its
+			// length as it is (the next field gets the new rate). When
+			// the new rate's end is less than FIELD_END_LEAD cycles
+			// ahead, or already past, the line counter runs on to its
+			// wrap. The moment doesn't move with the horizontal adjust.
+			// Measured with vdpnt, vdpnt2, vdpnt3 and vdpnt4 on a V9938
+			// and two V9958s, see doc/internal/vdp-status-race.
+			static constexpr int FIELD_END_LEAD = 400;
+			int ticks = getTicksThisFrame(time) + FIELD_END_LEAD;
+			if (ticks < linesPerFrame * TICKS_PER_LINE) {
+				int lines = (val & 0x02) ? PAL_LINES : NTSC_LINES;
+				if (lines * TICKS_PER_LINE <= ticks) {
+					lines = NUM_LINES_MAX;
+				}
+				if (lines != linesPerFrame) {
+					linesPerFrame = lines;
+					syncVSync.removeSyncPoint();
+					syncVSync.setSyncPoint(
+						frameStartTime + getTicksPerFrame());
+					scheduleHScan(time);
+					scheduleVScan(time);
+				}
+			}
+		}
 		if (change & 0x80) {
 			/*
 			cerr << "changed to " << (val & 0x80 ? 212 : 192) << " lines"
@@ -1620,8 +1776,9 @@ void VDP::changeRegister(uint8_t reg, uint8_t val, EmuTime time)
 void VDP::syncAtNextLine(SyncBase& type, EmuTime time) const
 {
 	// The processing of a new line starts in the middle of the left erase,
-	// ~144 cycles after the sync signal. Adjust affects it. See issue #1310.
-	int offset = 144 + (horizontalAdjust - 7) * 4;
+	// ~144 cycles after the sync signal. R#18 moves it, YJK doesn't. See
+	// issue #1310.
+	int offset = 144 + (getTimingAdjust() - 7) * 4;
 	int line = (getTicksThisFrame(time) + TICKS_PER_LINE - offset) / TICKS_PER_LINE;
 	int ticks = line * TICKS_PER_LINE + offset;
 	EmuTime nextTime = frameStartTime + ticks;
@@ -2283,6 +2440,10 @@ int VDP::MsxX512PosInfo::calc(EmuTime time) const
 // version 13: added cpuVramReqData, secondCpuVramReqData
 // version 14: added syncLineCountReset and lineCountResetSyncTime; displayStart
 //             is latched there instead of at frame start
+// version 15: added statusReg0ReadTime, fSetTime, statusReg1ReadTime, fhSetTime
+// version 16: replaced palTiming by linesPerFrame
+// version 17: added tmsOwedIncrements, tmsLastWriteTime, tmsLastWriteAddr,
+//             tmsEmptyAccess, tmsPendingSlot
 template<typename Archive>
 void VDP::serialize(Archive& ar, unsigned serVersion)
 {
@@ -2335,9 +2496,12 @@ void VDP::serialize(Archive& ar, unsigned serVersion)
 	             "blinkCount",           blinkCount,
 	             "vramPointer",          vramPointer,
 	             "palette",              palette,
-	             "isDisplayArea",        isDisplayArea,
-	             "palTiming",            palTiming,
-	             "interlaced",           interlaced,
+	             "isDisplayArea",        isDisplayArea);
+	bool palTiming = true; // only in older states
+	if (!ar.versionAtLeast(serVersion, 16)) {
+		ar.serialize("palTiming", palTiming);
+	}
+	ar.serialize("interlaced",           interlaced,
 	             "statusReg0",           statusReg0,
 	             "statusReg1",           statusReg1,
 	             "statusReg2",           statusReg2,
@@ -2363,6 +2527,11 @@ void VDP::serialize(Archive& ar, unsigned serVersion)
 	if constexpr (Archive::IS_LOADER) {
 		pendingCpuAccess = syncCpuVramAccess.isPending().has_value();
 		update(tooFastAccess);
+	}
+	if (ar.versionAtLeast(serVersion, 16)) {
+		ar.serialize("linesPerFrame", linesPerFrame);
+	} else if constexpr (Archive::IS_LOADER) {
+		linesPerFrame = palTiming ? PAL_LINES : NTSC_LINES;
 	}
 
 	if (ar.versionAtLeast(serVersion, 2)) {
@@ -2411,6 +2580,14 @@ void VDP::serialize(Archive& ar, unsigned serVersion)
 		             "fSetTime",           fSetTime,
 		             "statusReg1ReadTime", statusReg1ReadTime,
 		             "fhSetTime",          fhSetTime);
+	}
+
+	if (ar.versionAtLeast(serVersion, 17)) {
+		ar.serialize("tmsOwedIncrements", tmsOwedIncrements,
+		             "tmsLastWriteTime",  tmsLastWriteTime,
+		             "tmsLastWriteAddr",  tmsLastWriteAddr,
+		             "tmsEmptyAccess",    tmsEmptyAccess,
+		             "tmsPendingSlot",    tmsPendingSlot);
 	}
 
 	if (ar.versionAtLeast(serVersion, 11)) {

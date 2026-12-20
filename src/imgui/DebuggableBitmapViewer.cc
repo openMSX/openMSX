@@ -816,6 +816,7 @@ void DebuggableBitmapViewer::drawImage(Debuggable& debuggable, unsigned memSize,
 	auto childSize = max(min(availSize, reqSize), gl::vec2(4.0f * ImGui::GetFrameHeight()));
 	gl::vec2 scrnPos;
 	im::Child("##image", childSize, 0, ImGuiWindowFlags_HorizontalScrollbar, [&]{
+		im::ScopedTextureParams texParams; // textures use their own (nearest / repeat) parameters
 		scrnPos = ImGui::GetCursorScreenPos();
 		auto* drawList = ImGui::GetWindowDrawList();
 		if (!blockGrid) {

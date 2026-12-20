@@ -314,8 +314,8 @@ void ImGuiDisassembly::paint(MSXMotherBoard* motherBoard)
 									auto d = 0.3f * textSize;
 									auto c = IM_COL32(0, 0, 0, 192);
 									auto t = 0.2f * textSize;
-									drawList->AddLine(center - gl::vec2(d, 0.0f), center + gl::vec2(d, 0.0f), c, t);
-									drawList->AddLine(center - gl::vec2(0.0f, d), center + gl::vec2(0.0f, d), c, t);
+									drawList->AddLineH(center.x - d, center.x + d, center.y, c, t, ImDrawFlags_StrokeCenter);
+									drawList->AddLineV(center.x, center.y - d, center.y + d, c, t, ImDrawFlags_StrokeCenter);
 								}
 							}
 							if (ImGui::InvisibleButton("##bp-button", {-FLT_MIN, textSize})) {

@@ -492,7 +492,7 @@ void ImGuiConsole::paint(MSXMotherBoard* /*motherBoard*/)
 		/**/			textCursorScrnPosX = cursorScreenPos.x; // remember for completion popup
 		/**/			ImRect cursorScreenRect(cursorScreenPos.x, cursorScreenPos.y - 0.5f, cursorScreenPos.x + 1.0f, cursorScreenPos.y + fontSize - 1.5f);
 		/**/			if (cursorScreenRect.Overlaps(clipRect)) {
-		/**/				drawList->AddLine(cursorScreenRect.Min, cursorScreenRect.GetBL(), getColor(imColor::TEXT));
+		/**/				drawList->AddLineV(cursorScreenRect.Min.x, cursorScreenRect.Min.y, cursorScreenRect.Max.y, getColor(imColor::TEXT));
 		/**/			}
 		/**/		}
 		/**/	}

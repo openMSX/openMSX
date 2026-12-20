@@ -263,6 +263,7 @@ void ImGuiRasterViewer::paintDisplay(MSXMotherBoard& motherBoard)
 
 	gl::vec2 closestPos{FLT_MAX};
 	im::Child("##display", min(availSize, reqSize), {}, ImGuiWindowFlags_HorizontalScrollbar, [&]{
+		im::ScopedTextureParams texParams; // textures use their own (nearest / repeat) parameters
 		scrnPos = ImGui::GetCursorScreenPos();
 
 		updateCheckerBoardTexture(checkerTex,

@@ -7,6 +7,9 @@
 #include "EventDistributor.hh"
 #include "InputEventFactory.hh"
 #include "MSXEventDistributor.hh"
+#include "CPURegs.hh"
+#include "MSXCPU.hh"
+#include "MSXCPUInterface.hh"
 #include "MSXMotherBoard.hh"
 #include "ReverseManager.hh"
 #include "SDLKey.hh"
@@ -76,6 +79,11 @@ static constexpr bool SANE_CAPSLOCK_BEHAVIOR = true;
 
 static constexpr uint8_t TRY_AGAIN = 0x80; // see pressAscii()
 
+// How many times 'type' presses lock keys for one character (or to restore the
+// locks at the end), before it gives up. On the Sega, getting from the GRAPH
+// mode to the kana mode (or back) takes two times (see getLockVariable()).
+static constexpr uint8_t MAX_TYPE_LOCK_TRIES = 3;
+
 using KeyInfo = UnicodeKeymap::KeyInfo;
 
 static constexpr array_with_enum_index<Keyboard::Matrix, std::string_view> defaultKeymapForMatrix = {
@@ -84,6 +92,75 @@ static constexpr array_with_enum_index<Keyboard::Matrix, std::string_view> defau
 	"cvjoy", // Matrix::CVJOY
 	"sega_int", // Matrix::SEGA
 };
+
+// MSX system variables: KANAST has the CODE/KANA lock in bit 7, and on the
+// machines with a GRAPH lock (Philips VG 8000, VG 8010) that one in bit 6.
+// CAPST is non-zero when the CAPS lock is on.
+static constexpr uint16_t KANAST = 0xFCAC;
+static constexpr uint8_t KANAST_CODE_BIT  = 0x80;
+static constexpr uint8_t KANAST_GRAPH_BIT = 0x40;
+static constexpr uint16_t CAPST = 0xFCAB;
+static constexpr uint8_t CAPST_ON = 0xFF;
+// Spectravideo SVI-318/328 BASIC: the CAPS lock is in bit 5 of this variable.
+static constexpr uint16_t SVI_CAPS_LOCK = 0xFE38;
+static constexpr uint8_t SVI_CAPS_LOCK_BIT = 0x20;
+// Sega BASIC Level IIIA: the kana (ENG/DIER'S) and GRAPH modes. They exclude
+// each other: pressing kana in GRAPH mode turns both off, and pressing both
+// keys together acts like kana alone.
+static constexpr uint16_t SEGA_LOCKS = 0x9484;
+static constexpr uint8_t SEGA_KANA_BIT  = 0x01;
+static constexpr uint8_t SEGA_GRAPH_BIT = 0x02;
+
+// Where the BIOS keeps the state of a lock: the address of its variable (0 if
+// there's none, then the lock is only counted in 'locksOn') and the bit(s) for
+// that lock in it. Only its interrupt routine changes it, when its keyboard
+// scan sees a new press of that key. A press may also change other bits than
+// the lock's own (changeMask), that also shows that the BIOS handled it.
+struct LockVariable {
+	uint16_t address = 0;
+	uint8_t bit = 0;
+	uint8_t changeMask = 0;
+};
+static constexpr LockVariable getLockVariable(
+	Keyboard::Matrix matrix, KeyInfo::Modifier modifier)
+{
+	using enum KeyInfo::Modifier;
+	switch (matrix) {
+	case Keyboard::Matrix::MSX:
+		switch (modifier) {
+		case CODE:  return {KANAST, KANAST_CODE_BIT,  KANAST_CODE_BIT};
+		case GRAPH: return {KANAST, KANAST_GRAPH_BIT, KANAST_GRAPH_BIT};
+		case CAPS:  return {CAPST,  CAPST_ON,         CAPST_ON};
+		default:    return {};
+		}
+	case Keyboard::Matrix::SVI:
+		switch (modifier) {
+		case CAPS:  return {SVI_CAPS_LOCK, SVI_CAPS_LOCK_BIT, SVI_CAPS_LOCK_BIT};
+		default:    return {};
+		}
+	case Keyboard::Matrix::SEGA:
+		switch (modifier) {
+		case CODE:  return {SEGA_LOCKS, SEGA_KANA_BIT,  SEGA_KANA_BIT | SEGA_GRAPH_BIT};
+		case GRAPH: return {SEGA_LOCKS, SEGA_GRAPH_BIT, SEGA_KANA_BIT | SEGA_GRAPH_BIT};
+		default:    return {};
+		}
+	default:
+		return {};
+	}
+}
+
+// How long 'type' must at least keep a lock key pressed, so that the BIOS has
+// handled it when 'type' looks at the lock states again (at the default speed
+// it already presses keys long enough on MSX and SVI). Then 'type' releases it
+// in a step of its own, so that the BIOS sees the release before the lock key
+// is pressed again (on the Sega it sometimes has to be pressed twice).
+// Sega BASIC Level IIIA toggles the lock at most 74 ms after a press.
+static constexpr auto SEGA_TYPE_LOCK_HOLD = EmuDuration::msec(80);
+static constexpr EmuDuration getTypeLockHold(Keyboard::Matrix matrix)
+{
+	return (matrix == Keyboard::Matrix::SEGA) ? SEGA_TYPE_LOCK_HOLD
+	                                          : EmuDuration::zero();
+}
 
 using ModifierArray = array_with_enum_index<UnicodeKeymap::KeyInfo::Modifier, KeyMatrixPosition>;
 static constexpr array_with_enum_index<Keyboard::Matrix, ModifierArray> modifierPosForMatrix = {
@@ -753,6 +830,12 @@ Keyboard::Keyboard(MSXMotherBoard& motherBoard,
 #endif
 	, keyboardSettings(commandController)
 	, msxKeyEventQueue(scheduler_, commandController.getInterpreter())
+	, typeLockHold(getTypeLockHold(matrix_))
+	, biosLockChecks{{
+		{scheduler_, *this, matrix_, KeyInfo::Modifier::CODE, "CODE/KANA"},
+		{scheduler_, *this, matrix_, KeyInfo::Modifier::GRAPH, "GRAPH"},
+		{scheduler_, *this, matrix_, KeyInfo::Modifier::CAPS, "CAPS", true},
+	}}
 	, keybDebuggable(motherBoard)
 	, unicodeKeymap(config.getChildData(
 		"keyboard_type", defaultKeymapForMatrix[matrix_]))
@@ -950,6 +1033,17 @@ void Keyboard::signalStateChange(const StateChange& event)
 	userKeyMatrix[kms->getRow()] &= uint8_t(~kms->getPress());
 	userKeyMatrix[kms->getRow()] |=          kms->getRelease();
 	keysChanged = true; // do ghosting at next getKeys()
+
+	for (auto& check : biosLockChecks) {
+		if (!check.isActive() || !(modifierIsLock & check.getMask())) continue;
+		auto pos = modifierPos[check.getModifier()];
+		if (kms->getRow() != pos.getRow()) continue;
+		if (kms->getPress() & pos.getMask()) {
+			check.keyPress(kms->getTime());
+		} else if (kms->getRelease() & pos.getMask()) {
+			check.keyRelease(kms->getTime());
+		}
+	}
 }
 
 void Keyboard::stopReplay(EmuTime time) noexcept
@@ -974,11 +1068,127 @@ void Keyboard::syncHostKeyMatrix(EmuTime time)
 	lastUnicodeForScancode.clear();
 }
 
+uint8_t Keyboard::getLockMods() const
+{
+	uint8_t mods = modifierIsLock;
+	for (const auto& check : biosLockChecks) {
+		if (check.isActive() && !check.biosKeepsLock() && !check.countsAsFallback()) {
+			mods &= uint8_t(~check.getMask());
+		}
+	}
+	return mods;
+}
+
+uint8_t Keyboard::getLocksOn() const
+{
+	uint8_t locks = locksOn;
+	auto mods = getLockMods();
+	auto time = keybDebuggable.getMotherBoard().getCurrentTime();
+	for (const auto& check : biosLockChecks) {
+		if (check.isActive() && check.biosKeepsLock() && (mods & check.getMask())) {
+			locks &= uint8_t(~check.getMask());
+			if (check.isLockOn(time)) locks |= check.getMask();
+		}
+	}
+	return locks;
+}
+
+uint8_t Keyboard::getActiveModifiers() const
+{
+	auto matrix = getKeys();
+	uint8_t pressed = 0;
+	for (auto [i, mp] : enumerate(modifierPos)) {
+		if (mp.isValid() && !(matrix[mp.getRow()] & mp.getMask())) {
+			pressed |= uint8_t(1 << i);
+		}
+	}
+	auto lockMods = getLockMods();
+	return uint8_t((pressed & ~lockMods) | (getLocksOn() & lockMods));
+}
+
+uint8_t Keyboard::getBiosLockMask() const
+{
+	uint8_t mask = 0;
+	for (const auto& check : biosLockChecks) {
+		if (check.isActive() && !check.countsAsFallback()) mask |= check.getMask();
+	}
+	return mask;
+}
+
 uint8_t Keyboard::needsLockToggle(const UnicodeKeymap::KeyInfo& keyInfo) const
 {
-	return modifierIsLock
-	     & (locksOn ^ keyInfo.modMask)
+	return getLockMods()
+	     & (getLocksOn() ^ keyInfo.modMask)
 	     & unicodeKeymap.getRelevantMods(keyInfo);
+}
+
+Keyboard::BiosLockCheck::BiosLockCheck(
+		Scheduler& scheduler_, Keyboard& keyboard_, Matrix matrix,
+		KeyInfo::Modifier modifier_, const char* name_, bool countAsFallback_)
+	: Schedulable(scheduler_), keyboard(keyboard_), modifier(modifier_)
+	, address   (getLockVariable(matrix, modifier_).address)
+	, lockBit   (getLockVariable(matrix, modifier_).bit)
+	, changeMask(getLockVariable(matrix, modifier_).changeMask)
+	, name(name_), countAsFallback(countAsFallback_)
+{
+}
+
+uint8_t Keyboard::BiosLockCheck::readVariable(EmuTime time) const
+{
+	// The variable is read through the current slot selection, and the BIOS
+	// switches page 3 to another slot (for an interslot call) only with
+	// interrupts disabled. So while they are disabled, use the value read
+	// while they were last enabled. (A lock change made with interrupts
+	// disabled, e.g. in the interrupt handler, is seen once they're enabled.)
+	auto& motherBoard = keyboard.keybDebuggable.getMotherBoard();
+	if (motherBoard.getCPU().getRegisters().getIFF1() || !lastValue) {
+		lastValue = motherBoard.getCPUInterface().peekMem(address, time);
+	}
+	return *lastValue;
+}
+
+bool Keyboard::BiosLockCheck::isLockOn(EmuTime time) const
+{
+	return readVariable(time) & lockBit;
+}
+
+// Measured on all BIOSes with a CODE/KANA or GRAPH lock, and for CAPS on all
+// MSX main ROMs and the SVI-318/328: the BIOS toggles the lock at most 61 ms
+// after a press of 65 ms (it scans the keyboard at least every 60 ms), and
+// starts repeating a held key after 621 ms or more. Sega BASIC Level IIIA:
+// at most 74 ms, repeats after about 575 ms. So after CHECK_DELAY it has
+// handled a press, but not repeated it yet. A press shorter than MIN_PRESS
+// may not have been seen by the BIOS at all, so it can't show that there's no
+// lock (the auto-toggle presses for 1/15 s, just above it).
+static constexpr auto CHECK_DELAY = EmuDuration::msec(100);
+static constexpr auto MIN_PRESS   = EmuDuration::msec(65);
+
+void Keyboard::BiosLockCheck::keyPress(EmuTime time)
+{
+	// Each new press starts a new check (also when two quick presses would
+	// otherwise cancel each other out).
+	pressTime = time;
+	variableBefore = readVariable(time) & changeMask;
+	shortPress = false;
+	removeSyncPoint();
+	setSyncPoint(time + CHECK_DELAY);
+}
+
+void Keyboard::BiosLockCheck::keyRelease(EmuTime time)
+{
+	if ((time - pressTime) < MIN_PRESS) {
+		shortPress = true;
+	}
+}
+
+void Keyboard::BiosLockCheck::executeUntil(EmuTime time)
+{
+	bool changed = (readVariable(time) & changeMask) != variableBefore;
+	if (!changed && shortPress) return; // can't tell
+	if (changed != keepsLock) {
+		keyboard.debug("BIOS keeps the %s lock: %s\n", name, changed ? "yes" : "no");
+	}
+	keepsLock = changed;
 }
 
 bool Keyboard::isKeyMatrixPressed(KeyMatrixPosition pos) const
@@ -1127,10 +1337,10 @@ bool Keyboard::processQueuedEvent(const Event& event, EmuTime time)
 		processCapslockEvent(time, down);
 		return false;
 	} else if (key.keycode == keyboardSettings.getCodeKanaHostKey()) {
-		processCodeKanaChange(time, down);
+		updateKeyMatrix(time, down, modifierPos[KeyInfo::Modifier::CODE]);
 		return false;
 	} else if (key.keycode == SDLK_LALT) {
-		processGraphChange(time, down);
+		updateKeyMatrix(time, down, modifierPos[KeyInfo::Modifier::GRAPH]);
 		return false;
 	// KEYPAD_RETURN and KEYPAD_COMMA exist at the same physical position on the host side.
 	} else if ((key.keycode == SDLK_KP_ENTER) || (key.keycode == SDLK_KP_COMMA)) {
@@ -1162,32 +1372,6 @@ bool Keyboard::processQueuedEvent(const Event& event, EmuTime time)
 }
 
 /*
- * Process a change (up or down event) of the CODE/KANA key
- * It presses or releases the key in the MSX keyboard matrix
- * and changes the kana-lock state in case of a press
- */
-void Keyboard::processCodeKanaChange(EmuTime time, bool down)
-{
-	if (down) {
-		locksOn ^= KeyInfo::CODE_MASK;
-	}
-	updateKeyMatrix(time, down, modifierPos[KeyInfo::Modifier::CODE]);
-}
-
-/*
- * Process a change (up or down event) of the GRAPH key
- * It presses or releases the key in the MSX keyboard matrix
- * and changes the graph-lock state in case of a press
- */
-void Keyboard::processGraphChange(EmuTime time, bool down)
-{
-	if (down) {
-		locksOn ^= KeyInfo::GRAPH_MASK;
-	}
-	updateKeyMatrix(time, down, modifierPos[KeyInfo::Modifier::GRAPH]);
-}
-
-/*
  * Process a change (up or down event) of the CAPSLOCK key
  * It presses or releases the key in the MSX keyboard matrix
  * and changes the capslock state in case of a press
@@ -1198,6 +1382,11 @@ void Keyboard::processCapslockEvent(EmuTime time, bool down)
 		debug("Changing CAPS lock state according to SDL request\n");
 		if (down) {
 			locksOn ^= KeyInfo::CAPS_MASK;
+		} else {
+			// When the key was held long enough, the BIOS repeated it
+			// and toggled its lock several times: align it with the
+			// host again once the BIOS has handled the release.
+			capsLockAligner.alignAt(time + CHECK_DELAY);
 		}
 		updateKeyMatrix(time, down, modifierPos[KeyInfo::Modifier::CAPS]);
 	} else {
@@ -1505,10 +1694,8 @@ bool Keyboard::pressUnicodeByUser(
 			// actually toggle its lock. While the user is holding the host
 			// CODE/KANA key (typically AltGr, which on many host layouts is
 			// needed to type '@', '#', ...) the key is already down, so the
-			// MSX would toggle nothing while we did flip 'locksOn' here,
-			// leaving us permanently out of sync with the MSX. In that case
-			// simply type the character with CODE/KANA held, like a real MSX.
-			locksOn ^= KeyInfo::CODE_MASK;
+			// MSX would toggle nothing. In that case simply type the
+			// character with CODE/KANA held, like a real MSX.
 			pressKeyMatrixEvent(time, modifierPos[KeyInfo::Modifier::CODE]);
 			insertCodeKanaRelease = true;
 		} else {
@@ -1574,7 +1761,7 @@ bool Keyboard::pressUnicodeByUser(
  *    bits 0-4: release these modifiers and call again
  *    bit   7 : simply call again (used by SHIFT+GRAPH heuristic)
  */
-uint8_t Keyboard::pressAscii(unsigned unicode, bool down)
+uint8_t Keyboard::pressAscii(unsigned unicode, bool down, bool mayToggleLocks)
 {
 	uint8_t releaseMask = 0;
 	UnicodeKeymap::KeyInfo keyInfo = unicodeKeymap.get(unicode);
@@ -1585,10 +1772,14 @@ uint8_t Keyboard::pressAscii(unsigned unicode, bool down)
 	if (down) {
 		// check for modifier toggles
 		uint8_t toggleLocks = needsLockToggle(keyInfo);
+		if (toggleLocks && !mayToggleLocks) {
+			debug("Giving up toggling locks %02X\n", toggleLocks);
+			toggleLocks = 0;
+		}
 		for (auto [i, mp] : enumerate(modifierPos)) {
 			if ((toggleLocks >> i) & 1) {
 				debug("Toggling lock %d\n", i);
-				locksOn ^= 1 << i;
+				locksOn ^= uint8_t((1 << i) & ~getBiosLockMask());
 				releaseMask |= 1 << i;
 				typeKeyMatrix[mp.getRow()] &= uint8_t(~mp.getMask());
 			}
@@ -1942,9 +2133,10 @@ void Keyboard::KeyInserter::type(std::string_view str)
 	if (str.empty()) {
 		return;
 	}
-	const auto& keyboard = OUTER(Keyboard, keyTypeCmd);
-	oldLocksOn = keyboard.locksOn;
+	auto& keyboard = OUTER(Keyboard, keyTypeCmd);
+	oldLocksOn = keyboard.getLocksOn();
 	if (text_utf8.empty()) {
+		keyboard.typeLockTries = 0;
 		reschedule(getCurrentTime());
 	}
 	text_utf8.append(str.data(), str.size());
@@ -1954,22 +2146,34 @@ void Keyboard::KeyInserter::executeUntil(EmuTime time)
 {
 	auto& keyboard = OUTER(Keyboard, keyTypeCmd);
 	if (lockKeysMask != 0) {
-		// release CAPS and/or Code/Kana Lock keys
+		// release CAPS, GRAPH and/or Code/Kana Lock keys
 		keyboard.pressLockKeys(lockKeysMask, false);
+		if (keyboard.typeLockHold != EmuDuration::zero()) {
+			// see getTypeLockHold()
+			lockKeysMask = 0;
+			reschedule(time);
+			return;
+		}
 	}
 	if (releaseLast) {
 		keyboard.pressAscii(last, false); // release previous character
 	}
 	if (text_utf8.empty()) {
 		releaseLast = false;
-		keyboard.debug("Restoring locks: %02X -> %02X\n", keyboard.locksOn, oldLocksOn);
-		uint8_t diff = oldLocksOn ^ keyboard.locksOn;
+		uint8_t locks = keyboard.getLocksOn();
+		keyboard.debug("Restoring locks: %02X -> %02X\n", locks, oldLocksOn);
+		uint8_t diff = (oldLocksOn ^ locks) & keyboard.getLockMods();
+		if (keyboard.typeLockTries >= MAX_TYPE_LOCK_TRIES) {
+			keyboard.debug("Giving up restoring locks\n");
+			diff = 0;
+		}
 		lockKeysMask = diff;
 		if (diff != 0) {
 			// press CAPS, GRAPH and/or Code/Kana Lock keys
-			keyboard.locksOn ^= diff;
+			++keyboard.typeLockTries;
+			keyboard.locksOn ^= uint8_t(diff & ~keyboard.getBiosLockMask());
 			keyboard.pressLockKeys(diff, true);
-			reschedule(time);
+			rescheduleAfterLockPress(time);
 		}
 		return;
 	}
@@ -1985,16 +2189,24 @@ void Keyboard::KeyInserter::executeUntil(EmuTime time)
 		} else {
 			// All keys in current char differ from previous char. The new keys
 			// can immediately be pressed
-			lockKeysMask = keyboard.pressAscii(current, true);
+			bool mayToggleLocks = keyboard.typeLockTries < MAX_TYPE_LOCK_TRIES;
+			lockKeysMask = keyboard.pressAscii(current, true, mayToggleLocks);
 			if (lockKeysMask == 0) {
 				last = current;
 				releaseLast = true;
 				text_utf8.erase(begin(text_utf8), it);
+				keyboard.typeLockTries = 0;
 			} else if (lockKeysMask & TRY_AGAIN) {
 				lockKeysMask &= ~TRY_AGAIN;
 				releaseLast = false;
-			} else if (releaseBeforePress) {
-				releaseLast = true;
+			} else {
+				// pressed lock keys
+				++keyboard.typeLockTries;
+				if (releaseBeforePress) {
+					releaseLast = true;
+				}
+				rescheduleAfterLockPress(time);
+				return;
 			}
 		}
 		reschedule(time);
@@ -2007,6 +2219,14 @@ void Keyboard::KeyInserter::executeUntil(EmuTime time)
 void Keyboard::KeyInserter::reschedule(EmuTime time)
 {
 	setSyncPoint(time + EmuDuration::hz(typingFrequency));
+}
+
+void Keyboard::KeyInserter::rescheduleAfterLockPress(EmuTime time)
+{
+	// see getTypeLockHold()
+	const auto& keyboard = OUTER(Keyboard, keyTypeCmd);
+	setSyncPoint(time + std::max(EmuDuration::hz(typingFrequency),
+	                             keyboard.typeLockHold));
 }
 
 
@@ -2173,6 +2393,14 @@ bool Keyboard::CapsLockAligner::signalEvent(const Event& event)
 	return false;
 }
 
+void Keyboard::CapsLockAligner::alignAt(EmuTime time)
+{
+	if constexpr (!SANE_CAPSLOCK_BEHAVIOR) return;
+	if (state != IDLE) return;
+	state = MUST_ALIGN_CAPSLOCK;
+	setSyncPoint(time);
+}
+
 void Keyboard::CapsLockAligner::executeUntil(EmuTime time)
 {
 	switch (state) {
@@ -2205,7 +2433,7 @@ void Keyboard::CapsLockAligner::alignCapsLock(EmuTime time)
 {
 	bool hostCapsLockOn = ((SDL_GetModState() & SDL_KMOD_CAPS) != 0);
 	auto& keyboard = OUTER(Keyboard, capsLockAligner);
-	if (bool(keyboard.locksOn & KeyInfo::CAPS_MASK) != hostCapsLockOn) {
+	if (bool(keyboard.getLocksOn() & KeyInfo::CAPS_MASK) != hostCapsLockOn) {
 		keyboard.debug("Resyncing host and MSX CAPS lock\n");
 		// note: send out another event iso directly calling
 		// processCapslockEvent() because we want this to be recorded
@@ -2378,9 +2606,12 @@ void Keyboard::serialize(Archive& ar, unsigned version)
 	             "msxCodeKanaLockOn", msxCodeKanaLockOn,
 	             "msxGraphLockOn",    msxGraphLockOn);
 	if constexpr (Archive::IS_LOADER) {
+		// The BIOS keeps some of these lock states itself (and older
+		// savestates contain them too), see getBiosLockMask().
 		locksOn = (msxCapsLockOn ? KeyInfo::CAPS_MASK : 0)
 		        | (msxCodeKanaLockOn ? KeyInfo::CODE_MASK : 0)
 		        | (msxGraphLockOn ? KeyInfo::GRAPH_MASK : 0);
+		locksOn &= uint8_t(~getBiosLockMask());
 	}
 
 	if (ar.versionAtLeast(version, 2)) {

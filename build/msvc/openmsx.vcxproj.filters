@@ -1086,6 +1086,9 @@
     <ClCompile Include="$(OpenMSXSrcDir)\sound\MidiRecorder.cc">
       <Filter>sound</Filter>
     </ClCompile>
+    <ClCompile Include="$(OpenMSXSrcDir)\sound\MidiTap.cc">
+      <Filter>sound</Filter>
+    </ClCompile>
     <ClCompile Include="$(OpenMSXSrcDir)\sound\MidiConvert.cc">
       <Filter>sound</Filter>
     </ClCompile>
@@ -1146,6 +1149,9 @@
     <ClCompile Include="$(OpenMSXSrcDir)\sound\SNPSG.cc">
       <Filter>sound</Filter>
     </ClCompile>
+    <ClCompile Include="$(OpenMSXSrcDir)\sound\SoundChipTracker.cc">
+      <Filter>sound</Filter>
+    </ClCompile>
     <ClCompile Include="$(OpenMSXSrcDir)\sound\SoundDevice.cc">
       <Filter>sound</Filter>
     </ClCompile>
@@ -1177,21 +1183,6 @@
       <Filter>sound</Filter>
     </ClCompile>
     <ClCompile Include="$(OpenMSXSrcDir)\sound\YM2413.cc">
-      <Filter>sound</Filter>
-    </ClCompile>
-    <ClCompile Include="$(OpenMSXSrcDir)\sound\YM2413Burczynski.cc">
-      <Filter>sound</Filter>
-    </ClCompile>
-    <ClCompile Include="$(OpenMSXSrcDir)\sound\YM2413Okazaki.cc">
-      <Filter>sound</Filter>
-    </ClCompile>
-    <ClCompile Include="$(OpenMSXSrcDir)\sound\YM2413NukeYKT.cc">
-      <Filter>sound</Filter>
-    </ClCompile>
-    <ClCompile Include="$(OpenMSXSrcDir)\sound\YM2413OriginalNukeYKT.cc">
-      <Filter>sound</Filter>
-    </ClCompile>
-    <ClCompile Include="$(OpenMSXSrcDir)\sound\opll.cc">
       <Filter>sound</Filter>
     </ClCompile>
     <ClCompile Include="$(OpenMSXSrcDir)\sound\YMF262.cc">
@@ -2762,6 +2753,9 @@
     <None Include="$(OpenMSXSrcDir)\sound\MidiRecorder.hh">
       <Filter>sound</Filter>
     </None>
+    <None Include="$(OpenMSXSrcDir)\sound\MidiTap.hh">
+      <Filter>sound</Filter>
+    </None>
     <None Include="$(OpenMSXSrcDir)\sound\MidiConvert.hh">
       <Filter>sound</Filter>
     </None>
@@ -2825,6 +2819,9 @@
     <None Include="$(OpenMSXSrcDir)\sound\SNPSG.hh">
       <Filter>sound</Filter>
     </None>
+    <None Include="$(OpenMSXSrcDir)\sound\SoundChipTracker.hh">
+      <Filter>sound</Filter>
+    </None>
     <None Include="$(OpenMSXSrcDir)\sound\SoundDevice.hh">
       <Filter>sound</Filter>
     </None>
@@ -2862,30 +2859,6 @@
       <Filter>sound</Filter>
     </None>
     <None Include="$(OpenMSXSrcDir)\sound\YM2413.hh">
-      <Filter>sound</Filter>
-    </None>
-    <None Include="$(OpenMSXSrcDir)\sound\YM2413Burczynski.hh">
-      <Filter>sound</Filter>
-    </None>
-    <None Include="$(OpenMSXSrcDir)\sound\YM2413Core.hh">
-      <Filter>sound</Filter>
-    </None>
-    <None Include="$(OpenMSXSrcDir)\sound\YM2413Interface.hh">
-      <Filter>sound</Filter>
-    </None>
-    <None Include="$(OpenMSXSrcDir)\sound\YM2413Okazaki.hh">
-      <Filter>sound</Filter>
-    </None>
-    <None Include="$(OpenMSXSrcDir)\sound\YM2413NukeYKT.hh">
-      <Filter>sound</Filter>
-    </None>
-    <None Include="$(OpenMSXSrcDir)\sound\YM2413NukeYktTables.ii">
-      <Filter>sound</Filter>
-    </None>
-    <None Include="$(OpenMSXSrcDir)\sound\YM2413OriginalNukeYKT.hh">
-      <Filter>sound</Filter>
-    </None>
-    <None Include="$(OpenMSXSrcDir)\sound\opll.hh">
       <Filter>sound</Filter>
     </None>
     <None Include="$(OpenMSXSrcDir)\sound\YMF262.hh">
@@ -3441,8 +3414,6 @@
     <None Include="$(OpenMSXSrcDir)\memory\RomDooly.hh" />
     <None Include="$(OpenMSXSrcDir)\sound\BlipConfig.hh" />
     <None Include="$(OpenMSXSrcDir)\sound\BlipTable.ii" />
-    <None Include="$(OpenMSXSrcDir)\sound\YM2413OkazakiConfig.hh" />
-    <None Include="$(OpenMSXSrcDir)\sound\YM2413OkazakiTable.ii" />
     <None Include="$(OpenMSXSrcDir)\sound\ResampledSoundDevice.hh" />
     <None Include="$(OpenMSXSrcDir)\utils\hash_map.hh" />
     <None Include="$(OpenMSXSrcDir)\utils\hash_set.hh" />

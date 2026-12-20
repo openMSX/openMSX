@@ -1,6 +1,6 @@
-# MIDI export
+# MIDI export and MIDI Tap
 
-openMSX can record what the PSG, the SCC and the MSX-Music play into a Standard MIDI File, with the `midi_record` command.
+openMSX can turn what the PSG, the SCC and the MSX-Music play into MIDI in two ways: it can record the music into a Standard MIDI File (the `midi_record` command), and it can send it to a synthesizer or a MIDI program while the game runs (the MIDI tap: plug a MIDI device into the `midi-tap-out` connector).
 
 ## What it does
 
@@ -156,6 +156,105 @@ fluidsynth -a pipewire /usr/share/soundfonts/FluidR3_GM.sf2 song.mid
 ```
 
 Good editors to inspect the tracks: Rosegarden, MuseScore, Ardour, LMMS.
+
+## Real-time output (MIDI Tap)
+
+Every machine has a MIDI out connector, `midi-tap-out`. Plug a MIDI device into
+it and the music goes there **while the game runs**, so you can hear it on a
+synthesizer, record it in a sequencer, or route it to any MIDI program. It
+converts PSG, SCC and MSX-Music with the same rules as the export. Unplug the
+device to stop. While nothing is plugged in, the chips are not followed, so it
+costs nothing. Recording a MIDI file and the real-time output are independent:
+you can use one, the other or both.
+
+**Quick start on Linux** (with [FluidSynth](https://www.fluidsynth.org) or
+[QSynth](https://qsynth.sourceforge.io) running, any soundfont):
+
+in the openMSX console (F10):
+
+```
+plug midi-tap-out <TAB>                    ;# lists the MIDI ports you can plug
+plug midi-tap-out "FLUID Synth (12345)"    ;# e.g. the name of your synthesizer
+set master_volume 0                        ;# optional: mute openMSX, hear only the synth
+set midi_tap_mode clean                    ;# optional: cleaner output (see below)
+```
+
+**On Windows** the MIDI ports are called `midi-out` (the MIDI mapper),
+`midi-out-0`, `midi-out-1`... in the order Windows lists them; the description
+of each one is the name of the device (with `_` instead of spaces). To hear it
+on the synthesizer that comes with Windows:
+
+```
+machine_info pluggable midi-out-0            ;# Microsoft_GS_Wavetable_Synth
+plug midi-tap-out midi-out-0
+```
+
+The ports are listed when the machine starts: a virtual port created later
+(for instance with [loopMIDI](https://www.tobias-erichsen.de/software/loopmidi.html),
+to send the music to a sequencer) is only seen by a machine started after it.
+
+**On macOS** the ports are the CoreMIDI destinations, named like the device
+with ` OUT` at the end. macOS has no synthesizer that shows up as one, so start
+one first, for instance FluidSynth with a SoundFont:
+
+```
+fluidsynth -is -m coremidi -a coreaudio MySoundFont.sf2
+```
+
+```
+machine_info pluggable                     ;# look for "FluidSynth virtual port (...) OUT"
+plug midi-tap-out "FluidSynth virtual port (1234) OUT"
+```
+
+`plug midi-tap-out midi-out-logger` writes the raw MIDI bytes to the file of the
+setting `midi-out-logfilename` instead (useful to test, not to listen).
+
+**Which MIDI channel is what.** Each chip gets a block of channels (one per
+voice) when one of its voices plays its first note, skipping channel 10, which
+is always the drums (PSG noise and the MSX-Music rhythm). A chip that is only
+initialized (at reset, or by a game that does not use it) gets no channels.
+Example: a game with PSG and SCC uses channels 1-3 for the PSG, 4-8 for the
+SCC, and 10 for the drums. Voices beyond 15 are not sent. Each channel gets its
+program, pan and volume when it is opened.
+
+**Two modes** (setting `midi_tap_mode`, `raw` or `clean`):
+
+| | `raw` (default) | `clean` |
+|---|---|---|
+| Delay | none | 0.3 s |
+| Glitch notes (< 10 ms) | sent | removed |
+| Arpeggios | many fast notes | one chord (like the export) |
+| Good for | playing along, lowest latency | listening, recording in a sequencer |
+
+`clean` looks 0.3 s into the past to decide, which is why it has a delay. If you
+record the output in a sequencer, shift the recording 0.3 s earlier. The
+settings of `midi_record` (arpeggio, percussion, detail, volume) are only for
+the export.
+
+**Volumes.** The channel volumes are the defaults of the export (PSG 85, SCC 85,
+MSX-Music 100); change the balance in your synthesizer.
+
+**Silence at the end.** When you unplug the device, close openMSX, power off
+the MSX, load a state or switch to another machine, "All Sound Off", "Reset All
+Controllers" and "All Notes Off" are sent on all 16 channels, so no note is left
+hanging in the synthesizer. A reset silences the chips, so their notes end too.
+
+**Savestates and rewind.** They work: what is plugged into `midi-tap-out` is
+saved. After a load or a `reverse goback` the output starts again, as if you
+just plugged in the device: the synthesizer is silenced and the voices that
+sound start a new note. The voices can get other MIDI channels than before.
+Remember that `reverse goback` leaves the emulation paused (`set pause off`).
+The `midi-out-logger` does not reopen its file after a load, so it is not
+suitable to test this; a real MIDI port is.
+
+**Limitations.** Tested on Linux with ALSA (FluidSynth/QSynth), on Windows
+(Microsoft GS Wavetable Synth, and loopMIDI to check the bytes) and on macOS
+(CoreMIDI with FluidSynth; macOS has no built-in synthesizer that shows up as
+a MIDI out port, so you need one, e.g. FluidSynth with a SoundFont). The notes
+are sent when the emulation produces them, so their timing follows the
+emulation, which runs in short bursts (on Windows the notes were measured
+within ±25 ms of their time). If a game plays digital samples, they are not in
+the MIDI. The SCC has no drum track (its percussion stays as notes).
 
 ## Credits
 

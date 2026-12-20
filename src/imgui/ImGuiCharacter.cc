@@ -290,6 +290,7 @@ void ImGuiCharacter::paint(MSXMotherBoard* motherBoard)
 			auto textLines = (mode == TEXT40) ? 3.0f : 5.0f;
 			auto previewHeight = zoomCharSize.y + textLines * ImGui::GetTextLineHeightWithSpacing();
 			im::Child("##pattern", {0, childHeightWithScrollbar(std::max(size.y, previewHeight))}, 0, ImGuiWindowFlags_HorizontalScrollbar, [&]{
+				im::ScopedTextureParams texParams; // textures use their own (nearest / repeat) parameters
 				auto pos1 = ImGui::GetCursorPos();
 				gl::vec2 scrnPos = ImGui::GetCursorScreenPos();
 				ImGui::Image(patternTex.getImGui(), size);
@@ -326,6 +327,7 @@ void ImGuiCharacter::paint(MSXMotherBoard* motherBoard)
 			auto hostSize = msxSize * zm; // (x * y) number of host pixels
 
 			im::Child("##name", {0.0f, childHeightWithScrollbar(hostSize.y)}, 0, ImGuiWindowFlags_HorizontalScrollbar, [&]{
+				im::ScopedTextureParams texParams; // textures use their own (nearest / repeat) parameters
 				gl::vec2 scrnPos = ImGui::GetCursorScreenPos();
 				auto* drawList = ImGui::GetWindowDrawList();
 

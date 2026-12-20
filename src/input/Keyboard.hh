@@ -7,6 +7,7 @@
 #include "StateChangeListener.hh"
 #include "UnicodeKeymap.hh"
 
+#include "EmuDuration.hh"
 #include "Event.hh"
 #include "EventListener.hh"
 #include "RecordedCommand.hh"
@@ -17,6 +18,7 @@
 #include <array>
 #include <cstdint>
 #include <deque>
+#include <optional>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -89,6 +91,11 @@ public:
 		return hasKeypad || keyboardSettings.getAlwaysEnableKeypad();
 	}
 	[[nodiscard]] const UnicodeKeymap& getUnicodeKeymap() const { return unicodeKeymap; }
+	/** Mask (see UnicodeKeymap::KeyInfo) with the active modifiers: those of
+	  * which the key is pressed, or for lock keys (e.g. KANA on Japanese
+	  * machines) those of which the lock is on.
+	  */
+	[[nodiscard]] uint8_t getActiveModifiers() const;
 
 	void transferHostKeyMatrix(const Keyboard& source);
 	void setFocus(bool newFocus, EmuTime time);
@@ -121,8 +128,6 @@ private:
 	void changeKeyMatrixEvent (EmuTime time, uint8_t row, uint8_t newValue);
 
 	void processCapslockEvent(EmuTime time, bool down);
-	void processCodeKanaChange(EmuTime time, bool down);
-	void processGraphChange(EmuTime time, bool down);
 	void processKeypadEnterKey(EmuTime time, bool down);
 	void processSdlKey(EmuTime time, SDLKey key);
 	bool processQueuedEvent(const Event& event, EmuTime time);
@@ -132,11 +137,26 @@ private:
 	bool pressUnicodeByUser(
 			EmuTime time, UnicodeKeymap::KeyInfo keyInfo, unsigned unicode,
 			bool down);
-	uint8_t pressAscii(unsigned unicode, bool down);
+	uint8_t pressAscii(unsigned unicode, bool down, bool mayToggleLocks = true);
 	void pressLockKeys(uint8_t lockKeysMask, bool down);
 	[[nodiscard]] bool commonKeys(unsigned unicode1, unsigned unicode2) const;
 	void debug(const char* format, ...) const;
 
+	/** Bit vector (using KeyInfo::Modifier's numbering) of the modifiers
+	  * that currently behave as lock keys: those that are lock keys on this
+	  * machine (see modifierIsLock), except the ones of which the BIOS keeps
+	  * the lock while it doesn't seem to do so now (see BiosLockCheck).
+	  */
+	[[nodiscard]] uint8_t getLockMods() const;
+	/** Bit vector of the lock keys that are currently on in the emulated
+	  * machine: from locksOn, or from the BIOS for the locks it keeps
+	  * itself. Only meaningful for the bits in getLockMods().
+	  */
+	[[nodiscard]] uint8_t getLocksOn() const;
+	/** Bit vector of the modifiers of which only the BIOS keeps the lock
+	  * state (see biosLockChecks), so they're not counted in locksOn.
+	  */
+	[[nodiscard]] uint8_t getBiosLockMask() const;
 	/** Returns a bit vector in which the bit for a modifier is set iff that
 	  * modifier is a lock key and must be toggled before the given key input
 	  * can be produced.
@@ -194,6 +214,7 @@ private:
 	private:
 		void type(std::string_view str);
 		void reschedule(EmuTime time);
+		void rescheduleAfterLockPress(EmuTime time);
 
 		// Command
 		void execute(std::span<const TclObject> tokens, TclObject& result,
@@ -232,6 +253,10 @@ private:
 		CapsLockAligner(EventDistributor& eventDistributor,
 				Scheduler& scheduler);
 		~CapsLockAligner();
+
+		/** Align the CAPS lock of the MSX with the one of the host at
+		  * the given time (unless it's already busy aligning). */
+		void alignAt(EmuTime time);
 
 	private:
 		// EventListener
@@ -288,6 +313,67 @@ private:
 		Interpreter& interp;
 	} msxKeyEventQueue;
 
+	/** Checks whether the BIOS keeps the lock of a modifier: on each press
+	  * of that key in the matrix by the user, it checks a bit later whether
+	  * the lock state in the BIOS changed (in time for the BIOS to have
+	  * handled the press, but before it repeats a held key). Software that
+	  * doesn't use the BIOS keyboard routine (e.g. MIDAS, or built-in
+	  * firmware) has no such lock.
+	  * Only used to help CHARACTER mode and 'type', so it's not part of a
+	  * savestate: after loading one, it starts again from 'the BIOS keeps
+	  * it' (as at power on) and checks the next press.
+	  */
+	class BiosLockCheck final : public Schedulable {
+	public:
+		/** @param name_ Name of the lock, for kbd_trace_key_presses.
+		  * @param countAsFallback_ When the BIOS doesn't seem to keep the
+		  *                 lock, use the count in locksOn instead of not
+		  *                 toggling it at all (for CAPS, which also has
+		  *                 to follow the Caps Lock of the host).
+		  */
+		BiosLockCheck(Scheduler& scheduler_, Keyboard& keyboard_,
+		              Matrix matrix, UnicodeKeymap::KeyInfo::Modifier modifier_,
+		              const char* name_, bool countAsFallback_ = false);
+		/** Is there a BIOS variable for this lock on this machine? */
+		[[nodiscard]] bool isActive() const { return address != 0; }
+		[[nodiscard]] bool countsAsFallback() const { return countAsFallback; }
+		void keyPress(EmuTime time);
+		void keyRelease(EmuTime time);
+		[[nodiscard]] UnicodeKeymap::KeyInfo::Modifier getModifier() const { return modifier; }
+		[[nodiscard]] uint8_t getMask() const {
+			return uint8_t(1 << std::to_underlying(modifier));
+		}
+		[[nodiscard]] bool biosKeepsLock() const { return keepsLock; }
+		/** Is the lock on, according to the BIOS? */
+		[[nodiscard]] bool isLockOn(EmuTime time) const;
+	private:
+		[[nodiscard]] uint8_t readVariable(EmuTime time) const;
+
+		// Schedulable
+		void executeUntil(EmuTime time) override;
+
+		Keyboard& keyboard;
+		const UnicodeKeymap::KeyInfo::Modifier modifier;
+		const uint16_t address; // of the BIOS variable, 0 if there's none
+		const uint8_t lockBit; // bit(s) of this lock in that variable
+		const uint8_t changeMask; // bits that a press of the key may change
+		const char* const name;
+		const bool countAsFallback;
+		EmuTime pressTime = EmuTime::zero();
+		bool keepsLock = true;
+		uint8_t variableBefore = 0;
+		mutable std::optional<uint8_t> lastValue; // see readVariable()
+		bool shortPress = false;
+	};
+	/** How long 'type' must at least keep a lock key pressed, zero if
+	  * there's no minimum (see getTypeLockHold()).
+	  */
+	const EmuDuration typeLockHold;
+	/** One for each lock that the BIOS keeps itself (only used when that
+	  * modifier is a lock key on this machine, see modifierIsLock).
+	  */
+	std::array<BiosLockCheck, 3> biosLockChecks;
+
 	struct KeybDebuggable final : SimpleDebuggable {
 		explicit KeybDebuggable(MSXMotherBoard& motherBoard);
 		[[nodiscard]] uint8_t read(unsigned address) override;
@@ -338,9 +424,17 @@ private:
 	mutable bool keysChanged = false;
 	/** Bit vector where each modifier's bit (using KeyInfo::Modifier's
 	  * numbering) is set iff it is a lock key that is currently on in
-	  * the emulated machine.
+	  * the emulated machine. Not for the locks that the BIOS keeps
+	  * itself, see getBiosLockMask().
 	  */
 	uint8_t locksOn = 0;
+	/** How many times 'type' pressed lock keys for the current character
+	  * (or to restore the locks at the end). It gives up after a few times,
+	  * e.g. when the running software doesn't handle the lock keys as
+	  * expected. Not part of a savestate (after loading one, 'type' may
+	  * just try a few times more).
+	  */
+	uint8_t typeLockTries = 0;
 
 	/*  Countermeasure for missing Release events on Japanese keyboard s*/
 	enum class HostKeyMap : uint8_t { UNKNOWN, EN, JP };

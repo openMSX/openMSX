@@ -49,6 +49,7 @@ class MSXEventDistributor;
 class MSXMapperIO;
 class MSXMixer;
 class MidiRecorder;
+class MidiTap;
 class PanasonicMemory;
 class PluggingController;
 class Reactor;
@@ -173,6 +174,7 @@ public:
 	[[nodiscard]] Debugger& getDebugger() { return *debugger; }
 	[[nodiscard]] MSXMixer& getMSXMixer() { return *msxMixer; }
 	[[nodiscard]] MidiRecorder& getMidiRecorder() { return *midiRecorder; }
+	[[nodiscard]] MidiTap& getMidiTap();
 	[[nodiscard]] PluggingController& getPluggingController();
 	[[nodiscard]] MSXCPU& getCPU();
 	[[nodiscard]] MSXCPUInterface& getCPUInterface();
@@ -327,6 +329,7 @@ private:
 	std::array<std::unique_ptr<JoystickPortIf>, 2> joystickPort;
 	std::unique_ptr<JoyPortDebuggable> joyPortDebuggable;
 	std::unique_ptr<RenShaTurbo> renShaTurbo;
+	std::unique_ptr<MidiTap> midiTap; // after pluggingController
 	std::unique_ptr<LedStatus> ledStatus;
 	VideoSourceSetting videoSourceSetting;
 	BooleanSetting suppressMessagesSetting;
@@ -357,7 +360,7 @@ private:
 	bool active = false;
 	bool fastForwarding = false;
 };
-SERIALIZE_CLASS_VERSION(MSXMotherBoard, 5);
+SERIALIZE_CLASS_VERSION(MSXMotherBoard, 6);
 
 class ExtCmd final : public RecordedCommand
 {

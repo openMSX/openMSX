@@ -700,6 +700,7 @@
     <ClCompile Include="$(OpenMSXSrcDir)\sound\KeyClick.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\sound\Mixer.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\sound\MidiRecorder.cc" />
+    <ClCompile Include="$(OpenMSXSrcDir)\sound\MidiTap.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\sound\MidiConvert.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\sound\MSXMakoto.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\sound\YM2608.cc" />
@@ -723,6 +724,7 @@
     <ClCompile Include="$(OpenMSXSrcDir)\sound\SDLSoundDriver.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\sound\SN76489.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\sound\SNPSG.cc" />
+    <ClCompile Include="$(OpenMSXSrcDir)\sound\SoundChipTracker.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\sound\SoundDevice.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\sound\VLM5030.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\sound\WavAudioInput.cc" />
@@ -734,11 +736,6 @@
     <ClCompile Include="$(OpenMSXSrcDir)\sound\Y8950Periphery.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\sound\YM2151.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\sound\YM2413.cc" />
-    <ClCompile Include="$(OpenMSXSrcDir)\sound\YM2413Burczynski.cc" />
-    <ClCompile Include="$(OpenMSXSrcDir)\sound\YM2413Okazaki.cc" />
-    <ClCompile Include="$(OpenMSXSrcDir)\sound\YM2413NukeYKT.cc" />
-    <ClCompile Include="$(OpenMSXSrcDir)\sound\YM2413OriginalNukeYKT.cc" />
-    <ClCompile Include="$(OpenMSXSrcDir)\sound\opll.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\sound\YMF262.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\sound\YMF278.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\sound\YMF278B.cc" />
@@ -1343,8 +1340,6 @@
     <None Include="$(OpenMSXSrcDir)\sound\BlipBuffer.hh" />
     <None Include="$(OpenMSXSrcDir)\sound\BlipConfig.hh" />
     <None Include="$(OpenMSXSrcDir)\sound\BlipTable.ii" />
-    <None Include="$(OpenMSXSrcDir)\sound\YM2413OkazakiConfig.hh" />
-    <None Include="$(OpenMSXSrcDir)\sound\YM2413OkazakiTable.ii" />
     <None Include="$(OpenMSXSrcDir)\sound\DACSound16S.hh" />
     <None Include="$(OpenMSXSrcDir)\sound\DACSound8U.hh" />
     <None Include="$(OpenMSXSrcDir)\sound\DalSoRiR2.hh" />
@@ -1354,6 +1349,7 @@
     <None Include="$(OpenMSXSrcDir)\sound\KeyClick.hh" />
     <None Include="$(OpenMSXSrcDir)\sound\Mixer.hh" />
     <None Include="$(OpenMSXSrcDir)\sound\MidiRecorder.hh" />
+    <None Include="$(OpenMSXSrcDir)\sound\MidiTap.hh" />
     <None Include="$(OpenMSXSrcDir)\sound\MidiConvert.hh" />
     <None Include="$(OpenMSXSrcDir)\sound\MSXAudio.hh" />
     <None Include="$(OpenMSXSrcDir)\sound\MSXFmPac.hh" />
@@ -1376,6 +1372,7 @@
     <None Include="$(OpenMSXSrcDir)\sound\SDLSoundDriver.hh" />
     <None Include="$(OpenMSXSrcDir)\sound\SN76489.hh" />
     <None Include="$(OpenMSXSrcDir)\sound\SNPSG.hh" />
+    <None Include="$(OpenMSXSrcDir)\sound\SoundChipTracker.hh" />
     <None Include="$(OpenMSXSrcDir)\sound\SoundDevice.hh" />
     <None Include="$(OpenMSXSrcDir)\sound\SoundDriver.hh" />
     <None Include="$(OpenMSXSrcDir)\sound\VLM5030.hh" />
@@ -1389,14 +1386,6 @@
     <None Include="$(OpenMSXSrcDir)\sound\Y8950Periphery.hh" />
     <None Include="$(OpenMSXSrcDir)\sound\YM2151.hh" />
     <None Include="$(OpenMSXSrcDir)\sound\YM2413.hh" />
-    <None Include="$(OpenMSXSrcDir)\sound\YM2413Burczynski.hh" />
-    <None Include="$(OpenMSXSrcDir)\sound\YM2413Core.hh" />
-    <None Include="$(OpenMSXSrcDir)\sound\YM2413Interface.hh" />
-    <None Include="$(OpenMSXSrcDir)\sound\YM2413Okazaki.hh" />
-    <None Include="$(OpenMSXSrcDir)\sound\YM2413NukeYKT.hh" />
-    <None Include="$(OpenMSXSrcDir)\sound\YM2413NukeYktTables.ii" />
-    <None Include="$(OpenMSXSrcDir)\sound\YM2413OriginalNukeYKT.hh" />
-    <None Include="$(OpenMSXSrcDir)\sound\opll.hh" />
     <None Include="$(OpenMSXSrcDir)\sound\YMF262.hh" />
     <None Include="$(OpenMSXSrcDir)\sound\YMF278.hh" />
     <None Include="$(OpenMSXSrcDir)\sound\YMF278B.hh" />

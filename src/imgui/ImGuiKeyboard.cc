@@ -16,11 +16,13 @@
 
 #include <imgui.h>
 
+#include <algorithm>
 #include <array>
 #include <iterator>
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 
 namespace openmsx {
 
@@ -134,10 +136,10 @@ static constexpr std::array msxKeys = {
 	Key{".",      {712,108}, {36,32}, KeyMatrixPosition{0xA7}},
 	Key{"+",      {752,108}, {36,32}, KeyMatrixPosition{0x91}},
 
-	Key{"Left",   {652,144}, {36,68}, KeyMatrixPosition{0x84}},
-	Key{"Up",     {692,144}, {36,32}, KeyMatrixPosition{0x85}},
-	Key{"Down",   {692,180}, {36,32}, KeyMatrixPosition{0x86}},
-	Key{"Right",  {732,144}, {36,68}, KeyMatrixPosition{0x87}},
+	Key{"←",      {652,144}, {36,68}, KeyMatrixPosition{0x84}},
+	Key{"↑",      {692,144}, {36,32}, KeyMatrixPosition{0x85}},
+	Key{"↓",      {692,180}, {36,32}, KeyMatrixPosition{0x86}},
+	Key{"→",      {732,144}, {36,68}, KeyMatrixPosition{0x87}},
 };
 
 // The keyboard of the Spectravideo SVI-328
@@ -215,12 +217,12 @@ static constexpr std::array sviKeys = {
 	Key{"Space",  {160,180},{316,32}, KeyMatrixPosition{0x80}},
 
 	Key{"Sel",    {620,  0}, {36,32}, KeyMatrixPosition{0x84}},
-	Key{"Up",     {660,  0}, {36,32}, KeyMatrixPosition{0x57}},
+	Key{"↑",      {660,  0}, {36,32}, KeyMatrixPosition{0x57}},
 	Key{"Print",  {700,  0}, {36,32}, KeyMatrixPosition{0x85}},
 	Key{"/",      {740,  0}, {36,32}, KeyMatrixPosition{0xA5}},
-	Key{"Left",   {620, 36}, {36,32}, KeyMatrixPosition{0x67}},
-	Key{"Down",   {660, 36}, {36,32}, KeyMatrixPosition{0x77}},
-	Key{"Right",  {700, 36}, {36,32}, KeyMatrixPosition{0x87}},
+	Key{"←",      {620, 36}, {36,32}, KeyMatrixPosition{0x67}},
+	Key{"↓",      {660, 36}, {36,32}, KeyMatrixPosition{0x77}},
+	Key{"→",      {700, 36}, {36,32}, KeyMatrixPosition{0x87}},
 	Key{"*",      {740, 36}, {36,32}, KeyMatrixPosition{0xA4}},
 	Key{"7",      {620, 72}, {36,32}, KeyMatrixPosition{0x97}},
 	Key{"8",      {660, 72}, {36,32}, KeyMatrixPosition{0xA0}},
@@ -305,33 +307,101 @@ static constexpr std::array segaKeys = {
 	Key{"Home",   {452,144}, {48,32}, KeyMatrixPosition{0x24}},
 	Key{"Ins",    {504,144}, {48,32}, KeyMatrixPosition{0x34}},
 
-	Key{"Up",     {640, 36}, {36,32}, KeyMatrixPosition{0x66}},
-	Key{"Left",   {600, 72}, {36,32}, KeyMatrixPosition{0x55}},
-	Key{"Right",  {680, 72}, {36,32}, KeyMatrixPosition{0x65}},
-	Key{"Down",   {640,108}, {36,32}, KeyMatrixPosition{0x45}},
+	Key{"↑",      {640, 36}, {36,32}, KeyMatrixPosition{0x66}},
+	Key{"←",      {600, 72}, {36,32}, KeyMatrixPosition{0x55}},
+	Key{"→",      {680, 72}, {36,32}, KeyMatrixPosition{0x65}},
+	Key{"↓",      {640,108}, {36,32}, KeyMatrixPosition{0x45}},
 };
+
+static std::optional<unsigned> getPrintable(const UnicodeKeymap& keymap, KeyMatrixPosition pos, uint8_t mods)
+{
+	auto u = keymap.getUnicode(pos, mods);
+	if (u && (*u > 0x20) && (*u != 0x7f) && (*u != 0xa0)) return u;
+	return {};
+}
+
+// Which character does a key type while these modifiers are active? Returns
+// nullopt if it types nothing (visible).
+//
+// This uses the unicodemap in reverse. The unicodemap tells for each character
+// how to type it: one key with one combination of modifiers. So when a
+// combination is NOT in the unicodemap, there are two possibilities:
+//  - it types nothing, or
+//  - it types a character that's already listed with another combination.
+// The unicodemap doesn't tell which of the two it is. The rules below find the
+// second case: they describe which modifiers make no difference on the MSX.
+// (Known exception: the backslash key on international machines types nothing
+// with CODE, but rule 1 says it still types a backslash.)
+static std::optional<unsigned> getTypedCharacter(
+	std::span<const Key> keys, const UnicodeKeymap& keymap, KeyMatrixPosition pos, uint8_t mods)
+{
+	using Mask = UnicodeKeymap::KeyInfo;
+	static constexpr uint8_t SHIFT_GRAPH = Mask::SHIFT_MASK | Mask::GRAPH_MASK;
+
+	// Rule 1: CODE/KANA makes no difference for keys that have no character
+	// with it at all. E.g. digits on Russian and Korean machines.
+	if (!(keymap.getRelevantMods({pos, 0}) & Mask::CODE_MASK)) {
+		mods &= ~Mask::CODE_MASK;
+	}
+	// Rule 2: CODE/KANA makes no difference together with GRAPH.
+	if (mods & Mask::GRAPH_MASK) {
+		mods &= ~Mask::CODE_MASK;
+	}
+	// Rule 3: SHIFT makes no difference together with GRAPH on machines that
+	// have no characters for SHIFT+GRAPH at all. E.g. Japanese machines.
+	if (((mods & SHIFT_GRAPH) == SHIFT_GRAPH) &&
+	    std::ranges::none_of(keys, [&](const auto& key) {
+	            return getPrintable(keymap, key.matrixPos, SHIFT_GRAPH).has_value();
+	    })) {
+		mods &= ~Mask::SHIFT_MASK;
+	}
+
+	// Rule 4: CAPS only makes a difference for the characters that are in the
+	// unicodemap both with and without it (kana), and for letters (see below).
+	auto find = [&](uint8_t modMask) {
+		auto u = getPrintable(keymap, pos, modMask);
+		return u ? u : getPrintable(keymap, pos, modMask ^ Mask::CAPS_MASK);
+	};
+	auto result = find(mods);
+
+	// Rule 5: SHIFT makes no difference for kana, except for the few keys that
+	// do have another character with SHIFT (those were found above).
+	if (!result && (mods & Mask::SHIFT_MASK)) {
+		auto kana = find(mods & ~Mask::SHIFT_MASK);
+		if (kana && (0x3040 <= *kana) && (*kana <= 0x30ff)) result = kana;
+	}
+
+	// The unicodemap has the letters without CAPS: that swaps upper and lower case.
+	if (result && (mods & Mask::CAPS_MASK)) {
+		bool letter = (('a' <= *result) && (*result <= 'z')) ||
+		              (('A' <= *result) && (*result <= 'Z'));
+		if (letter) *result ^= 0x20;
+	}
+	return result;
+}
 
 // The label of a key: for keys that type a character, what they type on this
 // machine (without and with SHIFT), according to the unicodemap of the
 // machine. That's also what the 'type' command and the CHARACTER mapping mode
-// use. Other keys keep the label of the table.
-static std::string getLabel(const Key& key, const UnicodeKeymap& keymap)
+// use. While modifiers are active ('mods'): only what the key types with those,
+// empty if that's nothing. Other keys keep the label of the table.
+static std::string getLabel(std::span<const Key> keys, const Key& key,
+                            const UnicodeKeymap& keymap, uint8_t mods)
 {
 	using Mask = UnicodeKeymap::KeyInfo;
-	auto printable = [&](uint8_t mods) -> std::optional<unsigned> {
-		auto u = keymap.getUnicode(key.matrixPos, mods);
-		if (u && (*u > 0x20) && (*u != 0x7f) && (*u != 0xa0)) return u;
-		return {};
-	};
-	auto base  = printable(0);
-	auto shift = printable(Mask::SHIFT_MASK);
+	auto base  = getPrintable(keymap, key.matrixPos, 0);
+	auto shift = getPrintable(keymap, key.matrixPos, Mask::SHIFT_MASK);
 	auto toUtf8 = [](unsigned u) {
 		std::string result;
 		utf8::unchecked::append(u, std::back_inserter(result));
 		return result;
 	};
+	if (mods) {
+		if (auto u = getTypedCharacter(keys, keymap, key.matrixPos, mods)) return toUtf8(*u);
+	}
 	if (keymap.isDeadKey(key.matrixPos)) return "Dead";
 	if (!base && !shift) return key.label;
+	if (mods) return {}; // types nothing with these modifiers
 	if (!base) return toUtf8(*shift);
 	if (!shift || (*shift == *base)) return toUtf8(*base);
 	// a letter with its capital (or the other way around): only the capital
@@ -339,6 +409,17 @@ static std::string getLabel(const Key& key, const UnicodeKeymap& keymap)
 	if (('A' <= *base) && (*base <= 'Z') && (*shift == *base + 32)) return toUtf8(*base);
 	// like on the keycaps: the shifted character above the other one
 	return strCat(toUtf8(*shift), '\n', toUtf8(*base));
+}
+
+// Does the current font have all characters of this label?
+static bool inFont(std::string_view label)
+{
+	auto* font = ImGui::GetFont();
+	for (auto it = label.begin(); it != label.end(); /**/) {
+		auto u = utf8::unchecked::next(it);
+		if ((u > IM_UNICODE_CODEPOINT_MAX) || !font->IsGlyphInFont(ImWchar(u))) return false;
+	}
+	return true;
 }
 
 void ImGuiKeyboard::save(ImGuiTextBuffer& buf)
@@ -369,14 +450,26 @@ void ImGuiKeyboard::paint(MSXMotherBoard* motherBoard)
 		default:   break; // e.g. ColecoVision: no keyboard
 	}
 
-	if (motherBoard->getMachineID() != labelsMachineID) {
-		labelsMachineID = motherBoard->getMachineID();
-		const auto& keymap = keyboard->getUnicodeKeymap();
-		labels.clear();
-		for (const auto& key : keys) {
-			labels.push_back(getLabel(key, keymap));
-		}
+	using KeyInfo = UnicodeKeymap::KeyInfo;
+	auto mods = keyboard->getActiveModifiers();
+	// The normal labels show both the character without and with SHIFT, and
+	// only the capital of letters: also use those for only CAPS, and for
+	// CTRL (that doesn't type visible characters).
+	if ((mods & KeyInfo::CTRL_MASK) ||
+	    !(mods & (KeyInfo::SHIFT_MASK | KeyInfo::GRAPH_MASK | KeyInfo::CODE_MASK))) {
+		mods = 0;
 	}
+	bool otherMachine = motherBoard->getMachineID() != labelsMachineID;
+	auto calcLabels = [&](std::vector<std::string>& result, uint8_t modMask) {
+		result.clear();
+		for (const auto& key : keys) {
+			result.push_back(getLabel(keys, key, keyboard->getUnicodeKeymap(), modMask));
+		}
+	};
+	if (otherMachine) calcLabels(labels, 0);
+	if (otherMachine || (mods != labelsModifiers)) calcLabels(modLabels, mods);
+	labelsMachineID = motherBoard->getMachineID();
+	labelsModifiers = mods;
 	// the keypad keys only when the machine has a keypad
 	// (on MSX and SVI rows 9 and 10 are the keypad, the Sega matrix uses
 	// these rows for other keys)
@@ -413,8 +506,23 @@ void ImGuiKeyboard::paint(MSXMotherBoard* motherBoard)
 
 			ImGui::SetCursorPos(origin + scale * key.pos);
 			im::StyleColor(ImGuiCol_Button, getColor(active ? imColor::KEY_ACTIVE : imColor::KEY_NOT_ACTIVE), [&]{
-				ImGui::Button(labels[i].c_str(), scale * key.size);
+				ImGui::Button("##key", scale * key.size);
 			});
+			// Center the label, but if it's too high show the bottom part: that's
+			// what the key types without SHIFT. (Button() would show the top.)
+			// When the font doesn't have the character (e.g. it may not have
+			// Japanese characters): show the normal label, but dimmed. (A key
+			// that types nothing is empty.)
+			bool dim = mods && !inFont(modLabels[i]);
+			const char* label = ((mods && !dim) ? modLabels : labels)[i].c_str();
+			gl::vec2 tl = ImGui::GetItemRectMin();
+			gl::vec2 br = ImGui::GetItemRectMax();
+			auto space = br - tl - gl::vec2(ImGui::CalcTextSize(label));
+			gl::vec2 offset(std::max(0.5f * space.x, 0.0f), std::min(0.5f * space.y, space.y));
+			ImVec4 clip(tl.x, tl.y, br.x, br.y);
+			ImGui::GetWindowDrawList()->AddText(nullptr, 0.0f, tl + offset,
+				ImGui::GetColorU32(dim ? ImGuiCol_TextDisabled : ImGuiCol_Text),
+				label, nullptr, 0.0f, &clip);
 
 			if (ImGui::IsItemActivated()) {
 				manager.execute(makeTclList("keymatrixdown", row, mask));

@@ -317,6 +317,7 @@ void ImGuiSMSVDPSprites::paint(MSXMotherBoard* motherBoard)
 		auto renderSpriteAttrib = [&](int sprite, float zoomFactor) {
 			auto zoomVec = zoomFactor * gl::vec2{float(spriteW), float(spriteH)};
 			auto [uv1, uv2] = spriteUV(spriteTile(sprite));
+			im::ScopedTextureParams texParams; // nearest
 			if (type == TMS) {
 				auto flags = vram[(attBase + 4 * sprite + 3) & 0x3fff];
 				auto color = flags & 0x0f;
@@ -430,6 +431,7 @@ void ImGuiSMSVDPSprites::paint(MSXMotherBoard* motherBoard)
 			}
 			auto fullSize = gl::vec2(patternTexSize) * float(zm);
 			im::Child("##pattern", {0, childHeightWithScrollbar(fullSize.y)}, 0, ImGuiWindowFlags_HorizontalScrollbar, [&]{
+				im::ScopedTextureParams texParams; // textures use their own (nearest / repeat) parameters
 				auto pos1 = ImGui::GetCursorPos();
 				gl::vec2 scrnPos = ImGui::GetCursorScreenPos();
 				if (type == SMS) {
@@ -514,6 +516,7 @@ void ImGuiSMSVDPSprites::paint(MSXMotherBoard* motherBoard)
 			auto zoomSize = gl::vec2{float(spriteW), float(spriteH)} * float(zm);
 			auto fullSize = zoomSize * gl::vec2(8, float(rows));
 			im::Child("##attrib", {0, childHeightWithScrollbar(fullSize.y)}, 0, ImGuiWindowFlags_HorizontalScrollbar, [&]{
+				im::ScopedTextureParams texParams; // textures use their own (nearest / repeat) parameters
 				if (type == NONE) {
 					ImGui::TextUnformatted("No sprites in this screen mode"sv);
 				} else {
@@ -664,6 +667,7 @@ void ImGuiSMSVDPSprites::paint(MSXMotherBoard* motherBoard)
 
 			auto fullSize = float(zm) * gl::vec2(256, float(lines));
 			im::Child("##screen", {0.0f, childHeightWithScrollbar(fullSize.y)}, 0, ImGuiWindowFlags_HorizontalScrollbar, [&]{
+				im::ScopedTextureParams texParams; // textures use their own (nearest / repeat) parameters
 				auto* drawList = ImGui::GetWindowDrawList();
 				gl::vec2 scrnPos = ImGui::GetCursorScreenPos();
 

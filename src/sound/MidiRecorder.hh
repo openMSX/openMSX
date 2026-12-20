@@ -3,8 +3,8 @@
 
 #include "Clock.hh"
 #include "EmuTime.hh"
-#include "MSXMixer.hh"
 #include "MidiConvert.hh"
+#include "SoundChipTracker.hh"
 
 #include <array>
 #include <cstddef>
@@ -25,10 +25,7 @@ class MidiRecordCmd;
   *
   * Supported chips: PSG (AY-3-8910/YM2149), SCC/SCC+ and MSX-Music (YM2413).
   *
-  * The chips do not know about this class: it observes them (see AY8910, SCC
-  * and YM2413) and for chips that are added later it observes the MSXMixer.
-  * It only does this while it is needed: while recording or while there is a
-  * listener. Otherwise the chips have no observers and there is no overhead.
+  * The chips are only observed while recording (see SoundChipTracker).
   *
   * While recording, only the writes to the chip registers (together with their
   * exact emulation time) are logged. The conversion to MIDI events is done
@@ -39,13 +36,13 @@ class MidiRecordCmd;
   * used. If more than 15 melodic voices were used, the result is split in two
   * files: PSG (+SCC) in the first and MSX-Music in the second.
   */
-class MidiRecorder final : private SoundDeviceObserver
+class MidiRecorder final : private SoundChipTracker
 {
 public:
 	static constexpr std::string_view MIDI_DIR = "midi";
 	static constexpr std::string_view MIDI_EXTENSION = ".mid";
 
-	enum class Chip : uint8_t { PSG, SCC, OPLL };
+	using Chip = SoundChipTracker::Chip;
 
 	/** FULL: as close to the chips as possible (repeated notes, flutter,
 	  * vibrato as pitch bend). SIMPLE: fewer, longer notes, easier to edit. */
@@ -99,42 +96,14 @@ private:
 		uint8_t reg;
 		uint8_t value;
 	};
-	struct ChipState {
-		float clock; // as the chip tells it when it is registered
-		Chip kind;
-		bool alive = true; // false: unregistered, the id is free
-	};
-
-	class ChipObserverBase;
-	template<typename Device> class ChipObserver;
-
-	// SoundDeviceObserver
-	void update(const MSXMixer& mixer, SoundDevice& device, bool added) noexcept override;
-	void subjectDeleted(const MSXMixer& mixer) override;
-
-	/** Observe the chips (and the mixer) while recording, see above. */
-	void attachAll();
-	void detachAll();
-	/** Observe a chip and log its register values as they are now. */
-	void addChip(SoundDevice& device);
-	/** A chip is removed from the machine: its voices are silenced and its
-	  * state is forgotten. */
-	void chipRemoved(ChipObserverBase& observer);
-
-	[[nodiscard]] unsigned registerChip(Chip kind, float clock);
-	void unregisterChip(unsigned id);
-
-	// The chip register writes, called by the observers of the chips. There
-	// are only observers while recording.
-	void psgWriteReg(unsigned id, unsigned reg, uint8_t value, EmuTime time) {
-		log(uint8_t(id), uint8_t(reg & 15), value, time);
+	// SoundChipTracker
+	void psgRegWrite(unsigned id, unsigned reg, uint8_t value, EmuTime time) override {
+		log(uint8_t(id), uint8_t(reg), value, time);
 	}
-	/** A write to a YM2413 register 0x00..0x3F. */
-	void opllWriteReg(unsigned id, unsigned reg, uint8_t value, EmuTime time) {
-		log(uint8_t(id), uint8_t(reg & 0x3F), value, time);
+	void sccRegWrite(unsigned id, unsigned reg, uint8_t value, EmuTime time) override {
+		log(uint8_t(id), uint8_t(reg), value, time);
 	}
-	/** Write to an SCC register, in the SCC+ layout (see SCC.hh). */
-	void sccWriteReg(unsigned id, unsigned reg, uint8_t value, EmuTime time) {
+	void opllRegWrite(unsigned id, unsigned reg, uint8_t value, EmuTime time) override {
 		log(uint8_t(id), uint8_t(reg), value, time);
 	}
 
@@ -142,9 +111,6 @@ private:
 	[[nodiscard]] Result convertAndWrite(EmuTime endTime);
 
 private:
-	MSXMotherBoard& motherBoard;
-	std::vector<ChipState> chips;
-	std::vector<std::unique_ptr<ChipObserverBase>> chipObservers;
 	std::vector<LogEntry> entries;
 	std::string filename;
 	Clock<midi::TICKS_PER_SECOND> tickClock{EmuTime::zero()}; // from the start of the recording

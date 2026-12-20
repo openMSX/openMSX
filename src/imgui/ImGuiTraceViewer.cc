@@ -192,7 +192,7 @@ struct DrawCoarse {
 		if (!rowHovered) return;
 		auto mouseX = ImGui::GetIO().MousePos.x;
 		if (mouseX < xf0 || xf1 <= mouseX) return;
-		drawList->AddLine({mouseX, y0}, {mouseX, y1}, colorHover, 2.0f);
+		drawList->AddLineV(mouseX, y0, y1, colorHover, 2.0f, ImDrawFlags_StrokeCenterBiased);
 
 		if (!convertor) return;
 		auto [it, _] = find_closest(
@@ -223,7 +223,7 @@ static void drawEventsVoid(
 
 	auto minX = drawList->GetClipRectMin().x;
 	auto maxX = drawList->GetClipRectMax().x;
-	drawList->AddLine({minX, y1}, {maxX, y1}, colorLine);
+	drawList->AddLineH(minX, maxX, y1, colorLine);
 	if (events.empty()) return;
 
 	auto highLightTime = [&] {
@@ -250,7 +250,7 @@ static void drawEventsVoid(
 		auto color = hover ? colorHover : colorNormal;
 		auto thickness = hover ? 2.0f : 1.0f;
 		drawList->AddPolyline(points.data(), narrow<int>(points.size()), color, thickness);
-		drawList->AddLine({x0, y0}, {x0, y1}, color, thickness);
+		drawList->AddLineV(x0, y0, y1, color, thickness, ImDrawFlags_StrokeCenterBiased);
 	};
 	auto dummyFormat = Tracer::Trace::Format::DEC;
 	processTimeline(events, maxT, convertor, drawDetailed,
@@ -376,7 +376,7 @@ static void drawEventsValue(
 		auto tl = gl::vec2{xf0, y0};
 		auto br = gl::vec2{xf1, y1};
 		if (event.value.holds_alternative<std::monostate>()) {
-			drawList->AddLine({xf0, y2}, {xf1, y2}, color, thickness);
+			drawList->AddLineH(xf0, xf1, y2, color, thickness, ImDrawFlags_StrokeCenterBiased);
 		} else {
 			std::array<char, 64> tmpBuf;
 			auto valueStr = ImGuiTraceViewer::formatTraceValue(event.value, tmpBuf, format);
@@ -1197,8 +1197,8 @@ void ImGuiTraceViewer::drawSplitter(float width)
 	auto col_sep = ImGui::GetColorU32(ImGuiCol_Separator);
 	auto col_sep_active = ImGui::GetColorU32(ImGuiCol_SeparatorActive);
 	auto col_hover = ImGui::GetColorU32(ImGuiCol_SeparatorHovered);
-	ImGui::GetWindowDrawList()->AddLine(
-		ImVec2(x_center, y0), ImVec2(x_center, y1), active ? col_sep_active : (hovered ? col_hover : col_sep), 1.0f);
+	ImGui::GetWindowDrawList()->AddLineV(
+		x_center, y0, y1, active ? col_sep_active : (hovered ? col_hover : col_sep), 1.0f);
 
 	ImGui::SameLine(0.0f, 0.0f);
 }
@@ -1229,7 +1229,7 @@ void ImGuiTraceViewer::drawRuler(gl::vec2 size, const Convertor& convertor, EmuT
 	auto y2 = size.y;
 	gl::vec2 clipMin = drawList->GetClipRectMin();
 	gl::vec2 clipMax = drawList->GetClipRectMax();
-	drawList->AddLine({clipMin.x, clipMin.y + y0}, {clipMax.x, clipMin.y + y0}, colorTick);
+	drawList->AddLineH(clipMin.x, clipMax.x, clipMin.y + y0, colorTick);
 
 	for (const auto& l : labels) {
 		const auto& text = l.text;
@@ -1239,7 +1239,7 @@ void ImGuiTraceViewer::drawRuler(gl::vec2 size, const Convertor& convertor, EmuT
 		drawText(drawList, clipMin + gl::vec2{centerX - textSize.x * 0.5f, scrollY}, colorText, text);
 		for (auto i : xrange(10)) {
 			auto x = convertor.timeToX(EmuTime::fromDouble(value + double(i) * minorStep));
-			drawList->AddLine(clipMin + gl::vec2{x, y0}, clipMin + gl::vec2{x, (i % 5) == 0 ? y2 : y1}, colorTick);
+			drawList->AddLineV(clipMin.x + x, clipMin.y + y0, clipMin.y + ((i % 5) == 0 ? y2 : y1), colorTick);
 		}
 	}
 }
@@ -1364,7 +1364,7 @@ void ImGuiTraceViewer::drawGraphs(float rulerHeight, float rowHeight, int mouseR
 		auto drawLine = [&](EmuTime t, ImU32 color) {
 			if (t != EmuTime::infinity()) {
 				auto x = float(convertor.timeToX(t) + clipMin.x);
-				drawList->AddLine({x, clipMin.y}, {x, clipMax.y}, color);
+				drawList->AddLineV(x, clipMin.y, clipMax.y, color);
 			}
 		};
 		drawLine(selectedTime1, IM_COL32(0, 255, 0, 255)); // green
@@ -1685,7 +1685,7 @@ static inline void TextUnformattedUnderlined(std::string_view text)
 	auto start = gl::vec2{p.x, p.y + size.y + 2.0f};
 	auto end = gl::vec2{p.x + size.x, start.y};
 	auto color = getColor(imColor::TEXT);
-	ImGui::GetWindowDrawList()->AddLine(start, end, color);
+	ImGui::GetWindowDrawList()->AddLineH(start.x, end.x, start.y, color);
 	ImGui::NewLine();
 }
 

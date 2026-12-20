@@ -288,6 +288,7 @@ void ImGuiV9990Tiles::paint(MSXMotherBoard* motherBoard)
 					              layer ? v9990->getScrollBX() : v9990->getScrollAX(), ", ",
 					              layer ? v9990->getScrollBY() : v9990->getScrollAY(), ')');
 					im::Child(layer ? "##nameB" : "##nameA", childSize, 0, ImGuiWindowFlags_HorizontalScrollbar, [&]{
+						im::ScopedTextureParams texParams; // textures use their own (nearest / repeat) parameters
 						gl::vec2 scrnPos = ImGui::GetCursorScreenPos();
 						auto* drawList = ImGui::GetWindowDrawList();
 

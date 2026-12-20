@@ -134,7 +134,8 @@ runs:
         mkdir -p derived/wxcatapult
         curl -L -o wxcatapult.zip \
           https://github.com/openMSX/wxcatapult/releases/download/wxcatapult-ci-latest/catapult-19.0-8-g7ff2d47-Windows-VC-x64-bin.zip
-        unzip -q wxcatapult.zip -d derived/wxcatapult
+        # (the Windows runner has no unzip)
+        py -m zipfile -e wxcatapult.zip derived/wxcatapult
 
     # Install WiX so we can build the MSI; only for windows-vc runs
     - name: Install WiX Toolset 3.11
