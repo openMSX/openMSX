@@ -166,7 +166,7 @@ void ImGuiOpenFile::common(Type type, const std::string& title, std::vector<File
                            const std::function<void(const std::string&)>& callback,
                            zstring_view lastLocationHint)
 {
-	if (pending) return; // a dialog is already open
+	if (isDialogOpen()) return;
 #ifdef __APPLE__
 	// Without a "*" filter, the macOS save panel appends the extension itself
 	// (and then confirms overwriting the full name).
@@ -184,6 +184,7 @@ void ImGuiOpenFile::common(Type type, const std::string& title, std::vector<File
 void ImGuiOpenFile::showDialog(std::vector<FileFilter> filters, const std::string& location)
 {
 	pending = std::make_shared<Dialog>();
+	abandoned = false;
 	auto& dialog = *pending;
 	dialog.filters = std::move(filters);
 	dialog.sdlPatterns = to_vector(std::views::transform(dialog.filters, [](const auto& f) {
@@ -251,7 +252,7 @@ void ImGuiOpenFile::paint(MSXMotherBoard* /*motherBoard*/)
 		return std::exchange(pending->result, {});
 	}();
 	if (!result) { // still open
-		paintWaitOverlay();
+		if (!abandoned) paintWaitOverlay();
 		return;
 	}
 	auto& [file, filterIdx, error] = *result;
@@ -319,13 +320,6 @@ void ImGuiOpenFile::paintWaitOverlay() const
 	drawList->AddRectFilled(topLeft - padding, topLeft + textSize + padding,
 	                        ImGui::GetColorU32(ImGuiCol_PopupBg), ImGui::GetStyle().WindowRounding);
 	drawList->AddText(topLeft, ImGui::GetColorU32(ImGuiCol_Text), text);
-}
-
-void ImGuiOpenFile::abandonDialog()
-{
-	// The SDL callback still shares (and later destroys) the Dialog object.
-	pending = nullptr;
-	openFileCallback = {};
 }
 
 } // namespace openmsx
