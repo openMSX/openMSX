@@ -18,7 +18,7 @@
     <LibNameOgg>libogg-1.3.6</LibNameOgg>
     <LibNameSDL>SDL3-3.4.22</LibNameSDL>
     <LibNameSDL_ttf>SDL3_ttf-3.2.2</LibNameSDL_ttf>
-    <LibNameTcl>tcl8.6.18</LibNameTcl>
+    <LibNameTcl>tcl9.1.0</LibNameTcl>
     <LibNameTheora>libtheora-1.2.0</LibNameTheora>
     <LibNameVorbis>libvorbis-1.3.7</LibNameVorbis>
     <LibNameZlib>zlib-1.3.2</LibNameZlib>
