@@ -380,7 +380,7 @@ class TCL(Library):
 						if isdir(libpath):
 							yield libpath
 							for entry in listdir(libpath):
-								if entry.startswith('tcl8.'):
+								if entry.startswith(('tcl8.', 'tcl9.')):
 									tclpath = libpath + '/' + entry
 									if isdir(tclpath):
 										yield tclpath
@@ -410,9 +410,9 @@ class TCL(Library):
 							tclConfigs[path] = version
 			try:
 				# Minimum required version is 8.5.
-				# Pick the oldest possible version to minimize the risk of
-				# running into incompatible changes.
-				tclConfig = min(
+				# Pick the newest version: that is the one we ship in our own
+				# builds (see packages.py).
+				tclConfig = max(
 					( version, path )
 					for path, version in tclConfigs.items()
 					if version >= (8, 5)
