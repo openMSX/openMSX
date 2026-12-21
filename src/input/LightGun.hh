@@ -48,6 +48,7 @@ private:
 	[[nodiscard]] uint8_t withTrigger(uint8_t s, bool pulled) const;
 
 	// Pluggable
+	[[nodiscard]] HostMouse getHostMouse() const override { return HostMouse::ABSOLUTE; }
 	void plugHelper(Connector& connector, EmuTime time) override;
 	void unplugHelper(EmuTime time) override;
 

@@ -89,8 +89,8 @@ public:
 	// RTSchedulable
 	void executeRT() override;
 
-	/** Show, hide or change the host cursor, depending on fullscreen,
-	  * grab-input, pointer_hide_delay, ImGui and crosshair requests. */
+	/** Show, hide or change the host cursor, depending on mouse capture,
+	  * pointer_hide_delay, ImGui and crosshair requests. */
 	void updateCursor();
 
 private:
@@ -119,7 +119,6 @@ private:
 	SDLWindowPtr window;
 	SDL_GLContext glContext;
 
-	bool grab = false;
 	bool guiActive = false;
 	// On some systems, a buffer swap with vsync of a window that isn't
 	// visible blocks for a long time (e.g. a second under Xwayland on GNOME,

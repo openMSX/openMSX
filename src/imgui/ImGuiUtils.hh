@@ -503,6 +503,9 @@ static void chunk_by(Range&& range, BinaryPred pred, Action action)
 }
 
 TemporaryString getShortCutForCommand(const HotKey& hotkey, std::string_view command);
+/** A short description of the event of a binding, for the user, e.g.
+  * "CTRL+F8" or "middle-click". */
+std::string getBindingName(const Event& event);
 
 std::string getKeyChordName(ImGuiKeyChord keyChord);
 std::optional<ImGuiKeyChord> parseKeyChord(std::string_view name);
