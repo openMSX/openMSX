@@ -48,7 +48,11 @@ RUN microdnf install -y --setopt=install_weak_deps=0 \
     && microdnf clean all
 COPY --from=build /opt/openMSX /opt/openMSX
 ENV HOME=/home/openmsx
-RUN mkdir -p "$HOME"
+RUN mkdir -p "$HOME" && chown 1000:1000 "$HOME"
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 ENV OPENMSX_REF=/home/openmsx/.openMSX
+# Non-root by default, so a plain "docker run" does not run as root.
+# docker-compose.yml starts the container as root (user: root) on purpose, so
+# that docker/entrypoint.sh can switch to the owner of the mounted directories.
+USER 1000:1000
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh", "/opt/openMSX/bin/openmsx"]

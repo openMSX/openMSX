@@ -15,6 +15,7 @@
 # With rootless podman use `podman compose`; no extra setup is needed.
 
 x-gui: &gui
+  user: root   # docker/entrypoint.sh drops to the owner of the mounted directories
   environment: &gui-env
     DISPLAY: ${DISPLAY:-:0}
     SDL_AUDIODRIVER: pulseaudio

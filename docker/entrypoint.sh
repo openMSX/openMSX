@@ -6,8 +6,9 @@
 # The reference directory is /src for the dev image and the mounted
 # ~/.openMSX for the runtime image (OPENMSX_REF, set in the Dockerfile).
 #
-# Note: when started as a non-root user (docker run --user), nothing is
-# prepared and $HOME is not writable; use OPENMSX_UID / OPENMSX_GID instead.
+# docker-compose.yml starts the containers as root (user: root). The runtime
+# image itself defaults to uid 1000; when started as non-root (plain
+# "docker run", or --user) the command is simply executed as that user.
 #
 # Overrides: OPENMSX_UID / OPENMSX_GID. If the owner is root (for example
 # rootless Podman, where root maps to the host user), nothing is dropped.
