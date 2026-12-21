@@ -1,0 +1,62 @@
+# Usage:
+#   docker compose run --rm dev                 # shell in the dev container
+#     inside:  make -j $(nproc) && derived/*-opt/bin/openmsx
+#   docker compose run --rm openmsx -machine C-BIOS_MSX2   # slim runtime
+#   docker compose build                         # build both images
+#
+# GUI + sound are forwarded from the host (X11/XWayland and PulseAudio/
+# PipeWire-Pulse). On the host you may first need:  xhost +local:
+# The host's ~/.openMSX is mounted as the container user's ~/.openMSX (create it
+# first if missing, otherwise Docker creates it owned by root).
+# Works with podman too (use `podman compose`, add `userns_mode: keep-id`).
+
+x-gui: &gui
+  user: "${UID:-1000}:${GID:-1000}"
+  environment:
+    DISPLAY: ${DISPLAY:-:0}
+    SDL_AUDIODRIVER: pulseaudio
+    PULSE_SERVER: unix:/run/user/${UID:-1000}/pulse/native
+  volumes:
+    - /tmp/.X11-unix:/tmp/.X11-unix
+    - /run/user/${UID:-1000}/pulse:/run/user/${UID:-1000}/pulse
+    - ./roms:/roms
+    - ${HOME}/.openMSX:/home/openmsx/.openMSX   # user config, machines, extensions, savestates
+  devices:
+    - /dev/dri:/dev/dri   # OpenGL rendering
+    - /dev/snd/seq:/dev/snd/seq   # ALSA MIDI sequencer (silences "Could not open sequencer")
+  group_add:
+    - video
+    - audio
+
+services:
+  dev:
+    <<: *gui
+    build:
+      context: .
+      target: dev
+    image: openmsx-dev
+    working_dir: /src
+    stdin_open: true
+    tty: true
+    environment:
+      DISPLAY: ${DISPLAY:-:0}
+      SDL_AUDIODRIVER: pulseaudio
+      PULSE_SERVER: unix:/run/user/${UID:-1000}/pulse/native
+      CCACHE_DIR: /ccache
+    volumes:
+      - .:/src                      # build output ends up in ./derived
+      - ccache:/ccache
+      - /tmp/.X11-unix:/tmp/.X11-unix
+      - /run/user/${UID:-1000}/pulse:/run/user/${UID:-1000}/pulse
+      - ./roms:/roms
+      - ${HOME}/.openMSX:/home/openmsx/.openMSX
+
+  openmsx:
+    <<: *gui
+    build:
+      context: .
+      target: runtime
+    image: openmsx-runtime
+
+volumes:
+  ccache:
