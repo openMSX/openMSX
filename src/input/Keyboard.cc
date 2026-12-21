@@ -1256,6 +1256,10 @@ void Keyboard::changeKeyMatrixEvent(EmuTime time, uint8_t row, uint8_t newValue)
  * further characters of a text input event. The host never sends a release
  * event for it.
  */
+// Stored in 'lastUnicodeForScancode' for a key that doesn't press anything in
+// the MSX, so that its release doesn't release anything either.
+static constexpr unsigned IGNORED_KEY = unsigned(-1);
+
 static bool isTextWithoutKey(const KeyEvent& keyEvent)
 {
 	return keyEvent.getScanCode() == SDL_SCANCODE_UNKNOWN;
@@ -1546,6 +1550,11 @@ bool Keyboard::processKeyEvent(EmuTime time, bool down, const KeyEvent& keyEvent
 			// Use unicode to handle the more common combination and use direct
 			// matrix to matrix mapping for the exceptional cases (keypad).
 			unicode = 0;
+		} else if (keyEvent.isDeadKey()) {
+			// The host combines the dead key with the next key into a
+			// character, which arrives with that next key. So the dead
+			// key itself doesn't press anything in the MSX.
+			unicode = IGNORED_KEY;
 		} else {
 			unicode = keyEvent.getUnicode();
 			if ((unicode < 0x20) || ((0x7F <= unicode) && (unicode < 0xA0))) {
@@ -1583,7 +1592,9 @@ bool Keyboard::processKeyEvent(EmuTime time, bool down, const KeyEvent& keyEvent
 			lastUnicodeForScancode.emplace(it, scanCode, unicode);
 		}
 
-		if (unicode == 0) {
+		if (unicode == IGNORED_KEY) {
+			return false;
+		} else if (unicode == 0) {
 			// It was an ambiguous key (numeric key-pad, CTRL+character)
 			// or a special key according to SDL (like HOME, INSERT, etc)
 			// or a first keystroke of a composed key
@@ -1606,7 +1617,9 @@ bool Keyboard::processKeyEvent(EmuTime time, bool down, const KeyEvent& keyEvent
 		unsigned unicode = ((it != lastUnicodeForScancode.end()) && (it->first == scanCode))
 		                 ? it->second // get the unicode that was derived from this key
 		                 : 0;
-		if (unicode == 0) {
+		if (unicode == IGNORED_KEY) {
+			// nothing was pressed for this key
+		} else if (unicode == 0) {
 			// It was a special key, perform matrix to matrix mapping
 			// But only when it is not a first keystroke of a
 			// composed key

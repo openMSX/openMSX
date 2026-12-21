@@ -16,6 +16,11 @@
 #include <utility>
 #include <vector>
 
+#ifdef _WIN32
+#include <algorithm>
+#include <windows.h>
+#endif
+
 namespace openmsx {
 
 InputEventGenerator::InputEventGenerator(CommandController& commandController,
@@ -29,11 +34,49 @@ InputEventGenerator::InputEventGenerator(CommandController& commandController,
 	, escapeGrabCmd(commandController)
 {
 	eventDistributor.registerEventListener(EventType::WINDOW, *this);
+#ifdef _WIN32
+	SDL_SetWindowsMessageHook(windowsMessageHook, this);
+#endif
 }
 
 InputEventGenerator::~InputEventGenerator()
 {
+#ifdef _WIN32
+	SDL_SetWindowsMessageHook(nullptr, nullptr);
+#endif
 	eventDistributor.unregisterEventListener(EventType::WINDOW, *this);
+}
+
+#ifdef _WIN32
+bool SDLCALL InputEventGenerator::windowsMessageHook(void* userdata, MSG* msg)
+{
+	// SDL3 doesn't tell whether a key is a dead key, but Windows does: the
+	// key press message of a dead key is followed by a WM_DEADCHAR message
+	// (instead of WM_CHAR), with the same scan code. Remember that scan
+	// code in the form that SDL puts in the 'raw' field of its key event.
+	if (msg->message == one_of(UINT(WM_DEADCHAR), UINT(WM_SYSDEADCHAR))) {
+		auto& self = *static_cast<InputEventGenerator*>(userdata);
+		auto keyFlags = HIWORD(msg->lParam);
+		uint16_t scanCode = LOBYTE(keyFlags) & ~0x80;
+		if (keyFlags & KF_EXTENDED) scanCode |= 0xE000;
+		self.deadKeyScanCodes.push_back(scanCode);
+	}
+	return true; // let SDL process the message as usual
+}
+#endif
+
+bool InputEventGenerator::takeDeadKey([[maybe_unused]] uint16_t raw)
+{
+#ifdef _WIN32
+	// SDL processes the WM_DEADCHAR message of a key while collecting events,
+	// so before the key event comes out of its queue.
+	if (auto it = std::ranges::find(deadKeyScanCodes, raw);
+	    it != deadKeyScanCodes.end()) {
+		deadKeyScanCodes.erase(it);
+		return true;
+	}
+#endif
+	return false;
 }
 
 void InputEventGenerator::wait()
@@ -150,6 +193,10 @@ void InputEventGenerator::poll(std::optional<int> timeoutMs)
 		}
 	}
 	handlePending();
+#ifdef _WIN32
+	// All key events that SDL made so far have been handled.
+	deadKeyScanCodes.clear();
+#endif
 }
 
 void InputEventGenerator::setNewOsdControlButtonState(unsigned newState)
@@ -301,6 +348,7 @@ void InputEventGenerator::handleKeyDown(SDL_KeyboardEvent key, uint32_t unicode)
 		memcpy(&evt.key, &key, sizeof(key));
 		evt.key.mod = normalizeModifier(key.key, key.mod);
 		evt.key.reserved = unicode;
+		if (takeDeadKey(key.raw)) evt.key.reserved |= KeyEvent::DEAD_KEY;
 		Event event = KeyDownEvent(evt);
 		triggerOsdControlEventsFromKeyEvent(SDLKey::create(key.key, key.scancode, true, key.mod), key.repeat);
 		eventDistributor.distributeEvent(std::move(event));
