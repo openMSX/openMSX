@@ -11,6 +11,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <span>
 
 namespace openmsx {
 
@@ -54,6 +55,7 @@ private:
 	void startTextInput();
 	void handle(SDL_Event& evt);
 	void handleKeyDown(SDL_KeyboardEvent key, uint32_t unicode);
+	void handleKeyDownWithText(const SDL_KeyboardEvent& key, std::span<const uint32_t> text);
 	void splitText(uint64_t timestamp, const char* utf8);
 	void setGrabInput(bool grab) const;
 
