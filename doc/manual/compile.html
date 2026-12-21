@@ -1011,12 +1011,6 @@ make staticbindist
     </ul>
     <p>To build both images:</p>
     <div class="commandline">docker compose build</div>
-    <p>
-      The Fedora version is set by the <code>FEDORA_VERSION</code> argument at
-      the top of the <code>Dockerfile</code>. Fedora releases are supported for
-      a limited time only, so update it when the version in use reaches its end
-      of life.
-    </p>
 
     <h3><a id="dockerrun">6.2 Running openMSX</a></h3>
 
@@ -1038,8 +1032,9 @@ make staticbindist
       <li>OpenGL rendering, through <code>/dev/dri</code>.</li>
       <li>
         The ALSA MIDI sequencer <code>/dev/snd/seq</code>. If your host does not
-        have it (the <code>snd_seq</code> kernel module is not loaded), remove
-        that line from <code>docker-compose.yml</code>.
+        have it (the <code>snd_seq</code> kernel module is not loaded),
+        <code>docker compose</code> refuses to start, and you must remove that
+        line from <code>docker-compose.yml</code>.
       </li>
       <li>
         The directory <code>roms</code> in the source tree, available as
@@ -1069,15 +1064,18 @@ make staticbindist
       with your normal tools on the host and build inside the container:
     </p>
     <div class="commandline">
-      ./configure make -j $(nproc)<br />
+      ./configure<br />
+      make -j $(nproc)<br />
       derived/x86_64-linux-opt/bin/openmsx -machine C-BIOS_MSX2
     </div>
     <p>
       The build output ends up in the <code>derived</code> directory of your
       source tree, so incremental builds work as usual. The compiler cache is
       kept in a Docker volume called <code>ccache</code> and survives between
-      runs. The container runs with your user and group id, so the files it
-      creates belong to you.
+      runs. The container starts as root and then switches to the owner of the
+      mounted source tree, so the files it creates belong to you, whatever your
+      user id is. If that detection does not suit your setup, set
+      <code>OPENMSX_UID</code> and <code>OPENMSX_GID</code> in the environment.
     </p>
 
     <h3><a id="dockernotes">6.4 Notes</a></h3>
@@ -1089,9 +1087,9 @@ make staticbindist
         after you change the code.
       </li>
       <li>
-        With Podman, use <code>podman compose</code> and add
-        <code>userns_mode: keep-id</code> to the services, so that the mounted
-        directories stay writable.
+        With Podman, use <code>podman compose</code>. This has not been tested
+        yet; with rootless Podman, <code>userns_mode: keep-id</code> on the
+        services may be needed to keep the mounted directories writable.
       </li>
       <li>
         Hardware acceleration and sound depend on the host. On a host without
