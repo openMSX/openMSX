@@ -15,7 +15,7 @@ ARG FEDORA_VERSION=45
 # ---------------------------------------------------------------- dev ------
 FROM fedora:${FEDORA_VERSION} AS dev
 RUN dnf install -y --setopt=install_weak_deps=False \
-        gcc-c++ make python3 pkgconf-pkg-config git ccache gdb \
+        gcc-c++ make python3 pkgconf-pkg-config git ccache gdb util-linux \
         SDL3-devel SDL3_ttf-devel freetype-devel libpng-devel \
         tcl-devel zlib-ng-compat-devel glew-devel mesa-libGL-devel \
         libogg-devel libvorbis-devel libtheora-devel alsa-lib-devel pulseaudio-libs \
@@ -26,7 +26,10 @@ ENV PATH=/usr/lib64/ccache:$PATH \
     HOME=/home/openmsx
 # Writable home for whatever UID the container is run as (see docker-compose.yml).
 RUN mkdir -p "$HOME" /ccache && chmod 1777 "$HOME" /ccache
+COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
+ENV OPENMSX_REF=/src
 WORKDIR /src
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
 CMD ["bash"]
 
 # -------------------------------------------------------------- build ------
@@ -39,10 +42,12 @@ RUN make -j"$(nproc)" OPENMSX_FLAVOUR=opt \
 # ------------------------------------------------------------ runtime ------
 FROM registry.fedoraproject.org/fedora-minimal:${FEDORA_VERSION} AS runtime
 RUN microdnf install -y --setopt=install_weak_deps=0 \
-        SDL3 SDL3_ttf freetype libpng tcl zlib-ng-compat glew \
+        util-linux SDL3 SDL3_ttf freetype libpng tcl zlib-ng-compat glew \
         libogg libvorbis libtheora alsa-lib pulseaudio-libs mesa-libGL mesa-libGLU libglvnd-opengl mesa-dri-drivers \
     && microdnf clean all
 COPY --from=build /opt/openMSX /opt/openMSX
 ENV HOME=/home/openmsx
 RUN mkdir -p "$HOME" && chmod 1777 "$HOME"
-ENTRYPOINT ["/opt/openMSX/bin/openmsx"]
+COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
+ENV OPENMSX_REF=/home/openmsx/.openMSX
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh", "/opt/openMSX/bin/openmsx"]

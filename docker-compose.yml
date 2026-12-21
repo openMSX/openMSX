@@ -6,27 +6,29 @@
 #
 # GUI + sound are forwarded from the host (X11/XWayland and PulseAudio/
 # PipeWire-Pulse). On the host you may first need:  xhost +local:
-# The host's ~/.openMSX is mounted as the container user's ~/.openMSX (create it
-# first if missing, otherwise Docker creates it owned by root).
-# Works with podman too (use `podman compose`, add `userns_mode: keep-id`).
+#
+# User: the containers start as root and docker/entrypoint.sh then switches to
+# the owner of the mounted directory (the source tree for "dev", ~/.openMSX for
+# "openmsx"), so files you create belong to you on any host. Override with
+# OPENMSX_UID / OPENMSX_GID if needed.
+# Create ~/.openMSX first if it is missing, otherwise Docker creates it as root.
+# With rootless podman use `podman compose`; no extra setup is needed.
 
 x-gui: &gui
-  user: "${UID:-1000}:${GID:-1000}"
-  environment:
+  environment: &gui-env
     DISPLAY: ${DISPLAY:-:0}
     SDL_AUDIODRIVER: pulseaudio
-    PULSE_SERVER: unix:/run/user/${UID:-1000}/pulse/native
+    PULSE_SERVER: unix:/run/pulse/native
+    OPENMSX_UID: ${OPENMSX_UID:-}
+    OPENMSX_GID: ${OPENMSX_GID:-}
   volumes:
     - /tmp/.X11-unix:/tmp/.X11-unix
-    - /run/user/${UID:-1000}/pulse:/run/user/${UID:-1000}/pulse
+    - ${XDG_RUNTIME_DIR:-/run/user/1000}/pulse:/run/pulse
     - ./roms:/roms
     - ${HOME}/.openMSX:/home/openmsx/.openMSX   # user config, machines, extensions, savestates
   devices:
     - /dev/dri:/dev/dri   # OpenGL rendering
     - /dev/snd/seq:/dev/snd/seq   # ALSA MIDI sequencer (silences "Could not open sequencer")
-  group_add:
-    - video
-    - audio
 
 services:
   dev:
@@ -39,15 +41,13 @@ services:
     stdin_open: true
     tty: true
     environment:
-      DISPLAY: ${DISPLAY:-:0}
-      SDL_AUDIODRIVER: pulseaudio
-      PULSE_SERVER: unix:/run/user/${UID:-1000}/pulse/native
+      <<: *gui-env
       CCACHE_DIR: /ccache
     volumes:
       - .:/src                      # build output ends up in ./derived
       - ccache:/ccache
       - /tmp/.X11-unix:/tmp/.X11-unix
-      - /run/user/${UID:-1000}/pulse:/run/user/${UID:-1000}/pulse
+      - ${XDG_RUNTIME_DIR:-/run/user/1000}/pulse:/run/pulse
       - ./roms:/roms
       - ${HOME}/.openMSX:/home/openmsx/.openMSX
 
