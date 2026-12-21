@@ -1,9 +1,13 @@
 #include "EventDelay.hh"
 
+#include "BooleanSetting.hh"
 #include "Event.hh"
 #include "EventDistributor.hh"
+#include "GlobalSettings.hh"
 #include "MSXEventDistributor.hh"
 #include "MSXException.hh"
+#include "MSXMotherBoard.hh"
+#include "Reactor.hh"
 #include "ReverseManager.hh"
 #include "Timer.hh"
 
@@ -22,10 +26,13 @@ EventDelay::EventDelay(Scheduler& scheduler_,
                        CommandController& commandController,
                        EventDistributor& eventDistributor_,
                        MSXEventDistributor& msxEventDistributor_,
+                       MSXMotherBoard& motherBoard_,
                        ReverseManager& reverseManager)
 	: Schedulable(scheduler_)
 	, eventDistributor(eventDistributor_)
 	, msxEventDistributor(msxEventDistributor_)
+	, motherBoard(motherBoard_)
+	, pauseSetting(motherBoard_.getReactor().getGlobalSettings().getPauseSetting())
 	, prevReal(Timer::getTime())
 	, delaySetting(
 		commandController, "inputdelay",
@@ -53,6 +60,13 @@ EventDelay::~EventDelay()
 
 bool EventDelay::signalEvent(const Event& event)
 {
+	// While emulation is paused or this machine isn't the active one, only
+	// pass on key and joystick button releases, so that these don't stay
+	// pressed. Releasing one that isn't pressed doesn't change anything.
+	if ((pauseSetting.getBoolean() || !motherBoard.isActive()) &&
+	    getType(event) != one_of(EventType::KEY_UP, EventType::JOY_BUTTON_UP)) {
+		return false;
+	}
 	toBeScheduledEvents.push_back(event);
 	if (delaySetting.getDouble() == 0.0) {
 		sync(getCurrentTime());
