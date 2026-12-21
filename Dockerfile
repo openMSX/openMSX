@@ -24,8 +24,9 @@ RUN dnf install -y --setopt=install_weak_deps=False \
 ENV PATH=/usr/lib64/ccache:$PATH \
     CCACHE_DIR=/ccache \
     HOME=/home/openmsx
-# Writable home for whatever UID the container is run as (see docker-compose.yml).
-RUN mkdir -p "$HOME" /ccache && chmod 1777 "$HOME" /ccache
+# Home and cache directories; docker/entrypoint.sh gives them to the user the
+# container runs as (see docker-compose.yml).
+RUN mkdir -p "$HOME" /ccache
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 ENV OPENMSX_REF=/src
 WORKDIR /src
@@ -47,7 +48,7 @@ RUN microdnf install -y --setopt=install_weak_deps=0 \
     && microdnf clean all
 COPY --from=build /opt/openMSX /opt/openMSX
 ENV HOME=/home/openmsx
-RUN mkdir -p "$HOME" && chmod 1777 "$HOME"
+RUN mkdir -p "$HOME"
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 ENV OPENMSX_REF=/home/openmsx/.openMSX
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh", "/opt/openMSX/bin/openmsx"]

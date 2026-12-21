@@ -6,6 +6,9 @@
 # The reference directory is /src for the dev image and the mounted
 # ~/.openMSX for the runtime image (OPENMSX_REF, set in the Dockerfile).
 #
+# Note: when started as a non-root user (docker run --user), nothing is
+# prepared and $HOME is not writable; use OPENMSX_UID / OPENMSX_GID instead.
+#
 # Overrides: OPENMSX_UID / OPENMSX_GID. If the owner is root (for example
 # rootless Podman, where root maps to the host user), nothing is dropped.
 set -e
@@ -20,6 +23,13 @@ gid="${OPENMSX_GID:-$(stat -c %g "$ref" 2>/dev/null || echo 0)}"
 if [ "$uid" = 0 ]; then
 	exec "$@"
 fi
+
+# The home directory (and the ccache directory of the dev image) are created
+# root-owned in the image; hand them to the target user. Not recursive, so
+# bind mounts and an existing cache are left alone.
+for dir in "$HOME" /ccache; do
+	[ -d "$dir" ] && chown "$uid:$gid" "$dir"
+done
 
 # Supplementary groups: the owners of the GPU and sound device nodes, so that
 # /dev/dri and /dev/snd stay accessible whatever the host's group numbers are.
