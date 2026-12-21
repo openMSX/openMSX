@@ -48,12 +48,22 @@ public:
 	[[nodiscard]] SDL_Keycode  getKeyCode()   const { return evt.key.key; }
 	[[nodiscard]] SDL_Scancode getScanCode()  const { return evt.key.scancode; }
 	[[nodiscard]] uint16_t     getModifiers() const { return evt.key.mod; }
+	// HACK: repurposed 'reserved' field as 'unicode' field, plus the
+	// DEAD_KEY flag (see isDeadKey()).
+	// Note: SDL3 doesn't initialize this field in its own key events,
+	// so it must be set whenever such an event is turned into a
+	// KeyEvent (see InputEventGenerator).
+	static constexpr uint32_t DEAD_KEY = 0x8000'0000;
 	[[nodiscard]] uint32_t     getUnicode()   const {
-		// HACK: repurposed 'reserved' field as 'unicode' field
-		// Note: SDL3 doesn't initialize this field in its own key events,
-		// so it must be set whenever such an event is turned into a
-		// KeyEvent (see InputEventGenerator).
-		return evt.key.reserved;
+		return evt.key.reserved & ~DEAD_KEY;
+	}
+	/** Is this the press of a dead key: a key that produces no text of its
+	  * own, but changes the character of the next key (e.g. on the
+	  * US-International layout, '"' followed by 'a' gives 'ä').
+	  * Only detected on Windows.
+	  */
+	[[nodiscard]] bool isDeadKey() const {
+		return evt.key.reserved & DEAD_KEY;
 	}
 	[[nodiscard]] SDLKey getKey() const {
 		return {
