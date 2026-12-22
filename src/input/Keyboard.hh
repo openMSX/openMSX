@@ -134,6 +134,12 @@ private:
 	bool processKeyEvent(EmuTime time, bool down, const KeyEvent& keyEvent);
 	void updateKeyMatrix(EmuTime time, bool down, KeyMatrixPosition pos);
 	void processCmd(Interpreter& interp, std::span<const TclObject> tokens, bool up);
+	struct CharModifiers {
+		uint8_t needed;   // modifiers that must be pressed
+		uint8_t relevant; // modifiers whose state matters
+	};
+	[[nodiscard]] CharModifiers getCharModifiers(
+		UnicodeKeymap::KeyInfo keyInfo, unsigned unicode) const;
 	bool pressUnicodeByUser(
 			EmuTime time, UnicodeKeymap::KeyInfo keyInfo, unsigned unicode,
 			bool down);
@@ -406,6 +412,16 @@ private:
 	mutable std::array<uint8_t, KeyMatrixPosition::NUM_ROWS> keyMatrix;
 
 	uint8_t msxModifiers = 0xff;
+
+	/** Character keys that are held on the host, and that pressUnicodeByUser()
+	  * pressed in the MSX. */
+	struct HeldChar {
+		unsigned unicode;
+		KeyMatrixPosition pos;
+		CharModifiers mods;
+		bool released; // already released in the MSX, see pressUnicodeByUser()
+	};
+	std::vector<HeldChar> heldChars;
 
 	/** True iff keyboard includes a numeric keypad. */
 	const bool hasKeypad;
