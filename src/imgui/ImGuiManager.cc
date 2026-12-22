@@ -20,6 +20,7 @@
 #include "ImGuiPlotterViewer.hh"
 #include "ImGuiRasterViewer.hh"
 #include "ImGuiReverseBar.hh"
+#include "ImGuiRetroAchievements.hh"
 #include "ImGuiSCCViewer.hh"
 #include "ImGuiSettings.hh"
 #include "ImGuiSlotMap.hh"
@@ -191,6 +192,7 @@ ImGuiManager::ImGuiManager(Reactor& reactor_)
 	cheatFinder = std::make_unique<ImGuiCheatFinder>(*this);
 	slotMap = std::make_unique<ImGuiSlotMap>(*this);
 	sccViewer = std::make_unique<ImGuiSCCViewer>(*this);
+	retroAchievements = std::make_unique<ImGuiRetroAchievements>(*this);
 	msxMusicViewer = std::make_unique<ImGuiMsxMusicViewer>(*this);
 	waveViewer = std::make_unique<ImGuiWaveViewer>(*this);
 	diskManipulator = std::make_unique<ImGuiDiskManipulator>(*this);
