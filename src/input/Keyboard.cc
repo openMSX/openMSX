@@ -1103,12 +1103,60 @@ std::optional<KeyMatrixPosition> Keyboard::parseMatrixKeyName(std::string_view n
 	return KeyMatrixPosition(*row, *bit);
 }
 
-// A key name of this MSX, or MATRIX_<row>_<bit>.
 KeyMatrixPosition Keyboard::getMappedKeyPosition(std::string_view name) const
 {
 	if (auto pos = parseMatrixKeyName(name)) return *pos;
 	auto keyName = parseMsxKeyName(name);
 	return keyName ? keyboardInfo.getMsxKeyPosition(*keyName) : KeyMatrixPosition{};
+}
+
+Keyboard::AutomaticInput Keyboard::getAutomaticInput(KeyMatrixPosition pos) const
+{
+	AutomaticInput result;
+	if (!pos.isValid()) return result;
+	auto inMapping = [&](SDL_Keycode keyCode) {
+		return std::ranges::any_of(keyMappings, [&](const KeyMapping& mapping) {
+			return std::ranges::any_of(mapping.inputs, [&](const KeyMapping::Input& in) {
+				const auto* k = std::get_if<BooleanKeyboard>(&in.input);
+				return k && (k->getKeyCode() == keyCode);
+			});
+		});
+	};
+	auto keyName = [](SDL_Keycode keyCode) {
+		return toString(BooleanKeyboard(keyCode));
+	};
+	switch (keyboardSettings.getMappingMode()) {
+	case KeyboardSettings::MappingMode::CHARACTER: {
+		// (like in getCharacter(): control characters, e.g. of the DELETE
+		// key, don't count)
+		auto printable = [&](uint8_t modMask) {
+			auto u = keyboardInfo.getUnicode(pos, modMask);
+			return u && (*u >= 0x20) && !((0x7F <= *u) && (*u < 0xA0));
+		};
+		result.viaTyping = printable(0) || printable(KeyInfo::SHIFT_MASK);
+		break;
+	}
+	case KeyboardSettings::MappingMode::KEY:
+		for (const auto& m : keyCodeTab) {
+			if ((m.msx == pos) && !inMapping(m.hostKeyCode)) {
+				result.hostKeys.push_back(keyName(m.hostKeyCode));
+			}
+		}
+		break;
+	case KeyboardSettings::MappingMode::POSITIONAL:
+		for (const auto& m : scanCodeTab) {
+			// (the key mapping matches host keys by keycode)
+			auto keyCode = SDL_GetKeyFromScancode(m.hostScanCode, SDL_KMOD_NONE, false);
+			// (no keycode: the host keyboard layout has no key with this
+			// scancode, e.g. the Japanese keys on a US layout)
+			if ((keyCode == SDLK_UNKNOWN) || (getPositionalKey(keyCode, m.hostScanCode) != pos)) continue;
+			if (!inMapping(keyCode)) {
+				result.hostKeys.push_back(keyName(keyCode));
+			}
+		}
+		break;
+	}
+	return result;
 }
 
 /*
@@ -1570,6 +1618,16 @@ bool Keyboard::signalEvent(const Event& event)
 	return false;
 }
 
+KeyMatrixPosition Keyboard::getPositionalKey(SDL_Keycode keyCode, SDL_Scancode scanCode) const
+{
+	if ((keyCode == SDLK_RIGHTBRACKET) && (scanCode == SDL_SCANCODE_BACKSLASH)) {
+		// host: Japanese keyboard "]" -> position as -> US keyboard "GRAVE"
+		scanCode = SDL_SCANCODE_GRAVE;
+	}
+	const auto* mapping = binary_find(scanCodeTab, scanCode, {}, &ScanCodeMsxMapping::hostScanCode);
+	return mapping ? mapping->msx : KeyMatrixPosition{};
+}
+
 /*
  * Process an SDL key press/release event of a host key that is not in the key
  * mapping and that isn't processed as a unicode character (e.g. in KEY mode,
@@ -1584,14 +1642,8 @@ void Keyboard::processSdlKey(EmuTime time, SDLKey key)
 
 	bool positional = keyboardSettings.getMappingMode() == KeyboardSettings::MappingMode::POSITIONAL;
 	if (positional) {
-		if ((key.keycode == SDLK_RIGHTBRACKET) && (key.scancode == SDL_SCANCODE_BACKSLASH))
-		{
-			// host: Japanese keyboard "]" -> position as -> US keyboard "GRAVE"
-			if (const auto* mapping = binary_find(scanCodeTab, SDL_SCANCODE_GRAVE, {}, &ScanCodeMsxMapping::hostScanCode)) {
-				process(mapping->msx);
-			}
-		} else if (const auto* mapping = binary_find(scanCodeTab, key.scancode, {}, &ScanCodeMsxMapping::hostScanCode)) {
-			process(mapping->msx);
+		if (auto pos = getPositionalKey(key.keycode, key.scancode); pos.isValid()) {
+			process(pos);
 		}
 	} else {
 		auto tab = (keyboardSettings.getMappingMode() == KeyboardSettings::MappingMode::CHARACTER)

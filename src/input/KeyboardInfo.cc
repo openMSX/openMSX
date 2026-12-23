@@ -100,4 +100,12 @@ std::vector<MsxKeyName> KeyboardInfo::getMsxKeyNames() const
 	return result;
 }
 
+std::optional<MsxKeyName> KeyboardInfo::getMsxKeyName(KeyMatrixPosition pos) const
+{
+	for (auto [i, keyPos] : enumerate(keyPositions)) {
+		if (keyPos == pos) return static_cast<MsxKeyName>(i);
+	}
+	return {};
+}
+
 } // namespace openmsx

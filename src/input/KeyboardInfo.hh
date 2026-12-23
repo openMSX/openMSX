@@ -26,6 +26,8 @@ public:
 	}
 	/** The keys of this keyboard. */
 	[[nodiscard]] std::vector<MsxKeyName> getMsxKeyNames() const;
+	/** The key at 'pos', if there is one. */
+	[[nodiscard]] std::optional<MsxKeyName> getMsxKeyName(KeyMatrixPosition pos) const;
 
 	[[nodiscard]] const UnicodeKeymap& getUnicodeKeymap() const {
 		assert(unicodeKeymap);

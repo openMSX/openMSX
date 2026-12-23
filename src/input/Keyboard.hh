@@ -101,6 +101,34 @@ public:
 	  * machines) those of which the lock is on.
 	  */
 	[[nodiscard]] uint8_t getActiveModifiers() const;
+	/** The kbd_key_mapping_<family> setting, or nullptr for a machine
+	  * without a keyboard.
+	  */
+	[[nodiscard]] StringSetting* getKeyMappingSetting() {
+		return keyMappingSetting ? &*keyMappingSetting : nullptr;
+	}
+	/** The matrix position of a key in the key mapping: a key name of this
+	  * MSX, or MATRIX_<row>_<bit>. An invalid position for a key that this
+	  * MSX doesn't have.
+	  */
+	[[nodiscard]] KeyMatrixPosition getMappedKeyPosition(std::string_view name) const;
+	/** The name of a matrix position in the key mapping:
+	  * MATRIX_<row>_<bit>. */
+	[[nodiscard]] static std::string matrixKeyName(KeyMatrixPosition pos);
+	/** How the key at 'pos' is pressed besides the key mapping, by the
+	  * built-in handling of the letters, digits, symbols and space in the current
+	  * mapping mode: in CHARACTER mode by typing a character that it types
+	  * ('viaTyping'), in KEY and POSITIONAL mode by these host keys (in the
+	  * syntax of the key mapping, e.g. "keyb Q"; host keys that are used in
+	  * the key mapping are left out, they only do what the mapping says).
+	  */
+	struct AutomaticInput {
+		bool viaTyping = false;
+		std::vector<std::string> hostKeys;
+
+		[[nodiscard]] bool empty() const { return !viaTyping && hostKeys.empty(); }
+	};
+	[[nodiscard]] AutomaticInput getAutomaticInput(KeyMatrixPosition pos) const;
 
 	void transferHostKeyMatrix(const Keyboard& source);
 	void setFocus(bool newFocus, EmuTime time);
@@ -133,14 +161,16 @@ private:
 	void changeKeyMatrixEvent (EmuTime time, uint8_t row, uint8_t newValue);
 
 	void parseKeyMapping(TclObject& value);
-	[[nodiscard]] static std::string matrixKeyName(KeyMatrixPosition pos);
 	[[nodiscard]] static std::optional<KeyMatrixPosition> parseMatrixKeyName(std::string_view name);
-	[[nodiscard]] KeyMatrixPosition getMappedKeyPosition(std::string_view name) const;
 	bool processKeyMapping(const Event& event, EmuTime time);
 	void setMappedInput(EmuTime time, KeyMatrixPosition pos, bool active);
 	void pressMappedKey(EmuTime time, KeyMatrixPosition pos, bool down);
 	void releaseMappedKeys(EmuTime time);
 	[[nodiscard]] std::pair<unsigned, UnicodeKeymap::KeyInfo> getCharacter(const KeyEvent& keyEvent) const;
+	/** The MSX key that a host key presses in POSITIONAL mode (or an
+	  * invalid position: none).
+	  */
+	[[nodiscard]] KeyMatrixPosition getPositionalKey(SDL_Keycode keyCode, SDL_Scancode scanCode) const;
 	void processSdlKey(EmuTime time, SDLKey key);
 	bool processQueuedEvent(const Event& event, EmuTime time);
 	bool processKeyEvent(EmuTime time, bool down, const KeyEvent& keyEvent);

@@ -41,6 +41,7 @@ private:
 
 	void setStyle() const;
 	void paintJoystick(MSXMotherBoard& motherBoard, JoystickManager& joystickManager);
+	void paintKeyboardMapping(MSXMotherBoard& motherBoard, const JoystickManager& joystickManager);
 	void paintCalibrate(JoystickManager& joystickManager);
 	void paintFont();
 	void paintShortcut();
@@ -55,6 +56,7 @@ private:
 
 private:
 	bool showConfigureJoystick = false;
+	bool showConfigureKeyboard = false;
 	bool showFont = false;
 	bool showShortcut = false;
 	Shortcuts::ID editShortcutId = Shortcuts::ID::INVALID;
@@ -63,6 +65,15 @@ private:
 	unsigned addPopupForKey = unsigned(-1);
 	unsigned removePopupForKey = unsigned(-1);
 	float popupTimeout = 0.0f;
+	// keyboard mapping: the key for which a host input is being captured
+	// (empty when none), the one of the 'Remove' popup, and the position in
+	// the 'Matrix position' popup
+	std::string addPopupForMachineKey;
+	std::string removePopupForMachineKey;
+	int matrixRow = 0;
+	int matrixBit = 0;
+	// keyboard mapping window: hide the keys that are only pressed automatically
+	bool hideAutomaticMappings = false;
 	bool listening = false;
 
 	im::WindowStatus calibrateWindow;
