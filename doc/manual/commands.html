@@ -24,6 +24,7 @@
         <li><a class="internal" href="#cycle">cycle / cycle_back</a></li>
         <li><a class="internal" href="#cycle_machine">cycle_machine / cycle_back_machine</a></li>
         <li><a class="internal" href="#debug">debug</a></li>
+        <li><a class="internal" href="#dev_hard_reset">dev_hard_reset</a></li>
         <li><a class="internal" href="#disk">disk&lt;x&gt; / virtual_drive</a></li>
         <li><a class="internal" href="#diskmanipulator">diskmanipulator</a></li>
         <li><a class="internal" href="#escape_grab">escape_grab</a></li>
@@ -1051,6 +1052,26 @@
     Note: Some of the commands are pretty low level. In the share/scripts directory you'll find some Tcl scripts that
     offer convenience wrappers around these commands. For example: <a class="internal" href="#other"><code>showmem</code></a>, <a class="internal" href="#other"><code>disasm</code></a>, <a class="internal" href="#other"><code>cpuregs</code></a>, <a class="internal" href="#other"><code>save_debuggable</code></a>, etc.
   </div>
+
+  <h3><a id="dev_hard_reset">dev_hard_reset</a></h3>
+
+  <p>Use <code>dev_hard_reset</code> after rebuilding a ROM or floppy disk image.
+  It powers off the current MSX, reopens the inserted ROM cartridges and
+  file-backed floppy disks in their original slots and drives, then powers
+  the MSX back on. With no such images inserted, it just cycles the power.</p>
+
+  <p>The command keeps ROM mapper types and reapplies IPS patches.
+  Cartridges use the same SRAM and Flash save files as on normal reinsertion.
+  RAM disks and directories mounted as disks stay mounted.</p>
+
+  <p>This restarts the running software. The ordinary
+  <code><a class="internal" href="#reset">reset</a></code> command sends a
+  reset signal without reopening the files.</p>
+
+  <p>The command checks that the files are readable and non-empty before
+  switching off. If reinsertion fails, the MSX powers back on but some
+  media may be missing.</p>
+
 
   <h3><a id="disk">disk&lt;x&gt; / virtual_drive</a></h3>
 
