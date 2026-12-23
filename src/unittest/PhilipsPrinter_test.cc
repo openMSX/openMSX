@@ -457,6 +457,29 @@ TEST_CASE("PhilipsPrinter: fan-fold paper")
 	      strip("\033T99\n\033T43\n\033T15", "\033S0001\xFF\n"));
 }
 
+TEST_CASE("PhilipsPrinter: buttons")
+{
+	TestPrinter p;
+	p.send("\033T10H");
+	CHECK(p.page().empty());
+	p.printer.printPending();
+	CHECK(p.page() == dotsOf("H"));
+	CHECK(p.mark() == std::pair(288, 0)); // didn't move
+	p.printer.buttonLineFeed();
+	CHECK(p.printer.getY() == 72);
+	CHECK(p.mark() == std::pair(288 + 12, 72)); // behind the previous mark
+
+	p.printer.buttonLetterQuality();
+	CHECK(p.printer.isLetterQuality());
+	p.printer.buttonLetterQuality();
+	CHECK(!p.printer.isLetterQuality());
+
+	p.printer.buttonFormFeed();
+	CHECK(p.printer.getY() == 0);
+	CHECK(p.pages.size() == 2);
+	CHECK(p.formFeeds == 0); // blank pages don't need to be saved
+}
+
 TEST_CASE("PhilipsPrinter: DIP switches")
 {
 	auto print = [](PhilipsPrinter::DipSwitches dip, std::string_view str) {

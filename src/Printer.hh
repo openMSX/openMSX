@@ -14,6 +14,7 @@
 #include "PrinterCore.hh"
 
 #include "Observer.hh"
+#include "gl_vec.hh"
 
 #include "BooleanSetting.hh"
 #include "EnumSetting.hh"
@@ -148,6 +149,24 @@ public:
 
 	[[nodiscard]] double getPaperWidth() const; // in inches
 
+	// PrinterPortDevice
+	[[nodiscard]] bool getStatus(EmuTime time) override;
+
+	// Front panel (for ImGui)
+	[[nodiscard]] bool isOnLine() const { return onLine; }
+	void setOnLine(bool newOnLine);
+	void ejectPaper() { forceFormFeed(); }
+	[[nodiscard]] PhilipsPrinter& getPrinter() { return printer; }
+
+	// Preview (for ImGui)
+	[[nodiscard]] bool isFanfold() const;
+	/** Returns nullptr when nothing is printed yet. */
+	[[nodiscard]] Paper* getPaper() { return paper.get(); }
+	/** Size of the paper, including the current page, in inches. */
+	[[nodiscard]] gl::vec2 getPaperSize() const;
+	/** Position of the print head on the paper, in inches. */
+	[[nodiscard]] gl::vec2 getHeadPosition() const;
+
 	// Access to settings (for ImGui)
 	[[nodiscard]] IntegerSetting& getResolutionSetting() { return *dpiSetting; }
 	[[nodiscard]] EnumSetting<PaperType>& getPaperTypeSetting() { return paperTypeSetting; }
@@ -173,7 +192,6 @@ private:
 	// Observer<Setting>
 	void update(const Setting& setting) noexcept override;
 
-	[[nodiscard]] bool isFanfold() const;
 	void ensurePaper(int length);
 	void savePaper();
 
@@ -190,6 +208,7 @@ private:
 	double dpi = 0.0; // resolution of the current 'paper'
 	double leftMargin = 0.0; // of the current 'paper', in inches
 	int sheetStart = 0; // position of the current sheet on 'paper'
+	bool onLine = true;
 	PhilipsPrinter printer;
 };
 

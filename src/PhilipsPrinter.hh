@@ -66,6 +66,20 @@ public:
 	/** Print everything that's still in the buffers and finish the page. */
 	void flush();
 
+	// Buttons on the front panel. On the real printer these only work when
+	// it's off-line.
+	void buttonLetterQuality();
+	void buttonLineFeed();
+	void buttonFormFeed();
+	/** Print the received text, without moving to the next line. */
+	void printPending() { printLine(); }
+
+	[[nodiscard]] Pitch getPitch() const { return s.pitch; }
+	[[nodiscard]] bool isLetterQuality() const { return s.letterQuality; }
+	/** Position of the print head, 'y' is relative to the current sheet. */
+	[[nodiscard]] int getX() const { return s.x; }
+	[[nodiscard]] int getY() const { return y - sheetTop; }
+
 	/** Length of the current sheet. Normally that's one page, but very long
 	  * pages are split over multiple sheets. */
 	[[nodiscard]] int getSheetLength() const;

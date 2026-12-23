@@ -27,8 +27,21 @@ The other settings are the DIP switches of the printer. They are used when the p
 
 Switch 7 has no function.
 
+### Printer viewer
+The window Tools > Printer viewer shows the paper while it's being printed. The red mark is the position of the print head. Like the real printer, it only prints a line when that's complete, or when the style changes.
+
+| Button | Function |
+|:---|:---|
+| On line | When switched off, the MSX has to wait with printing. |
+| LQ | Switch letter quality on or off. |
+| LF | Move the paper 1/6 inch. |
+| FF | Move the paper to the next page. |
+| Eject paper | Save the paper as an image and continue on new paper. Not present on the real printer. |
+
+Like on the real printer, LQ, LF and FF only work when the printer is off line.
+
 ### Fan-fold paper
-With `print-paper` set to `fanfold` all pages are saved as one long image, without a gap between the pages. Useful for banners and listings. The image is saved when the printer is unplugged, when openMSX exits, or when `print-paper` is changed. Printing continues in a new image after 20 sheets of 12 inch, or earlier when the image would get larger than 128 MB in memory. At 300 dpi that's after 14 sheets.
+With `print-paper` set to `fanfold` all pages are saved as one long image, without a gap between the pages. Useful for banners and listings. The image is saved with the button Eject paper in the printer viewer, when the printer is unplugged, when openMSX exits, or when `print-paper` is changed. Printing continues in a new image after 20 sheets of 12 inch, or earlier when the image would get larger than 128 MB in memory. At 300 dpi that's after 14 sheets.
 
 ### Control Characters
 

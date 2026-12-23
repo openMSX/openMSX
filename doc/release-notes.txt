@@ -32,6 +32,7 @@ MSX device support:
   - text at the end of a page no longer gets lost
   - added settings for the DIP switches and for fan-fold paper (one long image),
     see the new menu Settings > Printer
+  - added a printer viewer, with the buttons of the printer
 - fixed details on the turboR's FDC emulation, so that now FastCopy 3.0
   properly detects it, including the correct number of drives
 - added MSX Light Gun emulation, controlled with the mouse on the host:

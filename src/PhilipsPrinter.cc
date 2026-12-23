@@ -70,6 +70,22 @@ void PhilipsPrinter::flush()
 	sheetTop = 0;
 }
 
+void PhilipsPrinter::buttonLetterQuality()
+{
+	printLine();
+	s.letterQuality = !s.letterQuality;
+}
+
+void PhilipsPrinter::buttonLineFeed()
+{
+	feed(UNITS_Y / 6); // doesn't depend on the selected line feed
+}
+
+void PhilipsPrinter::buttonFormFeed()
+{
+	feed(pageLength - y);
+}
+
 void PhilipsPrinter::write(uint8_t data)
 {
 	if (s.imageBytes) {

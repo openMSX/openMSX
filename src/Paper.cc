@@ -11,6 +11,7 @@
 #include <cassert>
 #include <cmath>
 #include <ranges>
+#include <utility>
 
 namespace openmsx {
 
@@ -20,6 +21,7 @@ Paper::Paper(unsigned x, unsigned y, double dotSizeX, double dotSizeY)
 {
 	std::ranges::fill(buf, 255);
 	setDotSize(dotSizeX, dotSizeY);
+	addDamage(0, sizeY);
 }
 
 std::string Paper::save() const
@@ -97,6 +99,7 @@ void Paper::growTo(unsigned newSizeY)
 {
 	if (newSizeY <= sizeY) return;
 	buf.resize(size_t(sizeX) * size_t(newSizeY), 255);
+	addDamage(sizeY, newSizeY);
 	sizeY = newSizeY;
 }
 
@@ -106,6 +109,7 @@ void Paper::plot(double xPos, double yPos)
 	int xx2 = std::min(int(ceil (xPos + radiusX)), int(sizeX));
 	int yy1 = std::max(int(floor(yPos - radiusY)), 0);
 	int yy2 = std::min(int(ceil (yPos + radiusY)), int(sizeY));
+	if (yy1 < yy2) addDamage(yy1, yy2);
 
 	int y = 16 * yy1 - int(16 * yPos) + 16 + radius16;
 	for (auto yy : xrange(yy1, yy2)) {
@@ -131,6 +135,22 @@ void Paper::plot(double xPos, double yPos)
 		}
 		y += 16;
 	}
+}
+
+void Paper::addDamage(unsigned first, unsigned last)
+{
+	if (damageFirst == damageLast) {
+		damageFirst = first;
+		damageLast = last;
+	} else {
+		damageFirst = std::min(damageFirst, first);
+		damageLast = std::max(damageLast, last);
+	}
+}
+
+std::pair<unsigned, unsigned> Paper::takeDamage()
+{
+	return {std::exchange(damageFirst, 0), std::exchange(damageLast, 0)};
 }
 
 uint8_t& Paper::dot(unsigned x, unsigned y)

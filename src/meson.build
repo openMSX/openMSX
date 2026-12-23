@@ -566,6 +566,7 @@ test_sources = files(
     'unittest/MappedFile_test.cc',
     'unittest/MemoryBufferFile_test.cc',
     'unittest/ObjectPool_test.cc',
+    'unittest/Paper_test.cc',
     'unittest/PhilipsPrinter_test.cc',
     'unittest/PlotterFont_test.cc',
     'unittest/ResampleHQ_test.cc',

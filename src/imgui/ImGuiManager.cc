@@ -18,6 +18,7 @@
 #include "ImGuiOsdIcons.hh"
 #include "ImGuiPalette.hh"
 #include "ImGuiPlotterViewer.hh"
+#include "ImGuiPrinterViewer.hh"
 #include "ImGuiRasterViewer.hh"
 #include "ImGuiReverseBar.hh"
 #include "ImGuiSCCViewer.hh"
@@ -184,6 +185,7 @@ ImGuiManager::ImGuiManager(Reactor& reactor_)
 	vdpRegs = std::make_unique<ImGuiVdpRegs>(*this);
 	palette = std::make_unique<ImGuiPalette>(*this);
 	plotterViewer = std::make_unique<ImGuiPlotterViewer>(*this);
+	printerViewer = std::make_unique<ImGuiPrinterViewer>(*this);
 	rasterViewer = std::make_unique<ImGuiRasterViewer>(*this, *traceViewer);
 	osdIcons = std::make_unique<ImGuiOsdIcons>(*this);
 	openFile = std::make_unique<ImGuiOpenFile>(*this);

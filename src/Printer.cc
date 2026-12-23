@@ -338,11 +338,24 @@ zstring_view ImagePrinterMSX::getDescription() const
 
 void ImagePrinterMSX::plugHelper(Connector& /*connector*/, EmuTime /*time*/)
 {
+	onLine = true;
 	printer.reset();
+}
+
+bool ImagePrinterMSX::getStatus(EmuTime /*time*/)
+{
+	return !onLine; // true = high = busy
+}
+
+void ImagePrinterMSX::setOnLine(bool newOnLine)
+{
+	onLine = newOnLine;
+	if (!onLine) printer.printPending();
 }
 
 void ImagePrinterMSX::write(uint8_t data)
 {
+	if (!onLine) return; // sent without checking the status
 	printer.write(data);
 }
 
@@ -384,6 +397,21 @@ void ImagePrinterMSX::ensurePaper(int length)
 			unsigned(width * dpi), toPixels(length), dotSize, dotSize);
 	}
 	paper->growTo(toPixels(length));
+}
+
+gl::vec2 ImagePrinterMSX::getPaperSize() const
+{
+	auto height = float(sheetStart + printer.getSheetLength()) / PhilipsPrinter::UNITS_Y;
+	if (!paper) return {float(getPaperWidth()), height};
+	return {float(paper->getSizeX() / dpi),
+	        std::max(height, float(paper->getSizeY() / dpi))};
+}
+
+gl::vec2 ImagePrinterMSX::getHeadPosition() const
+{
+	auto left = (getPaperSize().x - 8.0f) * 0.5f;
+	return {left + float(printer.getX()) / PhilipsPrinter::UNITS_X,
+	        float(sheetStart + printer.getY()) / PhilipsPrinter::UNITS_Y};
 }
 
 void ImagePrinterMSX::savePaper()

@@ -521,6 +521,7 @@
     <ClCompile Include="$(OpenMSXSrcDir)\imgui\ImGuiPalette.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\imgui\ImGuiPlot.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\imgui\ImGuiPlotterViewer.cc" />
+    <ClCompile Include="$(OpenMSXSrcDir)\imgui\ImGuiPrinterViewer.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\imgui\ImGuiRasterViewer.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\imgui\ImGuiReverseBar.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\imgui\ImGuiSettings.cc" />
