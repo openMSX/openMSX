@@ -1137,7 +1137,11 @@ void Keyboard::parseKeyMapping(const TclObject& value)
 	keyMappings = std::move(newMappings);
 }
 
-// A key name of this MSX, or MATRIX_<row>_<bit>.
+std::string Keyboard::matrixKeyName(KeyMatrixPosition pos)
+{
+	return strCat("MATRIX_", pos.getRow(), '_', pos.getColumn());
+}
+
 KeyMatrixPosition Keyboard::getMappedKeyPosition(std::string_view name) const
 {
 	if (name.starts_with("MATRIX_")) {
@@ -1154,6 +1158,53 @@ KeyMatrixPosition Keyboard::getMappedKeyPosition(std::string_view name) const
 		return {};
 	}
 	return keyboardInfo.getMsxKeyPosition(name);
+}
+
+Keyboard::AutomaticInput Keyboard::getAutomaticInput(KeyMatrixPosition pos) const
+{
+	AutomaticInput result;
+	if (!pos.isValid()) return result;
+	auto inMapping = [&](SDL_Keycode keyCode) {
+		return std::ranges::any_of(keyMappings, [&](const KeyMapping& mapping) {
+			return std::ranges::any_of(mapping.inputs, [&](const KeyMapping::Input& in) {
+				const auto* k = std::get_if<BooleanKeyboard>(&in.input);
+				return k && (k->getKeyCode() == keyCode);
+			});
+		});
+	};
+	auto keyName = [](SDL_Keycode keyCode) {
+		return toString(BooleanKeyboard(keyCode));
+	};
+	switch (keyboardSettings.getMappingMode()) {
+	case KeyboardSettings::MappingMode::CHARACTER: {
+		// (like in getCharacter(): control characters, e.g. of the DELETE
+		// key, don't count)
+		auto printable = [&](uint8_t modMask) {
+			auto u = keyboardInfo.getUnicode(pos, modMask);
+			return u && (*u >= 0x20) && !((0x7F <= *u) && (*u < 0xA0));
+		};
+		result.viaTyping = printable(0) || printable(KeyInfo::SHIFT_MASK);
+		break;
+	}
+	case KeyboardSettings::MappingMode::KEY:
+		for (const auto& m : keyCodeTab) {
+			if ((m.msx == pos) && !inMapping(m.hostKeyCode)) {
+				result.hostKeys.push_back(keyName(m.hostKeyCode));
+			}
+		}
+		break;
+	case KeyboardSettings::MappingMode::POSITIONAL:
+		for (const auto& m : scanCodeTab) {
+			if (m.msx != pos) continue;
+			// (the key mapping matches host keys by keycode)
+			auto keyCode = SDL_GetKeyFromScancode(m.hostScanCode, SDL_KMOD_NONE, false);
+			if (!inMapping(keyCode)) {
+				result.hostKeys.push_back(keyName(keyCode));
+			}
+		}
+		break;
+	}
+	return result;
 }
 
 /*

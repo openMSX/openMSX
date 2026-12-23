@@ -247,6 +247,32 @@ void TclObject::setDictValue(Interpreter& interp_, const TclObject& key, const T
 	}
 }
 
+void TclObject::removeDictKey(Interpreter& interp_, const TclObject& key)
+{
+	unshare(obj);
+	auto* interp = interp_.interp;
+	if (Tcl_DictObjRemove(interp, obj, key.obj) != TCL_OK) {
+		throwException(interp);
+	}
+}
+
+std::vector<TclObject> TclObject::getDictKeys(Interpreter& interp_) const
+{
+	auto* interp = interp_.interp;
+	Tcl_DictSearch search;
+	Tcl_Obj* key;
+	int done;
+	if (Tcl_DictObjFirst(interp, obj, &search, &key, nullptr, &done) != TCL_OK) {
+		throwException(interp);
+	}
+	std::vector<TclObject> result;
+	for (; !done; Tcl_DictObjNext(&search, &key, nullptr, &done)) {
+		result.emplace_back(key);
+	}
+	Tcl_DictObjDone(&search);
+	return result;
+}
+
 TclObject TclObject::getDictValue(Interpreter& interp_, const TclObject& key) const
 {
 	auto* interp = interp_.interp;

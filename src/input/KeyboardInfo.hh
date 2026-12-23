@@ -19,6 +19,9 @@ public:
 
 	[[nodiscard]] KeyMatrixPosition getMsxKeyPosition(std::string_view msxKeyName) const;
 	[[nodiscard]] std::vector<std::string_view> getMsxKeyNames() const;
+	/** The name of the key at 'pos', or an empty string if there's no key
+	  * there. */
+	[[nodiscard]] std::string_view getMsxKeyName(KeyMatrixPosition pos) const;
 
 	[[nodiscard]] const UnicodeKeymap& getUnicodeKeymap() const {
 		assert(unicodeKeymap);

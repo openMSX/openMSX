@@ -176,6 +176,9 @@ public:
 	[[nodiscard]] TclObject getListIndexUnchecked(size_t index) const;
 	void removeListIndex(Interpreter& interp, size_t index);
 	void setDictValue(Interpreter& interp, const TclObject& key, const TclObject& value);
+	void removeDictKey(Interpreter& interp, const TclObject& key);
+	/** The keys of a dict, in order (each key once). */
+	[[nodiscard]] std::vector<TclObject> getDictKeys(Interpreter& interp) const;
 	[[nodiscard]] TclObject getDictValue(Interpreter& interp, const TclObject& key) const;
 	template<typename Key>
 	[[nodiscard]] TclObject getDictValue(Interpreter& interp, const Key& key) const {

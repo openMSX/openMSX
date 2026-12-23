@@ -100,4 +100,10 @@ std::vector<std::string_view> KeyboardInfo::getMsxKeyNames() const
 	return to_vector<std::string_view>(std::views::transform(msxKeyNames, &MsxKeyName::name));
 }
 
+std::string_view KeyboardInfo::getMsxKeyName(KeyMatrixPosition pos) const
+{
+	auto it = std::ranges::find(msxKeyNames, pos, &MsxKeyName::key);
+	return (it != msxKeyNames.end()) ? std::string_view(it->name) : std::string_view();
+}
+
 } // namespace openmsx
