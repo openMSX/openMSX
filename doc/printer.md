@@ -3,58 +3,94 @@
 This document describes the control codes and escape sequences supported by the emulated printers in openMSX.
 
 ## MSX Printer (msx-printer)
-The MSX printer emulates a standard MSX dot-matrix printer.
+The MSX printer emulates the Philips VW0030 and NMS 1431, two 9-pin dot-matrix printers for MSX that understand the same codes. The behavior follows the firmware of these printers, also where that differs from the manual, and it uses the fonts of the printer.
+
+Every page is saved as a PNG image. That happens when the page is full, after a form feed, and when the printer is unplugged.
+
+### Settings
+All these settings are in the menu Settings > Printer.
+
+| Setting | Values (default first) | Function |
+|:---|:---|:---|
+| `print-resolution` | 300 (72-1200) | Resolution of the images in dpi, also for the other printers and the plotter. |
+| `print-paper` | `sheet`, `fanfold` | One image per page, or one long image. |
+
+The other settings are the DIP switches of the printer. They are used when the printer is plugged in and when it's reset with ESC @.
+
+| Setting | Values (default first) | Function | Switch |
+|:---|:---|:---|:---:|
+| `print-page-length` | `12`, `8`, `11`, `14` | Page length in inches. | 1, 2 |
+| `print-italic` | `off`, `on` | Start in italic mode. | 3 |
+| `print-pitch` | `pica`, `elite`, `condensed`, `proportional` | Character width. | 4, 5 |
+| `print-slashed-zero` | `off`, `on` | Print zeros with a slash. | 6 |
+| `print-perforation-skip` | `off`, `on` | Leave the last inch of each page empty. | 8 |
+
+Switch 7 has no function.
+
+### Fan-fold paper
+With `print-paper` set to `fanfold` all pages are saved as one long image, without a gap between the pages. Useful for banners and listings. The image is saved when the printer is unplugged, when openMSX exits, or when `print-paper` is changed. Printing continues in a new image after 20 sheets of 12 inch, or earlier when the image would get larger than 128 MB in memory. At 300 dpi that's after 14 sheets.
 
 ### Control Characters
 
 | Code | Name | Function |
 |:---:|:---|:---|
-| 01H | SOH | Alternate character prefix. The next character (N) is printed as N & 1FH. |
-| 07H | BEL | Audible beep (buzzer). |
-| 08H | BS | Backspace. Moves the print head one character space back. |
-| 09H | TAB | Horizontal tab. Moves the print head to the next tab stop (every 8 characters). |
-| 0AH | LF | Line feed. Moves the paper up one line. |
-| 0BH | VT | Vertical tab. Same as LF. |
+| 01H | SOH | The next character (40H-5FH) selects one of the special symbols. |
+| 07H | BEL | Buzzer, ignored. |
+| 08H | BS | Backspace. Moves the print head one character back, not past the left margin. |
+| 09H | HT | Horizontal tab. Moves the print head to the next tab position. |
+| 0AH | LF | Carriage return and line feed. |
+| 0BH | VT | Same as LF. |
 | 0CH | FF | Form feed. Advances the paper to the next page. |
-| 0DH | CR | Carriage return. Moves the print head to the left margin. |
-| 0EH | SO | Double character-width ON. |
-| 0FH | SI | Double character-width OFF. |
+| 0DH | CR | Carriage return. |
+| 0EH | SO | Double width ON, also for images. |
+| 0FH | SI | Double width OFF. |
+| 18H | CAN | Cancels the text on this line that is not yet printed. |
 | 1BH | ESC | Start of an escape sequence. |
 
 ### Escape Sequences
+The parameters n and m are decimal digits, for example `CHR$(27);"T08"`.
 
 | Sequence | Function |
 |:---|:---|
-| ESC N | Proportional mode OFF, font density 1.0. |
-| ESC E | Proportional mode OFF, font density 1.40 (Elite). |
-| ESC Q | Proportional mode OFF, font density 1.72 (Condensed). |
-| ESC P | Proportional mode ON, font density 0.90. |
-| ESC ! | Letter quality mode ON. |
-| ESC " | Letter quality mode OFF. |
-| ESC C D | Double strike mode ON. |
-| ESC C d | Double strike mode OFF. |
-| ESC C I | Italic mode ON. |
-| ESC C i | Italic mode OFF. |
-| ESC C B | Bold mode ON. |
-| ESC C b | Bold mode OFF. |
-| ESC C S | Superscript mode ON. |
-| ESC C s | Superscript mode OFF. |
-| ESC C U | Subscript mode ON. |
-| ESC C u | Subscript mode OFF. |
-| ESC O S nn | Set skip over perforation to nn lines. |
-| ESC L nnn | Set left margin to nnn dots. |
+| ESC N | Pica, 10 characters per inch. |
+| ESC E | Elite, 12 characters per inch. |
+| ESC Q | Condensed, 17 characters per inch. |
+| ESC P | Proportional. |
+| ESC ! | Letter quality ON. |
+| ESC " | Letter quality OFF. |
+| ESC C B / ESC C b | Bold ON / OFF. |
+| ESC C D / ESC C d | Double strike ON / OFF. |
+| ESC C I / ESC C i | Italic ON / OFF. |
+| ESC C S / ESC C s | Superscript ON / OFF. |
+| ESC C U / ESC C u | Subscript ON / OFF. |
+| ESC X / ESC Y | Underline ON / OFF. |
+| ESC ( nnn,...,nnn. | Set the horizontal tab positions, in ascending order, at most 32. Replaces all existing ones. |
+| ESC ) nnn,...,nnn. | Clear these horizontal tab positions. |
+| ESC 2 | Clear all horizontal tab positions. |
+| ESC L nnn | Set left margin to column nnn. |
+| ESC / nnn | Set right margin to column nnn. |
 | ESC A | Set line spacing to 1/6 inch. |
 | ESC B | Set line spacing to 1/9 inch. |
 | ESC T nn | Set line spacing to nn/144 inch. |
 | ESC Z nn | Set line spacing to nn/216 inch. |
-| ESC @ | Reset printer to default settings. |
-| ESC \ nnn | Set right margin to nnn dots. |
-| ESC G nnn mmmm | Print bit-image graphics (nnn: density, mmmm: byte count). |
-| ESC S nnnn | Print bit-image graphics (nnnn: byte count). |
-| ESC X | Underline mode ON. |
-| ESC Y | Underline mode OFF. |
-| ESC & | Toggle Japanese mode. |
-| ESC $ | Toggle Japanese mode. |
+| ESC O nnn | Set page length to nnn lines (1-220). |
+| ESC O I nn | Set page length to nn inches. |
+| ESC O S nn | Skip the last nn lines of each page (perforation skip), 00 is OFF. |
+| ESC G nnn mmmm | Print mmmm bytes of bit-image graphics with a density of nnn dots per inch. |
+| ESC S mmmm | Print mmmm bytes of bit-image graphics, the density depends on the character width. |
+| ESC @ | Reset the printer. |
+| ESC [ / ESC ] | Uni-directional / bi-directional printing, ignored. |
+| ESC p / ESC q | Paper-out detection ON / OFF, ignored. |
+| ESC CR | Move print head to the home position, ignored. |
+
+Some details:
+- Not all styles can be combined. Condensed switches off bold and letter quality. Superscript and subscript switch off letter quality. Double strike has no effect together with letter quality, superscript or subscript. Of italic and superscript/subscript the last one wins.
+- Margins are fixed positions on the paper: they don't move when the character width changes later.
+- ESC O and ESC O I make the current position the top of a page, and switch off the perforation skip. So send ESC O S after these.
+- ESC @ also makes the current position the top of a page. By default that starts a new image.
+- Available densities for ESC G are 60, 72, 80, 90, 120, 137 and 240 dots per inch, other values are rounded. ESC S uses 80 (pica), 96 (elite), 137 (condensed) or 90 (proportional).
+- In bit-image graphics the lowest bit is the top dot. Images that don't fit on the line continue on the next line.
+- Unknown codes are ignored, but their parameters are printed as text.
 
 ---
 
