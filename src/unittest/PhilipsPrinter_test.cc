@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <set>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -478,6 +479,67 @@ TEST_CASE("PhilipsPrinter: buttons")
 	CHECK(p.printer.getY() == 0);
 	CHECK(p.pages.size() == 2);
 	CHECK(p.formFeeds == 0); // blank pages don't need to be saved
+}
+
+TEST_CASE("PhilipsPrinter: self-test")
+{
+	// Only the lines at the top of the page.
+	auto top = [](const Dots& page, int lines) {
+		Dots result;
+		for (auto d : page) if (d.second < lines * 72) result.insert(d);
+		return result;
+	};
+	// Like the picture in the service manual: the 1st line starts with a
+	// space, the 2nd with a smiley.
+	auto symbols = "\001A\001B\001C\001D\001E\001F\001G\001H\001I\001J\001K\001L\001M\001N\001O"
+	               "\001P\001Q\001R\001S\001T\001U\001V\001W\001X\001Y\001Z\001[\001\\\001]\001^\001_"s;
+	auto text = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNO"s;
+	auto expected = "\016   NMS1431/00\017      12NC. 8622 524 31009           Ver. JPH011\n"s
+	              + " " + symbols + text + "\n"
+	              + symbols + text + "P\n";
+	auto lq = GENERATE(false, true);
+	TestPrinter p;
+	p.dip = {.pitch = PhilipsPrinter::Pitch::ELITE, .italic = true};
+	p.send("abc"); // printed on the previous page
+	p.printer.selfTest(lq);
+
+	CHECK(top(p.page(), 3) == dotsOf((lq ? "\033!" : "") + expected));
+	CHECK(std::ranges::count_if(p.pages, [](auto& d) { return !d.empty(); }) == 2);
+	// the page is full, but not yet finished
+	CHECK(p.printer.getX() == 0);
+	CHECK(p.printer.getY() == 71 * 72);
+
+	// back to the initial settings, except for the letter quality
+	CHECK(p.printer.getPitch() == PhilipsPrinter::Pitch::ELITE);
+	CHECK(p.printer.isLetterQuality() == lq);
+	p.send("\014H\r");
+	CHECK(p.page() == dotsOf((lq ? "\033!"s : ""s) + "\033E\033CIH"));
+}
+
+TEST_CASE("PhilipsPrinter: hex dump")
+{
+	TestPrinter p;
+	p.dip.pitch = PhilipsPrinter::Pitch::CONDENSED;
+	p.printer.setHexDump(true);
+	CHECK(p.printer.isHexDump());
+	// not interpreted, same layout as the picture in the service manual
+	p.send("the quick brown \033@OG\r\n\0"sv);
+	p.printer.printPending();
+	CHECK(p.page() == dotsOf(
+		"74  68  65  20  71  75  69  63  6B  20  62  72  6F  77  6E  20\n"
+		"1B  40  4F  47  0D  0A  00"));
+	p.printer.setHexDump(false);
+	CHECK(!p.printer.isHexDump());
+	CHECK(p.printer.getPitch() == PhilipsPrinter::Pitch::CONDENSED);
+	p.send("H\r");
+	CHECK(p.page() == dotsOf("\033QH"));
+
+	// the last, incomplete, line is not lost
+	p.printer.setHexDump(true);
+	p.send("H");
+	auto pages = p.pages.size();
+	p.printer.setHexDump(false);
+	CHECK(p.pages[pages - 1] == dotsOf("48"));
 }
 
 TEST_CASE("PhilipsPrinter: DIP switches")

@@ -5,6 +5,7 @@
 #include "xrange.hh"
 
 #include <algorithm>
+#include <string_view>
 #include <utility>
 
 namespace openmsx {
@@ -86,8 +87,75 @@ void PhilipsPrinter::buttonFormFeed()
 	feed(pageLength - y);
 }
 
+void PhilipsPrinter::restart()
+{
+	if (y != 0 || s.x != s.leftMargin) flush(); // continue on a new page
+	reset();
+}
+
+void PhilipsPrinter::selfTest(bool letterQuality)
+{
+	restart();
+	s.pitch = Pitch::PICA;
+	s.italic = false;
+	s.letterQuality = letterQuality;
+
+	for (char c : std::string_view("\x0E   NMS1431/00\x0F"
+	                               "      12NC. 8622 524 31009"
+	                               "           Ver. JPH011\n")) {
+		write(uint8_t(c));
+	}
+	// Each line starts one character later. The real printer continues till
+	// it's stopped, here it stops before the end of the page. So the result
+	// remains visible in the printer viewer.
+	static constexpr int COLUMNS = PRINT_WIDTH / PICA_WIDTH;
+	for (uint8_t first = 0; pageLength - y > s.perforationSkip + s.lineFeed; ++first) {
+		for (auto i : xrange(COLUMNS)) {
+			auto code = uint8_t(first + i);
+			if (code < 0x20) {
+				write(0x01);
+				code += 0x40;
+			}
+			write(code);
+		}
+		write('\n');
+	}
+
+	// Like on the real printer, letter quality remains selected.
+	auto dip = output.getDipSwitches();
+	s.pitch = dip.pitch;
+	s.italic = dip.italic;
+}
+
+void PhilipsPrinter::setHexDump(bool enabled)
+{
+	restart();
+	if (!enabled) return;
+	s.hexDump = true;
+	s.pitch = Pitch::PICA;
+	s.italic = false;
+}
+
+// 16 bytes per line, separated by 2 spaces.
+void PhilipsPrinter::hexByte(uint8_t data)
+{
+	static constexpr std::string_view digits = "0123456789ABCDEF";
+	character(uint8_t(digits[data >> 4]));
+	character(uint8_t(digits[data & 15]));
+	if (s.x < (16 * 4 - 2) * PICA_WIDTH) {
+		character(' ');
+		character(' ');
+	} else {
+		newLine(s.lineFeed);
+	}
+}
+
 void PhilipsPrinter::write(uint8_t data)
 {
+	if (s.hexDump) {
+		hexByte(data);
+		return;
+	}
 	if (s.imageBytes) {
 		imageByte(data);
 		return;

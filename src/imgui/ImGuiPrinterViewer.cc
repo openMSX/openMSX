@@ -215,8 +215,8 @@ void ImGuiPrinterViewer::paint(MSXMotherBoard* motherBoard)
 		auto& printer = msxPrinter->getPrinter();
 
 		const auto& style = ImGui::GetStyle();
-		auto panelHeight = ImGui::GetTextLineHeight() + ImGui::GetFrameHeight()
-		                 + 4.0f * style.ItemSpacing.y + 2.0f;
+		auto panelHeight = ImGui::GetTextLineHeight() + 2.0f * ImGui::GetFrameHeight()
+		                 + 5.0f * style.ItemSpacing.y + 2.0f;
 		// Not an automatic scrollbar: that changes the width, and thus the
 		// height of the paper, which can make the scrollbar disappear again.
 		auto scrollbar = msxPrinter->isFanfold() ? ImGuiWindowFlags_AlwaysVerticalScrollbar
@@ -266,6 +266,28 @@ void ImGuiPrinterViewer::paint(MSXMotherBoard* motherBoard)
 		           "Eject paper: save the paper as an image and continue on new paper.\n"
 		           "\n"
 		           "LQ, LF and FF only work off line, like on the real printer.");
+
+		auto selfTest = [&](const char* label, bool letterQuality) {
+			if (ImGui::Button(label)) {
+				printer.selfTest(letterQuality);
+				msxPrinter->setOnLine(true);
+			}
+			ImGui::SameLine();
+		};
+		selfTest("Self-test", false);
+		selfTest("Self-test LQ", true);
+		bool hexDump = printer.isHexDump();
+		if (ImGui::Checkbox("Hex dump", &hexDump)) {
+			printer.setHexDump(hexDump);
+			msxPrinter->setOnLine(true);
+		}
+		HelpMarker("Self-test: print a test page.\n"
+		           "Hex dump: print all received data as hexadecimal numbers, to find "
+		           "errors in programs.\n"
+		           "\n"
+		           "These restart the printer: it continues on a new page, with the "
+		           "initial settings. On the real printer, hold LF, LQ or FF while "
+		           "switching it on.");
 	});
 }
 

@@ -40,6 +40,16 @@ The window Tools > Printer viewer shows the paper while it's being printed. The 
 
 Like on the real printer, LQ, LF and FF only work when the printer is off line.
 
+The buttons on the second row start the test functions. They restart the printer: it continues on a new page, with the initial settings.
+
+| Button | Function | On the real printer, while switching it on |
+|:---|:---|:---|
+| Self-test | Print a test page. | Hold LF |
+| Self-test LQ | Same, in letter quality. This remains selected afterwards. | Hold LQ |
+| Hex dump | While switched on, print all received data as hexadecimal numbers. | Hold FF |
+
+The real printer continues with the self-test till it's stopped.
+
 ### Fan-fold paper
 With `print-paper` set to `fanfold` all pages are saved as one long image, without a gap between the pages. Useful for banners and listings. The image is saved with the button Eject paper in the printer viewer, when the printer is unplugged, when openMSX exits, or when `print-paper` is changed. Printing continues in a new image after 20 sheets of 12 inch, or earlier when the image would get larger than 128 MB in memory. At 300 dpi that's after 14 sheets.
 

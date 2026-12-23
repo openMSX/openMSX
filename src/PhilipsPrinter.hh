@@ -74,6 +74,14 @@ public:
 	/** Print the received text, without moving to the next line. */
 	void printPending() { printLine(); }
 
+	// Test functions. On the real printer these are started by holding a
+	// button while switching it on. So they start with a reset, on a new page.
+	/** Print a page with test text. */
+	void selfTest(bool letterQuality);
+	/** Print all received data as hexadecimal numbers. */
+	void setHexDump(bool enabled);
+	[[nodiscard]] bool isHexDump() const { return s.hexDump; }
+
 	[[nodiscard]] Pitch getPitch() const { return s.pitch; }
 	[[nodiscard]] bool isLetterQuality() const { return s.letterQuality; }
 	/** Position of the print head, 'y' is relative to the current sheet. */
@@ -122,6 +130,8 @@ private:
 		int digitsLeft = 0;
 		int value = 0;
 
+		bool hexDump = false;
+
 		int imageBytes = 0; // remaining number of image bytes
 		int imageStep = 0; // distance between image columns
 
@@ -129,6 +139,8 @@ private:
 	};
 	using enum State::Command;
 
+	void restart();
+	void hexByte(uint8_t data);
 	void control(uint8_t data);
 	void escape(uint8_t data);
 	void style(uint8_t data);
