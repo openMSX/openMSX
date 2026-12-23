@@ -708,6 +708,12 @@ static constexpr array_with_enum_index<Keyboard::Matrix, std::string_view> keyMa
 	"",
 	"kbd_key_mapping_sega",
 };
+static constexpr array_with_enum_index<Keyboard::Matrix, std::string_view> keyMappingSetSettingNames = {
+	"kbd_key_mapping_set_msx",
+	"kbd_key_mapping_set_svi",
+	"",
+	"kbd_key_mapping_set_sega",
+};
 
 [[nodiscard]] static TclObject getDefaultKeyMapping(Keyboard::Matrix matrix)
 {
@@ -851,11 +857,23 @@ Keyboard::Keyboard(MSXMotherBoard& motherBoard,
 			"host keys as well. A host input in this dict only presses the MSX keys of this "
 			"dict. In CHARACTER mode, host keys that type a character keep typing it.",
 			getDefaultKeyMapping(matrix_).getString());
+		auto& setSetting = keyMappingSetSetting.emplace(commandController,
+			keyMappingSetSettingNames[matrix_],
+			"The loaded keyboard mapping set (see the keyboard_mapping command): a dict like "
+			"kbd_key_mapping_<family>, of which the entries replace the ones for the same "
+			"keys in there.",
+			"", Setting::Save::NO);
+		// Each setting checks its own value, and the mapping is made of both.
 		setting.setChecker([this](TclObject& newValue) {
-			parseKeyMapping(newValue);
+			checkKeyMapping(newValue);
+			parseKeyMapping(newValue, keyMappingSetSetting->getValue());
+		});
+		setSetting.setChecker([this](TclObject& newValue) {
+			checkKeyMapping(newValue);
+			parseKeyMapping(keyMappingSetting->getValue(), newValue);
 		});
 		try {
-			// (set it again: the checker parses it, see above)
+			// (set it again: the checker checks and parses it, see above)
 			setting.setValue(setting.getValue());
 		} catch (MSXException&) {
 			setting.setValue(setting.getDefaultValue());
@@ -1025,16 +1043,22 @@ void Keyboard::signalMSXEvent(const Event& event,
 	}
 }
 
-// The kbd_key_mapping_<family> setting: a dict with as keys an MSX key name or
-// MATRIX_<row>_<bit>, and as values a list of host inputs (BooleanInput). An
-// unknown name is an error; a name that this MSX doesn't have makes the entry
-// ignored (the setting is for all machines of the family). The names in 'value'
-// are replaced by their canonical spelling (see toString(MsxKeyName)).
-void Keyboard::parseKeyMapping(TclObject& value)
+std::optional<TclObject> Keyboard::getMappingSetEntry(std::string_view name) const
 {
-	std::vector<KeyMapping> newMappings;
-	TclObject canonicalValue;
+	// (by name, like in parseKeyMapping())
+	if (!keyMappingSetSetting) return {};
+	return keyMappingSetSetting->getValue().getOptionalDictValue(TclObject(name));
+}
 
+// Check the value of a key mapping setting (kbd_key_mapping_<family> or a
+// mapping set): a dict with as keys an MSX key name or MATRIX_<row>_<bit>, and
+// as values a list of host inputs (BooleanInput). An unknown name is an error; a
+// name that this MSX doesn't have makes the entry ignored (the setting is for all
+// machines of the family). The names in 'value' are written in their canonical
+// spelling (see toString(MsxKeyName)).
+void Keyboard::checkKeyMapping(TclObject& value) const
+{
+	TclObject canonicalValue;
 	auto& interp = commandController.getInterpreter();
 	auto n = value.getListLength(interp);
 	if (n & 1) {
@@ -1051,15 +1075,33 @@ void Keyboard::parseKeyMapping(TclObject& value)
 			throw CommandException("Unknown MSX key name: \"", name, '"');
 		}
 		auto inputs = value.getListIndex(interp, i + 1);
-		KeyMapping mapping;
-		mapping.machineKeyName = canonicalName;
-		for (const auto& input : parseBooleanInputList(interp, inputs)) {
-			mapping.inputs.push_back({input});
-		}
-
-		mapping.key = getMappedKeyPosition(canonicalName);
-		newMappings.push_back(std::move(mapping));
+		(void)parseBooleanInputList(interp, inputs); // (only check them)
 		canonicalValue.addListElement(canonicalName, inputs);
+	}
+	value = std::move(canonicalValue);
+}
+
+// The active key mapping: the family mapping (kbd_key_mapping_<family>) and the
+// loaded mapping set (kbd_key_mapping_set_<family>), of which the entries
+// replace the ones for the same keys. Both are already checked by
+// checkKeyMapping().
+void Keyboard::parseKeyMapping(const TclObject& familyMapping, const TclObject& set)
+{
+	std::vector<KeyMapping> newMappings;
+
+	auto& interp = commandController.getInterpreter();
+	for (const auto* value : {&familyMapping, &set}) {
+		auto n = value->getListLength(interp);
+		for (decltype(n) i = 0; i < n; i += 2) {
+			std::string_view name = value->getListIndex(interp, i + 0).getString();
+			KeyMapping mapping;
+			mapping.machineKeyName = name;
+			for (const auto& input : parseBooleanInputList(interp, value->getListIndex(interp, i + 1))) {
+				mapping.inputs.push_back({input});
+			}
+			mapping.key = getMappedKeyPosition(name);
+			newMappings.push_back(std::move(mapping));
+		}
 	}
 	// Like in a Tcl dict, a later entry for a key replaces an earlier one:
 	// keep the last entry of each name.
@@ -1073,7 +1115,6 @@ void Keyboard::parseKeyMapping(TclObject& value)
 	// only change the mapping when parsing was fully successful
 	releaseMappedKeys(getCurrentTime());
 	keyMappings = std::move(newMappings);
-	value = std::move(canonicalValue);
 }
 
 std::string Keyboard::matrixKeyName(KeyMatrixPosition pos)

@@ -107,6 +107,17 @@ public:
 	[[nodiscard]] StringSetting* getKeyMappingSetting() {
 		return keyMappingSetting ? &*keyMappingSetting : nullptr;
 	}
+	/** The kbd_key_mapping_set_<family> setting (the loaded mapping set),
+	  * or nullptr for a machine without a keyboard.
+	  */
+	[[nodiscard]] StringSetting* getKeyMappingSetSetting() {
+		return keyMappingSetSetting ? &*keyMappingSetSetting : nullptr;
+	}
+	/** The host inputs of the loaded mapping set for this key name, if the
+	  * set has an entry for it: then that entry replaces the one of the
+	  * family mapping (an empty list switches the key off).
+	  */
+	[[nodiscard]] std::optional<TclObject> getMappingSetEntry(std::string_view name) const;
 	/** The matrix position of a key in the key mapping: a key name of this
 	  * MSX, or MATRIX_<row>_<bit>. An invalid position for a key that this
 	  * MSX doesn't have.
@@ -160,7 +171,8 @@ private:
 	void releaseKeyMatrixEvent(EmuTime time, KeyMatrixPosition pos);
 	void changeKeyMatrixEvent (EmuTime time, uint8_t row, uint8_t newValue);
 
-	void parseKeyMapping(TclObject& value);
+	void checkKeyMapping(TclObject& value) const;
+	void parseKeyMapping(const TclObject& familyMapping, const TclObject& set);
 	[[nodiscard]] static std::optional<KeyMatrixPosition> parseMatrixKeyName(std::string_view name);
 	bool processKeyMapping(const Event& event, EmuTime time);
 	void setMappedInput(EmuTime time, KeyMatrixPosition pos, bool active);
@@ -345,6 +357,9 @@ private:
 	  * kbd_key_mapping_<family> setting). Not for a machine without a
 	  * keyboard. */
 	std::optional<StringSetting> keyMappingSetting;
+	/** The loaded mapping set (kbd_key_mapping_set_<family>): entries that
+	  * replace the ones in keyMappingSetting for the same keys. */
+	std::optional<StringSetting> keyMappingSetSetting;
 	struct KeyMapping {
 		struct Input {
 			BooleanInput input;

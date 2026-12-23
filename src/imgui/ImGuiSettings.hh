@@ -13,11 +13,14 @@
 
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace openmsx {
 
 class JoystickManager;
+class Keyboard;
+class StringSetting;
 
 class ImGuiSettings final : public ImGuiPart, private EventListener
 {
@@ -42,6 +45,14 @@ private:
 	void setStyle() const;
 	void paintJoystick(MSXMotherBoard& motherBoard, JoystickManager& joystickManager);
 	void paintKeyboardMapping(MSXMotherBoard& motherBoard, const JoystickManager& joystickManager);
+	/** The name of the loaded keyboard mapping set (empty if none). */
+	[[nodiscard]] std::string getLoadedKeyMappingSet();
+	[[nodiscard]] bool isEditingKeyMappingSet(std::string_view loadedSet) const {
+		return !loadedSet.empty() && (editedKeyMappingSet == loadedSet);
+	}
+	/** The setting that the keyboard mapping window edits: the loaded
+	  * mapping set, or the family mapping. */
+	[[nodiscard]] StringSetting* getEditedKeyMapping(Keyboard& keyboard, std::string_view loadedSet) const;
 	void paintCalibrate(JoystickManager& joystickManager);
 	void paintFont();
 	void paintShortcut();
@@ -72,8 +83,12 @@ private:
 	std::string removePopupForMachineKey;
 	int matrixRow = 0;
 	int matrixBit = 0;
+	// the mapping set that is edited instead of the family mapping (only
+	// while it's loaded), and the name in the 'New mapping set' popup
+	std::string editedKeyMappingSet;
 	// keyboard mapping window: hide the keys that are only pressed automatically
 	bool hideAutomaticMappings = false;
+	std::string newSetName;
 	bool listening = false;
 
 	im::WindowStatus calibrateWindow;
@@ -90,6 +105,7 @@ private:
 
 	FileListWidget saveLayout;
 	FileListWidget loadLayout;
+	FileListWidget keyMappingSetList;
 	ConfirmDialog confirmOverwrite;
 
 	std::vector<FontInfo> availableFonts;

@@ -84,8 +84,19 @@ ImGuiSettings::ImGuiSettings(ImGuiManager& manager_)
 	: ImGuiPart(manager_)
 	, saveLayout("layout", ".ini", "layouts")
 	, loadLayout("layout", ".ini", "layouts")
+	, keyMappingSetList("keyboard mapping set", ".kbm", "keyboard_mappings")
 	, confirmOverwrite("Confirm##overwrite-layout")
 {
+	keyMappingSetList.singleClickAction = [&](const FileListWidget::Entry& entry) {
+		manager.executeDelayed(makeTclList("keyboard_mapping", "load", entry.getDefaultDisplayName()));
+	};
+	keyMappingSetList.deleteAction = [&](const FileListWidget::Entry& entry) {
+		auto name = std::string(entry.getDefaultDisplayName());
+		// (not delayed: the list reads the directory again right after this)
+		if (!manager.execute(makeTclList("keyboard_mapping", "delete", name))) {
+			manager.printError("Failed to delete keyboard mapping set \"", name, '"');
+		}
+	};
 	saveLayout.drawAction = [&]{
 		saveLayout.drawTable();
 		ImGui::TextUnformatted("Enter name:"sv);
@@ -366,10 +377,20 @@ void ImGuiSettings::showMenu(MSXMotherBoard* motherBoard)
 				if (auto* turbo = dynamic_cast<IntegerSetting*>(controller.findSetting("renshaturbo"))) {
 					SliderInt("Ren Sha Turbo (%)", *turbo);
 				}
+				ImGui::Separator();
 				if (auto* mappingModeSetting = dynamic_cast<EnumSetting<KeyboardSettings::MappingMode>*>(controller.findSetting("kbd_mapping_mode"))) {
 					ComboBox("Keyboard mapping mode", *mappingModeSetting, kbdModeToolTips);
 				}
 				ImGui::MenuItem("Configure keyboard mapping", nullptr, &showConfigureKeyboard);
+				auto* keyboard = motherBoard->getKeyboard();
+				bool hasMapping = keyboard && keyboard->getKeyMappingSetSetting();
+				im::Menu("Keyboard mapping set", hasMapping, [&]{
+					keyMappingSetList.menu("Load");
+					if (ImGui::MenuItem("Unload", nullptr, false, !getLoadedKeyMappingSet().empty())) {
+						manager.executeDelayed(makeTclList("keyboard_mapping", "unload"));
+					}
+				});
+				ImGui::Separator();
 			}
 			ImGui::MenuItem("Configure MSX joysticks", nullptr, &showConfigureJoystick);
 			auto& grabInputSetting = reactor.getInputEventGenerator().getGrabInput();
@@ -1658,22 +1679,31 @@ static bool addInputToDictSetting(StringSetting& setting, const TclObject& key, 
 	return true;
 }
 
+std::string ImGuiSettings::getLoadedKeyMappingSet()
+{
+	return std::string(manager.execute(makeTclList("keyboard_mapping", "loaded"))
+	                          .value_or(TclObject{}).getString());
+}
+
+StringSetting* ImGuiSettings::getEditedKeyMapping(Keyboard& keyboard, std::string_view loadedSet) const
+{
+	return isEditingKeyMappingSet(loadedSet) ? keyboard.getKeyMappingSetSetting()
+	                                         : keyboard.getKeyMappingSetting();
+}
+
 void ImGuiSettings::paintKeyboardMapping(MSXMotherBoard& motherBoard, const JoystickManager& joystickManager)
 {
 	ImGui::SetNextWindowSize(gl::vec2{30, 25} * ImGui::GetFontSize(), ImGuiCond_FirstUseEver);
 	im::Window("Configure keyboard mapping", &showConfigureKeyboard, [&]{
 		auto* keyboard = motherBoard.getKeyboard();
-		auto* setting = keyboard ? keyboard->getKeyMappingSetting() : nullptr;
-		if (!setting) {
+		auto* familySetting = keyboard ? keyboard->getKeyMappingSetting() : nullptr;
+		auto* setSetting = keyboard ? keyboard->getKeyMappingSetSetting() : nullptr;
+		if (!familySetting || !setSetting) {
 			ImGui::TextUnformatted("This machine has no keyboard."sv);
 			return;
 		}
-		auto& interp = setting->getInterpreter();
-		TclObject mapping = setting->getValue();
-		auto machineKeys = getMachineKeys(interp, mapping);
-		const auto& info = keyboard->getKeyboardInfo();
-
-		// the computer family, e.g. for "MSX key"
+		auto& interp = familySetting->getInterpreter();
+		// the computer family, e.g. for "the MSX mapping"
 		auto familyName = [&] {
 			switch (keyboard->getMatrix()) {
 				using enum Keyboard::Matrix;
@@ -1682,6 +1712,7 @@ void ImGuiSettings::paintKeyboardMapping(MSXMotherBoard& motherBoard, const Joys
 				default:   return "MSX"sv;
 			}
 		}();
+		auto familyMapping = strCat("the ", familyName, " mapping");
 		auto familyKey  = strCat(familyName, " key");  // e.g. "MSX key"
 		auto familyKeys = strCat(familyName, " keys");
 
@@ -1699,22 +1730,101 @@ void ImGuiSettings::paintKeyboardMapping(MSXMotherBoard& motherBoard, const Joys
 		}
 		ImGui::Separator();
 
-		ImGui::TextUnformatted(strCat("Host inputs that press keys of all ", familyName,
-			(keyboard->getMatrix() == Keyboard::Matrix::SVI ? " (non-MSX)"sv : ""sv), " machines"));
-		HelpMarker(strCat(
-			"All keys of this machine. Greyed out: how the letters, digits, symbols and space are pressed "
-			"automatically in the current mapping mode (this can't be removed), or 'not mapped'.\n"
-			"A host input in this mapping only presses the ", familyKeys, " of the mapping (in "
-			"CHARACTER mode, a host key that types a character keeps typing it).\n"
-			"The mapping is the same for all machines of this computer family; entries for keys "
-			"that the current machine doesn't have are ignored.\n"
-			"From the console: setting ", setting->getFullName(), '.'));
+		// The mapping set (see the keyboard_mapping command)
+		auto loadedSet = getLoadedKeyMappingSet();
+		bool editSet = isEditingKeyMappingSet(loadedSet);
+		static constexpr auto newSetTitle = "New mapping set";
+		ImGui::SetNextItemWidth(12.0f * ImGui::GetFontSize());
+		im::Combo("Mapping set", loadedSet.empty() ? "none" : loadedSet.c_str(), ImGuiComboFlags_HeightLarge, [&]{
+			if (ImGui::Selectable("none", loadedSet.empty()) && !loadedSet.empty()) {
+				manager.executeDelayed(makeTclList("keyboard_mapping", "unload"));
+			}
+			auto sets = manager.execute(makeTclList("keyboard_mapping", "list")).value_or(TclObject{});
+			for (auto name : sets) {
+				if (ImGui::Selectable(std::string(name).c_str(), name == loadedSet) && (name != loadedSet)) {
+					// (loaded from here: to look at or edit it)
+					manager.executeDelayed(makeTclList("keyboard_mapping", "load", name),
+						[this, name = std::string(name)](const TclObject&) { editedKeyMappingSet = name; });
+				}
+			}
+		});
+		HelpMarker(strCat("A mapping set (e.g. for one game) replaces the entries of ", familyMapping,
+		                  " for its ", familyKeys, ", until it's unloaded ('none'). Sets can also be "
+		                  "loaded via the main menu: Settings, Input, Keyboard mapping set (right-click "
+		                  "a set there to delete it)."));
+		ImGui::SameLine();
+		if (ImGui::Button("New set...")) {
+			newSetName.clear();
+			ImGui::OpenPopup(newSetTitle);
+		}
+		im::PopupModal(newSetTitle, nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings, [&]{
+			ImGui::TextUnformatted(strCat("An empty mapping set, to which you can add ", familyKeys, '.'));
+			if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
+			bool enter = ImGui::InputText("Name", &newSetName, ImGuiInputTextFlags_EnterReturnsTrue);
+			im::Disabled(newSetName.empty(), [&]{
+				if (ImGui::Button("Create") || (enter && !newSetName.empty())) {
+					manager.executeDelayed(makeTclList("keyboard_mapping", "new", newSetName),
+						[this, name = newSetName](const TclObject&) { editedKeyMappingSet = name; });
+					ImGui::CloseCurrentPopup();
+				}
+			});
+			ImGui::SameLine();
+			if (ImGui::Button("Cancel")) ImGui::CloseCurrentPopup();
+		});
+		if (!loadedSet.empty()) {
+			ImGui::AlignTextToFramePadding();
+			ImGui::TextUnformatted("Edit:"sv);
+			ImGui::SameLine();
+			if (ImGui::RadioButton(strCat(familyName, " mapping").c_str(), !editSet)) editedKeyMappingSet.clear();
+			ImGui::SameLine();
+			if (ImGui::RadioButton("loaded set", editSet)) editedKeyMappingSet = loadedSet;
+			editSet = isEditingKeyMappingSet(loadedSet);
+		}
+		ImGui::Separator();
 
-		// remove a key from the mapping
+		auto* setting = editSet ? setSetting : familySetting;
+		TclObject mapping = setting->getValue();
+		auto machineKeys = getMachineKeys(interp, mapping);
+		const auto& info = keyboard->getKeyboardInfo();
+
+		// remove a key from the mapping (or set)
 		auto removeKey = [&](const std::string& machineKey) {
 			mapping.removeDictKey(interp, TclObject(machineKey));
 			setting->setValue(mapping);
 		};
+		// remove all host inputs of a key: in a set, a key without host inputs
+		// switches off the ones of the family mapping; from the family mapping
+		// the key is removed
+		auto removeAllInputs = [&](const std::string& machineKey) {
+			if (editSet) {
+				mapping.setDictValue(interp, TclObject(machineKey), TclObject{});
+				setting->setValue(mapping);
+			} else {
+				removeKey(machineKey);
+			}
+		};
+
+		if (editSet) {
+			ImGui::TextUnformatted("Editing the loaded mapping set"sv);
+			HelpMarker(strCat(
+				"While loaded, the entries of this set replace the ones of ", familyMapping, " for the "
+				"same ", familyKeys, ".\n"
+				"Changes are only kept after 'Save set' (also when switching to another machine).\n"
+				"A ", familyKey, " without host inputs in the set is switched off: the host inputs of ",
+				familyMapping, " don't press it while the set is loaded.\n"
+				"From the console: setting ", setting->getFullName(), " and the keyboard_mapping command."));
+		} else {
+			ImGui::TextUnformatted(strCat("Host inputs that press keys of all ", familyName,
+				(keyboard->getMatrix() == Keyboard::Matrix::SVI ? " (non-MSX)"sv : ""sv), " machines"));
+			HelpMarker(strCat(
+				"All keys of this machine. Greyed out: how the letters, digits, symbols and space are pressed "
+				"automatically in the current mapping mode (this can't be removed), or 'not mapped'.\n"
+				"A host input in this mapping only presses the ", familyKeys, " of the mapping (in "
+				"CHARACTER mode, a host key that types a character keeps typing it).\n"
+				"The mapping is the same for all machines of this computer family; entries for keys "
+				"that the current machine doesn't have are ignored.\n"
+				"From the console: setting ", setting->getFullName(), '.'));
+		}
 
 		auto positionText = [](KeyMatrixPosition pos) {
 			return strCat("matrix row ", pos.getRow(), ", bit ", pos.getColumn());
@@ -1747,18 +1857,21 @@ void ImGuiSettings::paintKeyboardMapping(MSXMotherBoard& motherBoard, const Joys
 			};
 			for (const auto& machineKey : machineKeys) {
 				auto pos = keyboard->getMappedKeyPosition(machineKey);
-				addRow(machineKey, pos, keyboard->getAutomaticInput(pos));
+				// (a set has no automatic part: that belongs to the family mapping)
+				addRow(machineKey, pos, editSet ? Keyboard::AutomaticInput{} : keyboard->getAutomaticInput(pos));
 			}
-			// the complete table: also the keys of this machine that aren't
-			// in the mapping (unless they're only automatic and those are
-			// hidden)
-			for (auto keyName : info.getMsxKeyNames()) {
-				auto name = toString(keyName);
-				if (contains(machineKeys, name)) continue;
-				auto pos = info.getMsxKeyPosition(keyName);
-				auto automatic = keyboard->getAutomaticInput(pos);
-				if (hideAutomaticMappings && !automatic.empty()) continue;
-				addRow(name, pos, std::move(automatic));
+			if (!editSet) {
+				// the complete table: also the keys of this machine that
+				// aren't in the mapping (unless they're only automatic and
+				// those are hidden)
+				for (auto keyName : info.getMsxKeyNames()) {
+					auto name = toString(keyName);
+					if (contains(machineKeys, name)) continue;
+					auto pos = info.getMsxKeyPosition(keyName);
+					auto automatic = keyboard->getAutomaticInput(pos);
+					if (hideAutomaticMappings && !automatic.empty()) continue;
+					addRow(name, pos, std::move(automatic));
+				}
 			}
 			if (const auto* sortSpecs = ImGui::TableGetSortSpecs();
 			    sortSpecs && (sortSpecs->SpecsCount == 1)) {
@@ -1783,24 +1896,36 @@ void ImGuiSettings::paintKeyboardMapping(MSXMotherBoard& motherBoard, const Joys
 					}
 				}
 				if (ImGui::TableNextColumn()) {
-					if (ImGui::Button("Add")) addAction = machineKey;
-					simpleToolTip("Add a host input for this key to the mapping.");
+					// (a key that the loaded set replaces is changed in the set)
+					auto setInputs = editSet ? std::nullopt : keyboard->getMappingSetEntry(machineKey);
+					bool replaced = setInputs.has_value();
+					auto replacedTip = strCat("Replaced by the loaded mapping set '", loadedSet, "': edit the "
+					                          "loaded set to change it, or unload the set first.");
+					im::Disabled(replaced, [&]{
+						if (ImGui::Button("Add")) addAction = machineKey;
+					});
+					simpleToolTip(replaced ? replacedTip
+						: strCat("Add a host input for this key to ", (editSet ? "the loaded set"sv : familyMapping), '.'));
 					ImGui::SameLine();
-					bool inMapping = contains(machineKeys, machineKey);
-					im::Disabled(!inMapping, [&]{
+					im::Disabled(replaced || !contains(machineKeys, machineKey), [&]{
 						if (ImGui::Button("Remove")) {
-							if (inputs.size() <= 1) {
-								// without host inputs, the key is removed from the mapping
-								removeKey(machineKey);
+							if (inputs.size() == 0) {
+								removeKey(machineKey); // (a switched off key in a set)
+							} else if (inputs.size() == 1) {
+								removeAllInputs(machineKey);
 							} else {
 								removeAction = machineKey;
 							}
 						}
 					});
-					simpleToolTip(inMapping
-						? "Remove a host input of this key. Removing the last one removes the key from the mapping."
-						: "Nothing to remove: this key has no host inputs in the mapping (the automatic part "
-						  "can't be removed).");
+					simpleToolTip(replaced ? replacedTip
+						: !contains(machineKeys, machineKey)
+						        ? std::string("Nothing to remove: this key has no host inputs in the mapping (the "
+						                      "automatic part can't be removed).")
+						: editSet ? std::string("Remove a host input of this key. Without host inputs the key "
+						                        "is switched off in the set; then Remove takes it out of the set.")
+						          : strCat("Remove a host input of this key. Removing the last one removes "
+						                   "the key from ", familyMapping, '.'));
 					ImGui::SameLine();
 					auto showAutomatic = [&] {
 						if (automatic.viaTyping) {
@@ -1812,28 +1937,58 @@ void ImGuiSettings::paintKeyboardMapping(MSXMotherBoard& motherBoard, const Joys
 							              "mapping only does what the mapping says).");
 						}
 					};
-					if (inputs.size() == 0) {
+					auto separator = [] {
+						ImGui::SameLine();
+						ImGui::TextUnformatted("|"sv);
+						ImGui::SameLine();
+					};
+					auto showInputs = [&](const TclObject& list, bool dimmed) {
+						bool first = true;
+						for (auto input : list) {
+							if (!first) separator();
+							first = false;
+							if (dimmed) {
+								ImGui::TextDisabledUnformatted(input);
+							} else {
+								ImGui::TextUnformatted(input);
+							}
+							simpleToolTip(toGuiString(false, input, joystickManager));
+						}
+					};
+					if (replaced) {
+						// replaced by the loaded set: the host inputs of the
+						// family mapping (greyed out), and the ones of the set
+						if (inputs.size() != 0) {
+							showInputs(inputs, true);
+							ImGui::SameLine();
+						}
+						ImGui::TextUnformatted(strCat("→ set '", loadedSet, "':"));
+						simpleToolTip(strCat("While the mapping set '", loadedSet, "' is loaded, its entry for this "
+						                     "key replaces the one of ", familyMapping, '.'));
+						ImGui::SameLine();
+						if (setInputs->size() == 0) {
+							ImGui::TextDisabledUnformatted("switched off"sv);
+						} else {
+							showInputs(*setInputs, false);
+						}
 						if (!automatic.empty()) {
+							separator();
+							showAutomatic();
+						}
+					} else if (inputs.size() == 0) {
+						if (editSet) {
+							ImGui::TextDisabledUnformatted("none (switched off)"sv);
+							simpleToolTip(strCat("The host inputs of ", familyMapping, " for this key don't press it "
+							                     "while this set is loaded. 'Remove' takes the key out of the set."));
+						} else if (!automatic.empty()) {
 							showAutomatic();
 						} else {
 							ImGui::TextDisabledUnformatted("not mapped"sv);
 						}
 					} else {
-						bool first = true;
-						for (auto input : inputs) {
-							if (!first) {
-								ImGui::SameLine();
-								ImGui::TextUnformatted("|"sv);
-								ImGui::SameLine();
-							}
-							first = false;
-							ImGui::TextUnformatted(input);
-							simpleToolTip(toGuiString(false, input, joystickManager));
-						}
+						showInputs(inputs, false);
 						if (!automatic.empty()) {
-							ImGui::SameLine();
-							ImGui::TextUnformatted("|"sv);
-							ImGui::SameLine();
+							separator();
 							showAutomatic();
 						}
 					}
@@ -1841,20 +1996,43 @@ void ImGuiSettings::paintKeyboardMapping(MSXMotherBoard& motherBoard, const Joys
 			});
 		});
 
-		// all keys of this machine are in the table; other positions by
-		// their matrix position
+		// Add a key: by name, or by its matrix position
 		static constexpr auto matrixTitle = "Matrix position";
 		bool openMatrix = false;
-		ImGui::Checkbox("Hide automatic", &hideAutomaticMappings);
-		simpleToolTip("Hide the letters, digits, symbols and space that are only pressed automatically "
-		              "(their host inputs in the current mapping mode), for a better overview.");
+		if (!editSet) {
+			ImGui::Checkbox("Hide automatic", &hideAutomaticMappings);
+			simpleToolTip("Hide the letters, digits, symbols and space that are only pressed automatically "
+			              "(their host inputs in the current mapping mode), for a better overview.");
+			ImGui::SameLine();
+			if (ImGui::Button("Add matrix position...")) openMatrix = true;
+			simpleToolTip("For a game that reads the key matrix: the key at this position, "
+			              "whatever its name is on the keyboard of a machine.");
+		} else {
+			ImGui::SetNextItemWidth(12.0f * ImGui::GetFontSize());
+			im::Combo("##add-machine-key", strCat("Add ", familyKey, "...").c_str(), ImGuiComboFlags_HeightLarge, [&]{
+				for (auto keyName : info.getMsxKeyNames()) {
+					auto name = toString(keyName);
+					if (contains(machineKeys, name)) continue;
+					if (ImGui::Selectable(std::string(name).c_str())) {
+						addAction = name;
+					}
+					simpleToolTip(positionText(info.getMsxKeyPosition(keyName)));
+				}
+				ImGui::Separator();
+				if (ImGui::Selectable("Matrix position...")) openMatrix = true;
+				simpleToolTip("For a game that reads the key matrix: the key at this position, "
+				              "whatever its name is on the keyboard of a machine.");
+			});
+		}
 		ImGui::SameLine();
-		if (ImGui::Button("Add matrix position...")) openMatrix = true;
-		simpleToolTip("For a game that reads the key matrix: the key at this position, "
-		              "whatever its name is on the keyboard of a machine.");
-		ImGui::SameLine();
-		if (ImGui::Button("Restore defaults")) {
-			setting->setValue(setting->getDefaultValue());
+		if (editSet) {
+			if (ImGui::Button("Save set")) {
+				manager.executeDelayed(makeTclList("keyboard_mapping", "save"));
+			}
+		} else {
+			if (ImGui::Button("Restore defaults")) {
+				setting->setValue(setting->getDefaultValue());
+			}
 		}
 
 		if (openMatrix) ImGui::OpenPopup(matrixTitle);
@@ -1933,8 +2111,10 @@ void ImGuiSettings::paintKeyboardMapping(MSXMotherBoard& motherBoard, const Joys
 				mapping.setDictValue(interp, TclObject(removePopupForMachineKey), inputs);
 				setting->setValue(mapping);
 				ImGui::CloseCurrentPopup();
-			} else if ((remove != size_t(-1)) || removeAll || (counter == 0)) {
-				// without host inputs, the key is removed from the mapping
+			} else if ((remove != size_t(-1)) || removeAll) {
+				removeAllInputs(removePopupForMachineKey);
+				ImGui::CloseCurrentPopup();
+			} else if (counter == 0) {
 				removeKey(removePopupForMachineKey);
 				ImGui::CloseCurrentPopup();
 			}
@@ -2481,7 +2661,7 @@ bool ImGuiSettings::signalEvent(const Event& event)
 			if (!b) return true; // keep popup active
 			auto* motherBoard = manager.getReactor().getMotherBoard();
 			auto* keyboard = motherBoard ? motherBoard->getKeyboard() : nullptr;
-			if (auto* setting = keyboard ? keyboard->getKeyMappingSetting() : nullptr) {
+			if (auto* setting = keyboard ? getEditedKeyMapping(*keyboard, getLoadedKeyMappingSet()) : nullptr) {
 				addInputToDictSetting(*setting, TclObject(addPopupForMachineKey), toString(*b));
 			}
 		}
