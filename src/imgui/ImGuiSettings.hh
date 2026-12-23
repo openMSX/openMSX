@@ -58,6 +58,7 @@ private:
 	bool showFont = false;
 	bool showShortcut = false;
 	Shortcuts::ID editShortcutId = Shortcuts::ID::INVALID;
+	im::WindowStatus editShortcutWindow;
 
 	unsigned joystick = 0;
 	unsigned addPopupForKey = unsigned(-1);
