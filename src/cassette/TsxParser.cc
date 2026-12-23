@@ -182,7 +182,18 @@ void TsxParser::processBlock11(const Block11& b)
 		error("Invalid block #11");
 	}
 
-	currentLevel = Level::LOW;
+	// The first pilot pulse must start with an edge. So it gets the
+	// opposite level of where the tape is right now:
+	// - At the start of the tape or after a pause the comparator in
+	//   CassettePort sees a high level, so start low.
+	// - When the previous block had no pause, continue from the level of
+	//   its last pulse. Unconditionally starting low is wrong here: a
+	//   standard speed block has an odd number of pulses, so it also ends
+	//   low. Then the last pulse of that block and our first pilot pulse
+	//   merge into one long pulse, and the last bit gets decoded wrongly.
+	currentLevel = (output.empty() || (segmentLevel(output.back()) != Level::LOW))
+	             ? Level::LOW : Level::HIGH;
+
 	writePulses(b.pilotLen, b.pilot);
 	writePulse(b.sync1);
 	writePulse(b.sync2);
