@@ -1066,6 +1066,7 @@ void Keyboard::syncHostKeyMatrix(EmuTime time)
 	msxModifiers = 0xff;
 	msxKeyEventQueue.clear();
 	lastUnicodeForScancode.clear();
+	heldChars.clear();
 }
 
 uint8_t Keyboard::getLockMods() const
@@ -1690,6 +1691,24 @@ void Keyboard::processCmd(Interpreter& interp, std::span<const TclObject> tokens
  *              7    6     5     4    3      2     1    0
  * row  6   |  F3 |  F2 |  F1 | code| caps|graph| ctrl|shift|
  */
+Keyboard::CharModifiers Keyboard::getCharModifiers(
+	UnicodeKeymap::KeyInfo keyInfo, unsigned unicode) const
+{
+	// Lock modifiers are never pressed for a character (see
+	// pressUnicodeByUser()), so their state doesn't matter here.
+	auto relevant = uint8_t(((1 << std::to_underlying(KeyInfo::Modifier::NUM)) - 1) & ~modifierIsLock);
+	auto needed = uint8_t(keyInfo.modMask & relevant);
+	if (('A' <= unicode && unicode <= 'Z') || ('a' <= unicode && unicode <= 'z')) {
+		// For a-z and A-Z, SHIFT is as the user holds it, this to cater
+		// for difference in behaviour between host and emulated machine
+		// with respect to how the combination of CAPSLOCK and SHIFT is
+		// interpreted for these characters.
+		needed &= ~KeyInfo::SHIFT_MASK;
+		if (!(msxModifiers & KeyInfo::SHIFT_MASK)) needed |= KeyInfo::SHIFT_MASK;
+	}
+	return {.needed = needed, .relevant = relevant};
+}
+
 bool Keyboard::pressUnicodeByUser(
 		EmuTime time, UnicodeKeymap::KeyInfo keyInfo, unsigned unicode,
 		bool down)
@@ -1719,38 +1738,56 @@ bool Keyboard::pressUnicodeByUser(
 			// Always ignore CAPSLOCK mask (assume that user will
 			// use real CAPS lock to switch/ between hiragana and
 			// katakana on japanese model)
+			auto mods = getCharModifiers(keyInfo, unicode);
+			// A character key that is still held on the host, but that
+			// needs other modifiers (e.g. when typing fast): the MSX has
+			// already seen it, so release it now. Otherwise it would get
+			// the modifiers of this character, or the other way around.
+			for (auto& h : heldChars) {
+				if (!h.released &&
+				    ((h.mods.needed ^ mods.needed) & h.mods.relevant & mods.relevant)) {
+					releaseKeyMatrixEvent(time, h.pos);
+					h.released = true;
+				}
+			}
 			pressKeyMatrixEvent(time, keyInfo.pos);
 
-			uint8_t modMask = keyInfo.modMask & ~modifierIsLock;
-			if (('A' <= unicode && unicode <= 'Z') || ('a' <= unicode && unicode <= 'z')) {
-				// For a-z and A-Z, leave SHIFT unchanged, this to cater
-				// for difference in behaviour between host and emulated
-				// machine with respect to how the combination of CAPSLOCK
-				// and SHIFT is interpreted for these characters.
-				modMask &= ~KeyInfo::SHIFT_MASK;
-			} else {
-				// Release SHIFT if our character does not require it.
-				if (~modMask & KeyInfo::SHIFT_MASK) {
-					releaseKeyMatrixEvent(time, modifierPos[KeyInfo::Modifier::SHIFT]);
-				}
-			}
-			// Press required modifiers for our character.
-			// Note that these modifiers are only pressed, never released.
+			// Press the modifiers this character needs, and release the
+			// other ones. But keep CTRL, GRAPH and CODE pressed when the
+			// user holds them.
 			for (auto [i, mp] : enumerate(modifierPos)) {
-				if ((modMask >> i) & 1) {
+				auto bit = uint8_t(1 << i);
+				if (!(mods.relevant & bit)) continue;
+				if (mods.needed & bit) {
 					pressKeyMatrixEvent(time, mp);
+				} else if ((bit == KeyInfo::SHIFT_MASK) || (msxModifiers & bit)) {
+					releaseKeyMatrixEvent(time, mp);
 				}
 			}
+			heldChars.push_back({unicode, keyInfo.pos, mods, false});
 		}
 	} else {
+		auto it = std::ranges::find(heldChars, unicode, &HeldChar::unicode);
+		bool alreadyReleased = (it != heldChars.end()) && it->released;
+		if (it != heldChars.end()) heldChars.erase(it);
+		if (alreadyReleased) {
+			// The MSX key was released when another character was
+			// pressed, and the modifiers now belong to that one.
+			return false;
+		}
 		releaseKeyMatrixEvent(time, keyInfo.pos);
 
-		// Restore non-lock modifier keys.
+		// Restore non-lock modifier keys: do not simply unpress graph,
+		// ctrl, code and shift, but restore them to the values currently
+		// pressed by the user, plus the ones that still held character
+		// keys need.
+		uint8_t stillNeeded = 0;
+		for (const auto& h : heldChars) {
+			if (!h.released) stillNeeded |= h.mods.needed;
+		}
 		for (auto [i, mp] : enumerate(modifierPos)) {
 			if (!((modifierIsLock >> i) & 1)) {
-				// Do not simply unpress graph, ctrl, code and shift but
-				// restore them to the values currently pressed by the user.
-				if ((msxModifiers >> i) & 1) {
+				if (((msxModifiers >> i) & 1) && !((stillNeeded >> i) & 1)) {
 					releaseKeyMatrixEvent(time, mp);
 				} else {
 					pressKeyMatrixEvent(time, mp);
@@ -2659,6 +2696,8 @@ void Keyboard::serialize(Archive& ar, unsigned version)
 	if constexpr (Archive::IS_LOADER) {
 		// force recalculation of keyMatrix
 		keysChanged = true;
+		// (not serialized, like hostKeyMatrix)
+		heldChars.clear();
 	}
 }
 INSTANTIATE_SERIALIZE_METHODS(Keyboard);
