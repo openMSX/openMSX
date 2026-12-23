@@ -36,6 +36,7 @@
         <li><a class="internal" href="#help">help</a></li>
         <li><a class="internal" href="#incr">incr</a></li>
         <li><a class="internal" href="#iomap">iomap</a></li>
+        <li><a class="internal" href="#keyboard_mapping">keyboard_mapping</a></li>
         <li><a class="internal" href="#keymatrix">keymatrixdown / keymatrixup</a></li>
         <li><a class="internal" href="#laserdiscplayer">laserdiscplayer</a></li>
         <li><a class="internal" href="#list_extensions">list_extensions</a></li>
@@ -1364,6 +1365,77 @@
       <td>Shows the I/O map of the current MSX machine</td>
     </tr>
   </table>
+
+  <h3><a id="keyboard_mapping">keyboard_mapping</a></h3>
+
+  <p>Load, unload, save and delete keyboard mapping sets. A set is a key
+  mapping like the family mapping (the <a class="internal"
+  href="#kbd_key_mapping">kbd_key_mapping_msx, kbd_key_mapping_svi or
+  kbd_key_mapping_sega</a> setting of the computer family of the machine, which
+  has a default value that you can customize), but only with the keys it
+  changes, e.g. joystick buttons for the function keys of one game. A loaded set
+  replaces the entries of the family mapping for these keys, until it's
+  unloaded; a key without host inputs in the set doesn't react to the host
+  inputs of the family mapping while the set is loaded. The loaded set is in the
+  <code>kbd_key_mapping_set_msx</code>, <code>kbd_key_mapping_set_svi</code> or
+  <code>kbd_key_mapping_set_sega</code> setting, depending on the computer
+  family of the machine. These aren't saved: after a restart of openMSX no set
+  is loaded. When switching to another machine of the same computer family,
+  the set is loaded again from its file.</p>
+
+  <p>The sets are stored as <code>&lt;name&gt;.kbm</code> files in the
+  <code>keyboard_mappings</code> directory of the openMSX user directory. The
+  easiest way to make them is the GUI menu under <span class="menu-reference">Main
+  menu bar &rarr; Settings &rarr; Input &rarr; Configure keyboard
+  mapping</span>.</p>
+
+  <div class="subsectiontitle">
+    usage:
+  </div>
+
+  <table>
+    <tr>
+      <td><code>keyboard_mapping load &lt;name&gt;</code></td>
+      <td>Load the set with this name</td>
+    </tr>
+    <tr>
+      <td><code>keyboard_mapping unload</code></td>
+      <td>Unload the loaded set</td>
+    </tr>
+    <tr>
+      <td><code>keyboard_mapping save [&lt;name&gt;]</code></td>
+      <td>Save the loaded set (by default under its own name)</td>
+    </tr>
+    <tr>
+      <td><code>keyboard_mapping new &lt;name&gt;</code></td>
+      <td>Start a new, empty set with this name</td>
+    </tr>
+    <tr>
+      <td><code>keyboard_mapping delete &lt;name&gt;</code></td>
+      <td>Delete the set with this name (if it's loaded, it's unloaded
+      too)</td>
+    </tr>
+    <tr>
+      <td><code>keyboard_mapping list</code></td>
+      <td>List the available sets</td>
+    </tr>
+    <tr>
+      <td><code>keyboard_mapping loaded</code></td>
+      <td>The name of the loaded set (empty if none)</td>
+    </tr>
+  </table>
+
+  <div class="subsectiontitle">
+    examples:
+  </div>
+
+  <div class="examples">
+    <code>keyboard_mapping new galious</code><br />
+    <code>set kbd_key_mapping_set_msx {F1 {{keyb F1} {joy1 button2}} F2 {{keyb F2} {joy1 button3}}}</code><br />
+    <code>keyboard_mapping save</code><br />
+    <code>keyboard_mapping unload</code><br />
+    <code>keyboard_mapping load galious</code>
+  </div>
 
   <h3><a id="keymatrix">keymatrixdown / keymatrixup</a></h3>
 

@@ -60,7 +60,6 @@
 
 #endif // _WIN32
 
-
 namespace openmsx {
 
 // How does the CAPSLOCK key behave?
@@ -79,7 +78,6 @@ static constexpr bool SANE_CAPSLOCK_BEHAVIOR = false;
 //  when the host capslock key is released, SDL sends capslock-released
 static constexpr bool SANE_CAPSLOCK_BEHAVIOR = true;
 #endif
-
 
 static constexpr uint8_t TRY_AGAIN = 0x80; // see pressAscii()
 
@@ -776,6 +774,12 @@ static constexpr array_with_enum_index<Keyboard::Matrix, std::string_view> keyMa
 	"",
 	"kbd_key_mapping_sega",
 };
+static constexpr array_with_enum_index<Keyboard::Matrix, std::string_view> keyMappingSetSettingNames = {
+	"kbd_key_mapping_set_msx",
+	"kbd_key_mapping_set_svi",
+	"",
+	"kbd_key_mapping_set_sega",
+};
 
 [[nodiscard]] static TclObject getDefaultKeyMapping(Keyboard::Matrix matrix)
 {
@@ -920,11 +924,20 @@ Keyboard::Keyboard(MSXMotherBoard& motherBoard,
 			"host keys as well. A host input in this dict only presses the MSX keys of this "
 			"dict. In CHARACTER mode, host keys that type a character keep typing it.",
 			getDefaultKeyMapping(matrix_).getString());
+		auto& setSetting = keyMappingSetSetting.emplace(commandController,
+			keyMappingSetSettingNames[matrix_],
+			"The loaded keyboard mapping set (see the keyboard_mapping command): a dict like "
+			"kbd_key_mapping_<family>, of which the entries replace the ones for the same MSX "
+			"keys in there.",
+			"", Setting::Save::NO);
 		setting.setChecker([this](const TclObject& newValue) {
-			parseKeyMapping(newValue);
+			parseKeyMapping(combineKeyMapping(newValue, keyMappingSetSetting->getValue()));
+		});
+		setSetting.setChecker([this](const TclObject& newValue) {
+			parseKeyMapping(combineKeyMapping(keyMappingSetting->getValue(), newValue));
 		});
 		try {
-			parseKeyMapping(setting.getValue());
+			parseKeyMapping(combineKeyMapping(setting.getValue(), setSetting.getValue()));
 		} catch (MSXException&) {
 			setting.setValue(setting.getDefaultValue());
 		}
@@ -1091,6 +1104,20 @@ void Keyboard::signalMSXEvent(const Event& event,
 		// joystick and mouse buttons in the key mapping
 		processKeyMapping(event, time);
 	}
+}
+
+// The active key mapping: the family mapping (kbd_key_mapping_<family>)
+// followed by the loaded mapping set (kbd_key_mapping_set_<family>), so that
+// the entries of the set replace the ones for the same keys (see
+// parseKeyMapping()).
+TclObject Keyboard::combineKeyMapping(const TclObject& familyMapping, const TclObject& set) const
+{
+	auto& interp = commandController.getInterpreter();
+	TclObject result = familyMapping;
+	for (auto i : xrange(set.getListLength(interp))) {
+		result.addListElement(set.getListIndex(interp, i));
+	}
+	return result;
 }
 
 // The kbd_key_mapping_<family> setting: a dict with as keys an MSX key name or
@@ -2144,7 +2171,6 @@ void Keyboard::debug(const char* format, ...) const
 	}
 }
 
-
 // class KeyMatrixUpCmd
 
 Keyboard::KeyMatrixUpCmd::KeyMatrixUpCmd(
@@ -2169,7 +2195,6 @@ std::string Keyboard::KeyMatrixUpCmd::help(std::span<const TclObject> /*tokens*/
 	return "keymatrixup <row> <bitmask>  release a key in the keyboard matrix\n";
 }
 
-
 // class KeyMatrixDownCmd
 
 Keyboard::KeyMatrixDownCmd::KeyMatrixDownCmd(CommandController& commandController_,
@@ -2192,7 +2217,6 @@ std::string Keyboard::KeyMatrixDownCmd::help(std::span<const TclObject> /*tokens
 {
 	return "keymatrixdown <row> <bitmask>  press a key in the keyboard matrix\n";
 }
-
 
 // class KeyPositionCmd
 
@@ -2236,7 +2260,6 @@ void Keyboard::KeyPositionCmd::tabCompletion(std::vector<std::string>& tokens) c
 	const auto& keyboardInfo = OUTER(Keyboard, keyPositionCmd).keyboardInfo;
 	completeString(tokens, keyboardInfo.getMsxKeyNames(), false);
 }
-
 
 // class MsxKeyEventQueue
 
@@ -2317,7 +2340,6 @@ void Keyboard::MsxKeyEventQueue::processFront(EmuTime time, bool late)
 		setSyncPoint(time + EmuDuration::hz(15));
 	}
 }
-
 
 // class KeyInserter
 
@@ -2475,7 +2497,6 @@ void Keyboard::KeyInserter::rescheduleAfterLockPress(EmuTime time)
 	                             keyboard.typeLockHold));
 }
 
-
 // Commands for conversion between msxcode <-> unicode.
 
 Keyboard::Msxcode2UnicodeCmd::Msxcode2UnicodeCmd(CommandController& commandController_)
@@ -2527,7 +2548,6 @@ std::string Keyboard::Msxcode2UnicodeCmd::help(std::span<const TclObject> /*toke
 	       "  point.";
 }
 
-
 Keyboard::Unicode2MsxcodeCmd::Unicode2MsxcodeCmd(CommandController& commandController_)
 	: Command(commandController_, "unicode2msxcode")
 {
@@ -2576,7 +2596,6 @@ std::string Keyboard::Unicode2MsxcodeCmd::help(std::span<const TclObject> /*toke
 	       "- a Tcl proc, which expects one input character and must return one MSX\n"
 	       "  character number.";
 }
-
 
 /*
  * class CapsLockAligner
@@ -2789,7 +2808,6 @@ void Keyboard::KeybDebuggable::write(unsigned /*address*/, uint8_t /*value*/)
 {
 	// ignore
 }
-
 
 template<typename Archive>
 void Keyboard::KeyInserter::serialize(Archive& ar, unsigned /*version*/)
