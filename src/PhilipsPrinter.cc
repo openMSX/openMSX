@@ -12,6 +12,7 @@ namespace openmsx {
 static constexpr int PICA_WIDTH = PhilipsPrinter::UNITS_X / 10;
 static constexpr int ELITE_WIDTH = PhilipsPrinter::UNITS_X / 12;
 static constexpr int CONDENSED_WIDTH = 168; // 17.14 characters per inch
+static constexpr size_t MAX_TABS = 32;
 static constexpr int MIN_PRINT_WIDTH = 2 * PICA_WIDTH; // between the margins
 
 // These always connect: they keep a fixed width in proportional mode and are
@@ -35,6 +36,13 @@ static constexpr int MIN_PRINT_WIDTH = 2 * PICA_WIDTH; // between the margins
 }
 
 
+PhilipsPrinter::State::State()
+{
+	for (auto i : xrange(18)) {
+		tabs.push_back(uint8_t(8 * (i + 1)));
+	}
+}
+
 PhilipsPrinter::PhilipsPrinter(Output& output_)
 	: output(output_)
 {
@@ -43,19 +51,23 @@ PhilipsPrinter::PhilipsPrinter(Output& output_)
 void PhilipsPrinter::reset()
 {
 	line.clear();
+	auto dip = output.getDipSwitches();
+	topOfForm(dip.pageInches * UNITS_Y);
 	s = {};
-	nextPage(false);
-	y = 0;
+	s.pitch = dip.pitch;
+	s.italic = dip.italic;
+	s.slashedZero = dip.slashedZero;
+	s.perforationSkip = dip.perforationSkip ? UNITS_Y : 0;
 }
 
 void PhilipsPrinter::flush()
 {
 	printLine();
-	bool more = !nextPageDots.empty();
-	nextPage(false);
-	if (more) output.pageDone(false);
+	while (!nextSheetDots.empty()) nextSheet(false);
+	output.sheetDone(false);
 	s.x = s.leftMargin;
 	y = 0;
+	sheetTop = 0;
 }
 
 void PhilipsPrinter::write(uint8_t data)
@@ -170,9 +182,15 @@ void PhilipsPrinter::escape(uint8_t data)
 	case '@':
 		reset();
 		break;
+	case '2':
+		s.tabs.clear();
+		break;
 	case 'C': s.command = STYLE; break;
 	case 'O': s.command = PAGE;  break;
-	case '(': expectDigits(SET_TABS,      3); break;
+	case '(':
+		s.tabs.clear();
+		expectDigits(SET_TABS, 3);
+		break;
 	case ')': expectDigits(CLEAR_TABS,    3); break;
 	case 'L': expectDigits(LEFT_MARGIN,   3); break;
 	case '/': expectDigits(RIGHT_MARGIN,  3); break;
@@ -194,7 +212,6 @@ void PhilipsPrinter::escape(uint8_t data)
 	default:
 		// Unknown codes are ignored, their parameters are printed as text.
 		// These are known, but have no visible effect:
-		//   '2'      clear all tabs (TODO)
 		//   '[' ']'  uni-/bi-directional printing
 		//   'p' 'q'  paper-out detection on/off
 		//   CR       move print head to the home position
@@ -267,16 +284,13 @@ void PhilipsPrinter::expectDigits(State::Command command, int num)
 void PhilipsPrinter::parameter(uint8_t data)
 {
 	if (s.digitsLeft == 0) {
-		// Between the numbers in a list of tabs.
-		if (data == ',') {
-			expectDigits(s.command, 3);
-		} else { // normally '.'
-			s.command = NONE;
-		}
+		tabList(data);
 		return;
 	}
 	if (data < '0' || '9' < data) {
-		s.command = NONE; // invalid, ignore whole command
+		// invalid, ignore whole command
+		if (s.command == SET_TABS) s.tabs.clear();
+		s.command = NONE;
 		return;
 	}
 	s.value = 10 * s.value + (data - '0');
@@ -288,9 +302,9 @@ void PhilipsPrinter::execute()
 	auto value = s.value;
 	auto command = std::exchange(s.command, NONE);
 	switch (command) {
-	case SET_TABS: // TODO
-	case CLEAR_TABS: // TODO
-		s.command = command; // more numbers may follow
+	case SET_TABS:
+	case CLEAR_TABS:
+		s.command = command; // executed when the separator is received
 		break;
 	case LEFT_MARGIN:
 		if (value <= 136) setMargins(value * charWidth(), s.rightMargin);
@@ -304,6 +318,17 @@ void PhilipsPrinter::execute()
 	case FEED_216:
 		s.lineFeed = value * (UNITS_Y / 216);
 		break;
+	case PAGE_LINES:
+		if (value <= 220) setPageLength(value * s.lineFeed);
+		break;
+	case PAGE_INCHES:
+		setPageLength(value * UNITS_Y);
+		break;
+	case PAGE_SKIP:
+		if (auto skip = value * s.lineFeed; skip < pageLength) {
+			s.perforationSkip = skip;
+		}
+		break;
 	case IMAGE_DENSITY:
 		s.imageStep = densityToStep(value);
 		expectDigits(IMAGE_LENGTH, 4);
@@ -312,9 +337,53 @@ void PhilipsPrinter::execute()
 		printLine();
 		s.imageBytes = value;
 		break;
-	default: // TODO PAGE_LINES, PAGE_INCHES, PAGE_SKIP
+	default:
 		break;
 	}
+}
+
+// Received a complete number in a list of tabs, plus the character behind it:
+// ',' when more numbers follow, '.' at the end of the list.
+void PhilipsPrinter::tabList(uint8_t separator)
+{
+	bool more = separator == ',';
+	if (s.command == SET_TABS) {
+		bool ok = more || separator == '.';
+		if (s.value < 256) { // larger values are skipped
+			auto previous = s.tabs.empty() ? 0 : int(s.tabs.back());
+			if (s.value > previous) {
+				s.tabs.push_back(uint8_t(s.value));
+			} else {
+				ok = false;
+			}
+		}
+		if (more && s.tabs.size() >= MAX_TABS) ok = false;
+		if (!ok) {
+			// Unlike the manual says, an error clears all tabs.
+			s.tabs.clear();
+			more = false;
+		}
+	} else {
+		// The firmware stops at the first position that's not a tab.
+		auto it = std::ranges::find(s.tabs, s.value);
+		if (it != s.tabs.end()) {
+			s.tabs.erase(it);
+		} else {
+			more = false;
+		}
+	}
+	if (more) {
+		expectDigits(s.command, 3);
+	} else {
+		s.command = NONE;
+	}
+}
+
+void PhilipsPrinter::setPageLength(int length)
+{
+	if (length == 0) return;
+	topOfForm(length);
+	s.perforationSkip = 0;
 }
 
 void PhilipsPrinter::setMargins(int left, int right)
@@ -329,9 +398,9 @@ void PhilipsPrinter::setMargins(int left, int right)
 void PhilipsPrinter::tab()
 {
 	printLine();
-	// Default tab positions. When there are no more tabs nothing happens.
-	for (auto i : xrange(18)) {
-		if (auto pos = s.leftMargin + 8 * (i + 1) * charWidth(); pos > s.x) {
+	// When there are no more tabs nothing happens.
+	for (auto column : s.tabs) {
+		if (auto pos = s.leftMargin + column * charWidth(); pos > s.x) {
 			s.x = pos;
 			break;
 		}
@@ -399,8 +468,8 @@ void PhilipsPrinter::character(uint8_t code)
 		if (code < 0x40 || 0x5F < code) return;
 		code -= 0x40;
 		if (code == 0) code = ' ';
-	} else if (code == '0') {
-		code = 0; // without slash
+	} else if (code == '0' && !s.slashedZero) {
+		code = 0;
 	}
 	auto width = charWidth(code);
 	if (s.x + width > s.rightMargin) newLine(s.lineFeed);
@@ -500,12 +569,18 @@ void PhilipsPrinter::printGlyph(const Glyph& glyph)
 	}
 }
 
+int PhilipsPrinter::getSheetLength() const
+{
+	return std::min(MAX_SHEET_LENGTH, pageLength - sheetTop);
+}
+
 void PhilipsPrinter::plot(int px, int py)
 {
-	if (py < pageLength) {
+	py -= sheetTop;
+	if (auto length = getSheetLength(); py < length) {
 		output.dot(px, py);
 	} else {
-		nextPageDots.emplace_back(px, py - pageLength);
+		nextSheetDots.emplace_back(px, py - length);
 	}
 }
 
@@ -514,22 +589,43 @@ void PhilipsPrinter::newLine(int distance)
 	printLine();
 	s.x = s.leftMargin;
 	feed(distance);
+	if (auto remaining = pageLength - y; remaining <= s.perforationSkip) {
+		feed(remaining);
+	}
 }
 
 void PhilipsPrinter::feed(int distance, bool formFeed)
 {
 	y += distance;
-	while (y >= pageLength) {
-		y -= pageLength;
-		nextPage(formFeed);
+	while (y >= sheetTop + getSheetLength()) {
+		nextSheet(std::exchange(formFeed, false));
 	}
 }
 
-void PhilipsPrinter::nextPage(bool formFeed)
+void PhilipsPrinter::nextSheet(bool formFeed)
 {
-	output.pageDone(formFeed);
-	for (const auto& dot : std::exchange(nextPageDots, {})) {
-		plot(dot.x, dot.y);
+	output.sheetDone(formFeed);
+	sheetTop += getSheetLength();
+	if (sheetTop == pageLength) {
+		y -= pageLength;
+		sheetTop = 0;
+	}
+	for (const auto& dot : std::exchange(nextSheetDots, {})) {
+		plot(dot.x, dot.y + sheetTop);
+	}
+}
+
+// The current position becomes the top of a new page.
+void PhilipsPrinter::topOfForm(int newPageLength)
+{
+	// Remaining dots were relative to the end of the current sheet.
+	auto offset = sheetTop + getSheetLength() - y;
+	output.sheetDone(false);
+	y = 0;
+	sheetTop = 0;
+	pageLength = newPageLength;
+	for (const auto& dot : std::exchange(nextSheetDots, {})) {
+		plot(dot.x, dot.y + offset);
 	}
 }
 

@@ -18,12 +18,16 @@ struct TestPrinter final : PhilipsPrinter::Output
 {
 	void dot(int x, int y) override {
 		CHECK(y >= 0);
-		CHECK(y < printer.getPageLength());
+		CHECK(y < printer.getSheetLength());
 		pages.back().emplace(x, y);
 	}
-	void pageDone(bool formFeed) override {
+	void sheetDone(bool formFeed) override {
 		if (formFeed) ++formFeeds;
 		pages.emplace_back();
+	}
+
+	PhilipsPrinter::DipSwitches getDipSwitches() const override {
+		return dip;
 	}
 
 	void send(std::string_view str) {
@@ -47,6 +51,7 @@ struct TestPrinter final : PhilipsPrinter::Output
 
 	std::vector<Dots> pages{1};
 	int formFeeds = 0;
+	PhilipsPrinter::DipSwitches dip;
 	PhilipsPrinter printer{*this};
 };
 
@@ -105,6 +110,39 @@ TEST_CASE("PhilipsPrinter: horizontal position")
 	// CR
 	CHECK(posAfter("ABC\r") == std::pair(0, 0));
 	CHECK(posAfter("\033L010ABC\r").first == 10 * 288);
+}
+
+TEST_CASE("PhilipsPrinter: tabs")
+{
+	auto tab = [](int column) { return std::pair(column * 288, 0); };
+	CHECK(posAfter("\033(003,020,050.\t") == tab(3));
+	CHECK(posAfter("\033(003,020,050.\t\t\t") == tab(50));
+	CHECK(posAfter("\033(003,020,050.\t\t\t\t") == tab(50)); // no more tabs
+	CHECK(posAfter("\033" "2\t") == tab(0));
+	CHECK(posAfter("\033L010\033(003.\t") == tab(13));
+	CHECK(posAfter("\033(010.\033E\t").first == 10 * 240);
+	// clear some, also of the default ones
+	CHECK(posAfter("\033(003,020,050.\033)003,020.\t") == tab(50));
+	CHECK(posAfter("\033)008.\t") == tab(16));
+	// not sorted: clears all, rest of the list is printed
+	CHECK(posAfter("\033(020,010.\t") == tab(0));
+	CHECK(posAfter("\033(020,010,030.") == tab(4));
+	CHECK(posAfter("\033(0x\t") == tab(0));
+	CHECK(posAfter("\033(300,010.\t") == tab(10)); // ignores just that one
+	// stops at the first unknown position
+	CHECK(posAfter("\033)009,016.") == tab(4));
+	// at most 32
+	auto list = [](int n) {
+		std::string result = "\033(";
+		for (int i = 1; i <= n; ++i) {
+			result += (i == 1) ? "0" : ",0";
+			result += char('0' + i / 10);
+			result += char('0' + i % 10);
+		}
+		return result + '.';
+	};
+	CHECK(posAfter(list(32) + std::string(32, '\t')) == tab(32));
+	CHECK(posAfter(list(33) + "\r\t") == tab(0));
 }
 
 TEST_CASE("PhilipsPrinter: line feed")
@@ -309,4 +347,102 @@ TEST_CASE("PhilipsPrinter: pages")
 		p.printer.flush();
 		CHECK(p.pages[0] == dotsOf("H"));
 	}
+	SECTION("flush with dots on the next page") {
+		TestPrinter p;
+		p.send("\033T66\014\033OI01\033T99\n\033T43\n"); // 3 dots before the end
+		p.send("\033S0001\xFF");
+		p.printer.flush();
+		REQUIRE(p.pages.size() >= 3);
+		CHECK((p.pages.end() - 3)->size() + (p.pages.end() - 2)->size() == 8);
+		CHECK(p.pages.back().empty());
+	}
+}
+
+TEST_CASE("PhilipsPrinter: page length and skip")
+{
+	// Print numbered lines, returns the number of lines on each page.
+	auto linesPerPage = [](std::string_view setup, int num, PhilipsPrinter::DipSwitches dip = {}) {
+		TestPrinter p;
+		p.dip = dip;
+		p.printer.reset();
+		p.pages = {{}};
+		p.send(setup);
+		p.pages = {{}};
+		for (int i = 0; i < num; ++i) p.send("-\r\n");
+		p.printer.flush();
+		std::vector<int> result;
+		for (const auto& page : p.pages) {
+			std::set<int> ys;
+			for (auto [x, y] : page) ys.insert(y);
+			if (!ys.empty()) result.push_back(int(ys.size()));
+		}
+		return result;
+	};
+	using V = std::vector<int>;
+	CHECK(linesPerPage("", 100) == V{72, 28});
+	CHECK(linesPerPage("\033O050", 100) == V{50, 50});
+	CHECK(linesPerPage("\033O000", 100) == V{72, 28}); // ignored
+	CHECK(linesPerPage("\033O220", 100) == V{84, 16}); // long pages are split
+	CHECK(linesPerPage("\033O221", 100) == V{72, 28}); // ignored
+	CHECK(linesPerPage("\033OI11", 100) == V{66, 34});
+	CHECK(linesPerPage("\033OI00", 100) == V{72, 28}); // ignored
+	CHECK(linesPerPage("\033OI99", 600) == V{84, 84, 84, 84, 84, 84, 84, 6, 6});
+	// lines have the length at the moment of the command
+	CHECK(linesPerPage("\033B\033O060\033A", 50) == V{40, 10});
+	CHECK(linesPerPage("\033OS06", 100) == V{66, 34});
+	CHECK(linesPerPage("\033OS06\033OS00", 100) == V{72, 28});
+	CHECK(linesPerPage("\033OS72", 100) == V{72, 28}); // too long, ignored
+	CHECK(linesPerPage("\033OI11\033OS06", 100) == V{60, 40});
+	CHECK(linesPerPage("\033OS06\033OI11", 100) == V{66, 34}); // turns skip off
+	// example in the NMS 1431 manual
+	CHECK(linesPerPage("\033OI01\033OS02", 10) == V{4, 4, 2});
+	// DIP switches
+	CHECK(linesPerPage("", 100, {.pageInches = 11}) == V{66, 34});
+	CHECK(linesPerPage("", 100, {.pageInches = 11, .perforationSkip = true}) == V{60, 40});
+	CHECK(linesPerPage("\033OS00", 100, {.pageInches = 11, .perforationSkip = true}) == V{66, 34});
+
+	SECTION("current position becomes the top of the page") {
+		TestPrinter p;
+		p.send("A\r\n\n\033OI01");
+		CHECK(p.mark() == std::pair(0, 0));
+		p.send("\r\n\n\n\n\n");
+		CHECK(p.mark() == std::pair(0, 5 * 72));
+		p.send("\n");
+		CHECK(p.mark() == std::pair(0, 0));
+	}
+	SECTION("form feed on a long page") {
+		TestPrinter p;
+		p.send("\033OI30\014");
+		CHECK(p.formFeeds == 1);
+		CHECK(p.mark() == std::pair(0, 0));
+	}
+}
+
+TEST_CASE("PhilipsPrinter: DIP switches")
+{
+	auto print = [](PhilipsPrinter::DipSwitches dip, std::string_view str) {
+		TestPrinter p;
+		p.dip = dip;
+		p.printer.reset();
+		p.send(str);
+		p.send("\r");
+		return p.page();
+	};
+	using enum PhilipsPrinter::Pitch;
+	CHECK(print({}, "H0") == dotsOf("H0"));
+	CHECK(print({.pitch = ELITE}, "HH")        == dotsOf("\033EHH"));
+	CHECK(print({.pitch = CONDENSED}, "HH")    == dotsOf("\033QHH"));
+	CHECK(print({.pitch = PROPORTIONAL}, "HH") == dotsOf("\033PHH"));
+	CHECK(print({.italic = true}, "H")         == dotsOf("\033CIH"));
+	CHECK(print({.italic = true}, "\033CiH")   == dotsOf("H"));
+	CHECK(print({.slashedZero = true}, "0").size() > dotsOf("0").size());
+	CHECK(print({.slashedZero = true}, "O") == dotsOf("O"));
+
+	// changes only have effect after a reset
+	TestPrinter p;
+	p.dip.pitch = ELITE;
+	p.send("  \r  ");
+	CHECK(p.mark().first == 2 * 288);
+	p.send("\033@  ");
+	CHECK(p.mark().first == 2 * 240);
 }

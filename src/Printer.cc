@@ -273,6 +273,40 @@ ImagePrinterMSX::ImagePrinterMSX(MSXMotherBoard& motherBoard_)
 		motherBoard.getCommandController(), "print-resolution",
 		"resolution of the output image of emulated dot matrix printer in DPI",
 		300, 72, 1200))
+	, pageLengthSetting(
+		motherBoard.getCommandController(), "print-page-length",
+		"MSX printer: initial page length in inches (DIP switches 1 and 2). "
+		"Used when the printer is plugged in or reset (ESC @). "
+		"Programs can overrule it with ESC O.",
+		12, EnumSetting<int>::Map{{"8", 8}, {"11", 11}, {"12", 12}, {"14", 14}})
+	, pitchSetting(
+		motherBoard.getCommandController(), "print-pitch",
+		"MSX printer: initial character width (DIP switches 4 and 5). "
+		"Used when the printer is plugged in or reset (ESC @). "
+		"Programs can overrule it with ESC N, E, Q or P.",
+		PhilipsPrinter::Pitch::PICA,
+		EnumSetting<PhilipsPrinter::Pitch>::Map{
+			{"pica",         PhilipsPrinter::Pitch::PICA},
+			{"elite",        PhilipsPrinter::Pitch::ELITE},
+			{"condensed",    PhilipsPrinter::Pitch::CONDENSED},
+			{"proportional", PhilipsPrinter::Pitch::PROPORTIONAL}})
+	, italicSetting(
+		motherBoard.getCommandController(), "print-italic",
+		"MSX printer: start with italic characters (DIP switch 3). "
+		"Used when the printer is plugged in or reset (ESC @). "
+		"Programs can overrule it with ESC C I or ESC C i.",
+		false)
+	, slashedZeroSetting(
+		motherBoard.getCommandController(), "print-slashed-zero",
+		"MSX printer: print zeros with a slash (DIP switch 6). "
+		"Used when the printer is plugged in or reset (ESC @).",
+		false)
+	, perforationSkipSetting(
+		motherBoard.getCommandController(), "print-perforation-skip",
+		"MSX printer: leave the last inch of each page empty (DIP switch 8). "
+		"Used when the printer is plugged in or reset (ESC @). "
+		"Programs can overrule it with ESC O S.",
+		false)
 	, printer(*this)
 {
 }
@@ -314,7 +348,7 @@ void ImagePrinterMSX::ensurePaper()
 	if (paper) return;
 	dpi = dpiSetting->getInt();
 	auto sizeX = unsigned(PAPER_WIDTH * dpi);
-	auto sizeY = unsigned(printer.getPageLength() * dpi / PhilipsPrinter::UNITS_Y);
+	auto sizeY = unsigned(printer.getSheetLength() * dpi / PhilipsPrinter::UNITS_Y);
 	auto dotSize = dpi / 72.0;
 	paper = std::make_unique<Paper>(sizeX, sizeY, dotSize, dotSize);
 }
@@ -329,7 +363,18 @@ void ImagePrinterMSX::dot(int x, int y)
 	            (double(y) / PhilipsPrinter::UNITS_Y + RADIUS) * dpi);
 }
 
-void ImagePrinterMSX::pageDone(bool formFeed)
+PhilipsPrinter::DipSwitches ImagePrinterMSX::getDipSwitches() const
+{
+	return {
+		.pageInches      = pageLengthSetting.getEnum(),
+		.pitch           = pitchSetting.getEnum(),
+		.italic          = italicSetting.getBoolean(),
+		.slashedZero     = slashedZeroSetting.getBoolean(),
+		.perforationSkip = perforationSkipSetting.getBoolean(),
+	};
+}
+
+void ImagePrinterMSX::sheetDone(bool formFeed)
 {
 	if (formFeed) ensurePaper(); // possibly an empty page
 	if (!paper) return;

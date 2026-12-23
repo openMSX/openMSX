@@ -25,15 +25,29 @@ public:
 	static constexpr int UNITS_Y = 432; // per inch
 	static constexpr int PRINT_WIDTH = 8 * UNITS_X;
 	static constexpr int DOT_ROW = UNITS_Y / 72; // distance between 2 pins
+	static constexpr int MAX_SHEET_LENGTH = 14 * UNITS_Y;
+
+	enum class Pitch : uint8_t { PICA, ELITE, CONDENSED, PROPORTIONAL };
+
+	/** Initial settings, selected with the DIP switches on the printer. */
+	struct DipSwitches {
+		int pageInches = 12;
+		Pitch pitch = Pitch::PICA;
+		bool italic = false;
+		bool slashedZero = false;
+		bool perforationSkip = false; // 1 inch
+	};
 
 	class Output {
 	public:
 		/** Print a dot, (x, y) is the top-left corner of its 1/72 inch cell.
-		  * 'y' is always smaller than the page length. */
+		  * 'y' is always smaller than getSheetLength(). */
 		virtual void dot(int x, int y) = 0;
-		/** The paper moved to the next page.
+		/** The paper moved to the next sheet.
 		  * @param formFeed True iff explicitly requested via a form feed. */
-		virtual void pageDone(bool formFeed) = 0;
+		virtual void sheetDone(bool formFeed) = 0;
+		/** Called on each reset. */
+		[[nodiscard]] virtual DipSwitches getDipSwitches() const = 0;
 	protected:
 		~Output() = default;
 	};
@@ -49,10 +63,11 @@ public:
 	/** Print everything that's still in the buffers and finish the page. */
 	void flush();
 
-	[[nodiscard]] int getPageLength() const { return pageLength; }
+	/** Length of the current sheet. Normally that's one page, but very long
+	  * pages are split over multiple sheets. */
+	[[nodiscard]] int getSheetLength() const;
 
 private:
-	enum class Pitch : uint8_t { PICA, ELITE, CONDENSED, PROPORTIONAL };
 	enum class Script : uint8_t { NONE, SUPER, SUB };
 
 	struct Dot { int x, y; };
@@ -69,11 +84,14 @@ private:
 		bool doubleStrike = false;
 		bool doubleWidth = false;
 		bool underline = false;
+		bool slashedZero = false;
 
 		int lineFeed = UNITS_Y / 6;
 		int leftMargin = 0;
 		int rightMargin = PRINT_WIDTH;
 		int x = 0;
+		int perforationSkip = 0;
+		std::vector<uint8_t> tabs; // columns, sorted
 
 		bool symbol = false; // previous byte was SOH
 
@@ -89,6 +107,8 @@ private:
 
 		int imageBytes = 0; // remaining number of image bytes
 		int imageStep = 0; // distance between image columns
+
+		State();
 	};
 	using enum State::Command;
 
@@ -103,6 +123,8 @@ private:
 	void character(uint8_t code);
 	void imageByte(uint8_t data);
 	void setMargins(int left, int right);
+	void tabList(uint8_t separator);
+	void setPageLength(int length);
 	void tab();
 	void backspace();
 
@@ -118,14 +140,16 @@ private:
 	void plot(int x, int y);
 	void newLine(int distance);
 	void feed(int distance, bool formFeed = false);
-	void nextPage(bool formFeed);
+	void nextSheet(bool formFeed);
+	void topOfForm(int newPageLength);
 
 private:
 	Output& output;
 	State s;
 	std::vector<Glyph> line; // received, but not yet printed
-	std::vector<Dot> nextPageDots; // already printed below the end of the page
-	int y = 0;
+	std::vector<Dot> nextSheetDots; // already printed below the end of the sheet
+	int y = 0; // relative to the top of the page
+	int sheetTop = 0; // relative to the top of the page
 	int pageLength = 12 * UNITS_Y;
 };
 

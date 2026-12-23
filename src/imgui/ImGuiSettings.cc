@@ -35,6 +35,7 @@
 #include "Mixer.hh"
 #include "Plotter.hh"
 #include "PluggingController.hh"
+#include "Printer.hh"
 #include "ProxySetting.hh"
 #include "R800.hh"
 #include "Reactor.hh"
@@ -397,6 +398,42 @@ void ImGuiSettings::showMenu(MSXMotherBoard* motherBoard)
 				});
 			});
 			ImGui::MenuItem("Configure messages", nullptr, &manager.messages->configureWindow.open);
+		});
+		auto* printer = [&] -> ImagePrinterMSX* {
+			if (!motherBoard) return nullptr;
+			for (const auto& plug : motherBoard->getPluggingController().getPluggables()) {
+				if (auto* p = dynamic_cast<ImagePrinterMSX*>(plug.get())) return p;
+			}
+			return nullptr;
+		}();
+		im::Menu("Printer", printer != nullptr, [&]{
+			SliderInt("Resolution (dpi)", printer->getResolutionSetting());
+			ImGui::Separator();
+			ImGui::TextUnformatted("Start-up settings of the MSX printer"sv);
+			HelpMarker("These are the DIP switches (SW) of the Philips VW0030 and NMS 1431.\n"
+			           "They are used when the printer is plugged in, and when a program resets it (ESC @).");
+			// not via ComboBox(): that sorts these numbers alphabetically
+			auto& pageLength = printer->getPageLengthSetting();
+			static constexpr std::array inches = {8, 11, 12, 14};
+			static constexpr std::array inchNames = {
+				"8 inch (48 lines)", "11 inch (66 lines)",
+				"12 inch (72 lines)", "14 inch (84 lines)"
+			};
+			auto current = int(std::ranges::find(inches, pageLength.getEnum()) - inches.begin());
+			if (ImGui::Combo("Page length (SW 1, 2)", &current, inchNames.data(), int(inchNames.size()))) {
+				pageLength.setEnum(inches[current]);
+			}
+			simpleToolTip(pageLength.getDescription());
+			ComboBox("Character width (SW 4, 5)", printer->getPitchSetting(), [](const std::string& s) {
+				if (s == "pica")         return "Pica, 80 per line"s;
+				if (s == "elite")        return "Elite, 96 per line"s;
+				if (s == "condensed")    return "Condensed, 137 per line"s;
+				if (s == "proportional") return "Proportional"s;
+				return s;
+			});
+			Checkbox(hotKey, "Skip 1 inch at the perforation (SW 8)", printer->getPerforationSkipSetting());
+			Checkbox(hotKey, "Italic (SW 3)", printer->getItalicSetting());
+			Checkbox(hotKey, "Slashed zero (SW 6)", printer->getSlashedZeroSetting());
 		});
 		// Only show the plotter settings when the MSXPlotter is plugged in
 		auto* plotter = [&] -> MSXPlotter* {

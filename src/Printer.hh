@@ -13,6 +13,9 @@
 #include "PhilipsPrinter.hh"
 #include "PrinterCore.hh"
 
+#include "BooleanSetting.hh"
+#include "EnumSetting.hh"
+
 #include <array>
 #include <memory>
 #include <utility>
@@ -138,6 +141,14 @@ public:
 	[[nodiscard]] zstring_view getDescription() const override;
 	void plugHelper(Connector& connector, EmuTime time) override;
 
+	// Access to settings (for ImGui)
+	[[nodiscard]] IntegerSetting& getResolutionSetting() { return *dpiSetting; }
+	[[nodiscard]] EnumSetting<int>& getPageLengthSetting() { return pageLengthSetting; }
+	[[nodiscard]] EnumSetting<PhilipsPrinter::Pitch>& getPitchSetting() { return pitchSetting; }
+	[[nodiscard]] BooleanSetting& getItalicSetting() { return italicSetting; }
+	[[nodiscard]] BooleanSetting& getSlashedZeroSetting() { return slashedZeroSetting; }
+	[[nodiscard]] BooleanSetting& getPerforationSkipSetting() { return perforationSkipSetting; }
+
 	template<typename Archive>
 	void serialize(Archive& ar, unsigned version);
 
@@ -148,13 +159,19 @@ private:
 
 	// PhilipsPrinter::Output
 	void dot(int x, int y) override;
-	void pageDone(bool formFeed) override;
+	void sheetDone(bool formFeed) override;
+	[[nodiscard]] PhilipsPrinter::DipSwitches getDipSwitches() const override;
 
 	void ensurePaper();
 
 private:
 	MSXMotherBoard& motherBoard;
 	std::shared_ptr<IntegerSetting> dpiSetting;
+	EnumSetting<int> pageLengthSetting;
+	EnumSetting<PhilipsPrinter::Pitch> pitchSetting;
+	BooleanSetting italicSetting;
+	BooleanSetting slashedZeroSetting;
+	BooleanSetting perforationSkipSetting;
 	std::unique_ptr<Paper> paper;
 	double dpi = 0.0; // resolution of the current 'paper'
 	PhilipsPrinter printer;
