@@ -1,0 +1,312 @@
+#include "catch.hpp"
+#include "PhilipsPrinter.hh"
+
+#include <algorithm>
+#include <set>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+using namespace openmsx;
+using namespace std::literals;
+
+namespace {
+
+using Dots = std::set<std::pair<int, int>>;
+
+struct TestPrinter final : PhilipsPrinter::Output
+{
+	void dot(int x, int y) override {
+		CHECK(y >= 0);
+		CHECK(y < printer.getPageLength());
+		pages.back().emplace(x, y);
+	}
+	void pageDone(bool formFeed) override {
+		if (formFeed) ++formFeeds;
+		pages.emplace_back();
+	}
+
+	void send(std::string_view str) {
+		for (char c : str) printer.write(uint8_t(c));
+	}
+	// Returns the current position, by printing a single dot there.
+	// At the right margin that dot already goes to the next line.
+	std::pair<int, int> mark() {
+		send("\033Y"); // prints the text before it
+		auto page = pages.size();
+		auto before = pages.back();
+		send("\033G2400001\001"sv);
+		REQUIRE(pages.size() == page);
+		for (const auto& d : pages.back()) {
+			if (!before.contains(d)) return d;
+		}
+		FAIL("no new dot");
+		return {};
+	}
+	[[nodiscard]] const Dots& page() const { return pages.back(); }
+
+	std::vector<Dots> pages{1};
+	int formFeeds = 0;
+	PhilipsPrinter printer{*this};
+};
+
+// Position after sending the given string.
+std::pair<int, int> posAfter(std::string_view str)
+{
+	TestPrinter p;
+	p.send(str);
+	return p.mark();
+}
+
+Dots dotsOf(std::string_view str)
+{
+	TestPrinter p;
+	p.send(str);
+	p.send("\r");
+	return p.page();
+}
+
+Dots shifted(const Dots& in, int dx, int dy)
+{
+	Dots result;
+	for (auto [x, y] : in) result.emplace(x + dx, y + dy);
+	return result;
+}
+
+Dots merged(Dots a, const Dots& b)
+{
+	a.insert(b.begin(), b.end());
+	return a;
+}
+
+} // namespace
+
+TEST_CASE("PhilipsPrinter: horizontal position")
+{
+	// pitch
+	CHECK(posAfter("AB").first           == 2 * 288);
+	CHECK(posAfter("\033EAB").first      == 2 * 240);
+	CHECK(posAfter("\033QAB").first      == 2 * 168);
+	CHECK(posAfter("\033Q\033NAB").first == 2 * 288);
+	CHECK(posAfter("\016A\017A").first   == 3 * 288); // SO SI
+	// proportional: narrow and wide characters, block graphics keep their width
+	CHECK(posAfter("\033Pi").first < posAfter("\033Pm").first);
+	CHECK(posAfter("\033P\xDB").first == 288);
+	CHECK(posAfter("\033Pi").first == 9 * 24);
+	CHECK(posAfter("\033P\033!i").first == 20 * 12);
+	// backspace, never past the left margin
+	CHECK(posAfter("A \010").first == 288);
+	CHECK(posAfter("A\010\010\010").first == 0);
+	// default tabs, relative to the left margin in the current pitch
+	CHECK(posAfter("\t").first == 8 * 288);
+	CHECK(posAfter("12345678\t").first == 16 * 288);
+	CHECK(posAfter("\033E1\t").first == 8 * 240);
+	CHECK(posAfter("\033L010\t").first == 18 * 288);
+	// CR
+	CHECK(posAfter("ABC\r") == std::pair(0, 0));
+	CHECK(posAfter("\033L010ABC\r").first == 10 * 288);
+}
+
+TEST_CASE("PhilipsPrinter: line feed")
+{
+	CHECK(posAfter("A\n")          == std::pair(0, 72)); // includes CR
+	CHECK(posAfter("A\013")        == std::pair(0, 72)); // VT
+	CHECK(posAfter("\033B\n")      == std::pair(0, 48));
+	CHECK(posAfter("\033B\033A\n") == std::pair(0, 72));
+	CHECK(posAfter("\033T10\n")    == std::pair(0, 30));
+	CHECK(posAfter("\033Z10\n")    == std::pair(0, 20));
+	CHECK(posAfter("\033T00\n")    == std::pair(0, 0));
+	CHECK(posAfter("\033T1x\n")    == std::pair(0, 72)); // invalid
+}
+
+TEST_CASE("PhilipsPrinter: margins")
+{
+	CHECK(posAfter("\033L136").first == 0); // would leave no room
+	CHECK(posAfter("\033L078").first == 78 * 288);
+	CHECK(posAfter("\033L079").first == 0);
+	// fixed position, doesn't follow the pitch
+	CHECK(posAfter("\033L010\033Q\r").first == 10 * 288);
+	// text wraps at the right margin
+	CHECK(posAfter("\033/020" "12345678901234567890") == std::pair(0, 72));
+	CHECK(posAfter("\033/020" "123456789012345678901") == std::pair(288, 72));
+	CHECK(posAfter(std::string(79, 'x')) == std::pair(79 * 288, 0));
+	CHECK(posAfter(std::string(80, 'x')) == std::pair(0, 72));
+	CHECK(posAfter(std::string(81, 'x')) == std::pair(288, 72));
+	CHECK(posAfter("\033/081" + std::string(81, 'x')) == std::pair(288, 72)); // ignored
+	// setting a margin drops the text before it
+	CHECK(dotsOf("ABC\033L000") == Dots{});
+}
+
+TEST_CASE("PhilipsPrinter: parser")
+{
+	// known commands don't print their parameters
+	for (auto str : {"\033(010,020."sv, "\033)010."sv, "\033" "2"sv, "\033O066"sv,
+	                 "\033OI11"sv, "\033OS06"sv, "\033!"sv, "\033\""sv,
+	                 "\033["sv, "\033]"sv, "\033p"sv, "\033q"sv, "\033\r"sv,
+	                 "\033CI"sv, "\033C1"sv, "\007"sv, "\030"sv, "\001 "sv}) {
+		CAPTURE(str);
+		CHECK(posAfter(str) == std::pair(0, 0));
+	}
+	// unknown commands do, like on the real printer
+	CHECK(posAfter("\033\\123").first == 3 * 288);
+	CHECK(posAfter("\033$\033&\033f\033r") == std::pair(0, 0));
+	// special symbols
+	CHECK(posAfter("\001A").first == 288);
+	CHECK(dotsOf("\001A") != dotsOf("A"));
+	CHECK(dotsOf("\001@") == Dots{});
+	// CAN drops text that's not yet printed
+	CHECK(dotsOf("ABC\030") == Dots{});
+	// image data isn't interpreted
+	CHECK(posAfter("\033S0004\033\014\n\r"sv) == std::pair(4 * 36, 0));
+}
+
+TEST_CASE("PhilipsPrinter: images")
+{
+	// lowest bit is the top dot
+	CHECK(dotsOf("\033S0001\001") == Dots{{0, 0}});
+	CHECK(dotsOf("\033S0001\x80") == Dots{{0, 7 * 6}});
+	// density follows the pitch
+	CHECK(dotsOf("\033S0002\001\001")       == Dots{{0, 0}, {36, 0}});
+	CHECK(dotsOf("\033E\033S0002\001\001") == Dots{{0, 0}, {30, 0}});
+	CHECK(dotsOf("\033Q\033S0002\001\001") == Dots{{0, 0}, {21, 0}});
+	CHECK(dotsOf("\033P\033S0002\001\001") == Dots{{0, 0}, {32, 0}});
+	// or is given
+	for (auto [density, step] : {std::pair("000", 48), std::pair("065", 48),
+	                             std::pair("066", 40), std::pair("075", 40),
+	                             std::pair("076", 36), std::pair("085", 36),
+	                             std::pair("086", 32), std::pair("095", 32),
+	                             std::pair("096", 24), std::pair("125", 24),
+	                             std::pair("126", 21), std::pair("145", 21),
+	                             std::pair("146", 12), std::pair("999", 12)}) {
+		CAPTURE(density);
+		CHECK(dotsOf("\033G"s + density + "0002\001\001") == Dots{{0, 0}, {step, 0}});
+	}
+	// ESC G doesn't influence the next ESC S
+	CHECK(posAfter("\033G2400001\001\033S0001\001").first == 12 + 36);
+	// double width
+	CHECK(posAfter("\016\033S0001\001").first == 72);
+	// continues on the next line
+	CHECK(posAfter("\033S0639" + std::string(639, '\001')) == std::pair(639 * 36, 0));
+	CHECK(posAfter("\033S0640" + std::string(640, '\001')) == std::pair(0, 72));
+	CHECK(posAfter("\033S0641" + std::string(641, '\001')) == std::pair(36, 72));
+	// empty image
+	CHECK(posAfter("\033S0000A").first == 288);
+}
+
+TEST_CASE("PhilipsPrinter: styles")
+{
+	auto normal = dotsOf("H");
+	REQUIRE(!normal.empty());
+	CHECK(dotsOf("\033CBH") == merged(normal, shifted(normal, 24, 0)));
+	CHECK(dotsOf("\033CDH") == merged(normal, shifted(normal, 0, 3)));
+	CHECK(dotsOf("\033CB\033CD\033Cb\033CdH") == normal);
+	// wide: every column is printed twice
+	Dots wide;
+	for (auto [x, y] : normal) {
+		wide.emplace(2 * x, y);
+		wide.emplace(2 * x + 48, y);
+	}
+	CHECK(dotsOf("\016H") == wide);
+	// not bold in condensed, but double strike works
+	auto condensed = dotsOf("\033QH");
+	CHECK(dotsOf("\033Q\033CBH") == condensed);
+	CHECK(dotsOf("\033Q\033CDH") == merged(condensed, shifted(condensed, 0, 3)));
+
+	// half height, at the top or the bottom
+	auto range = [](const Dots& dots) {
+		auto [lo, hi] = std::ranges::minmax(dots, {}, &std::pair<int, int>::second);
+		return std::pair(lo.second, hi.second);
+	};
+	CHECK(range(normal)             == std::pair(0, 6 * 6));
+	CHECK(range(dotsOf("\033CSH")) == std::pair(0, 3 * 6));
+	CHECK(range(dotsOf("\033CUH")) == std::pair(4 * 6, 7 * 6));
+	CHECK(dotsOf("\033CSH").size() == normal.size());
+	CHECK(dotsOf("\033CS\033CDH") == dotsOf("\033CSH"));
+	CHECK(dotsOf("\033CS\033CsH") == normal);
+	CHECK(dotsOf("\033CS\033CuH") == dotsOf("\033CSH")); // only ends subscript
+	// italic and script: last one wins, the other comes back
+	CHECK(dotsOf("\033CS\033CI\033CiH") == dotsOf("\033CSH"));
+	CHECK(dotsOf("\033CI\033CSH") == dotsOf("\033CSH"));
+
+	// italic: every row a bit further to the right, except the 9th
+	auto slanted = [&](std::string_view prefix, auto shift) {
+		Dots result;
+		for (auto [x, y] : dotsOf(std::string(prefix) + "H")) {
+			result.emplace(x + shift(y / 6), y);
+		}
+		return result;
+	};
+	auto coarse = [](int row) { return (8 - row) / 2 * 24; };
+	auto fine   = [](int row) { return (8 - row) * 12; };
+	CHECK(dotsOf("\033CIH")            == slanted("", coarse));
+	CHECK(dotsOf("\033CB\033CIH")      == slanted("\033CB", fine));
+	CHECK(dotsOf("\033!\033CIH")       == slanted("\033!", fine));
+	CHECK(dotsOf("\033CI\xDB")         == dotsOf("\xDB"));
+	CHECK(dotsOf("\033CI\033CiH")      == normal);
+	CHECK(dotsOf("\033CS\033CIH")      == dotsOf("\033CIH"));
+	CHECK(dotsOf("\033CI\033CS\033CsH") == dotsOf("\033CIH"));
+
+	// letter quality
+	auto lq = dotsOf("\033!H");
+	CHECK(lq.size() > normal.size());
+	CHECK(dotsOf("\033!\033\"H")      == normal);
+	CHECK(dotsOf("\033!\033CDH")      == lq);
+	CHECK(dotsOf("\033!\033CBH")      == merged(lq, shifted(lq, 24, 0)));
+	CHECK(dotsOf("\033!\033QH")       == condensed);
+	CHECK(dotsOf("\033!\033CSH")      == dotsOf("\033CSH"));
+
+	// underline: 9th row, also below spaces, not below images
+	CHECK(dotsOf("\033X \033Y ") == Dots{{0, 48}, {48, 48}, {96, 48}, {144, 48}, {192, 48}, {240, 48}});
+	CHECK(dotsOf("\033X\033S0001\001") == Dots{{0, 0}});
+}
+
+TEST_CASE("PhilipsPrinter: pages")
+{
+	SECTION("no lines are lost") {
+		TestPrinter p;
+		for (int i = 0; i < 100; ++i) p.send("-\r\n");
+		p.printer.flush();
+		std::vector<int> lines;
+		for (const auto& page : p.pages) {
+			std::set<int> ys;
+			for (auto [x, y] : page) ys.insert(y);
+			lines.push_back(int(ys.size()));
+		}
+		CHECK(lines == std::vector{72, 28, 0});
+		CHECK(p.formFeeds == 0);
+	}
+	SECTION("image over the end of the page") {
+		TestPrinter p;
+		p.send("\033T24");
+		for (int i = 0; i < 71; ++i) p.send("\n");
+		p.send("\033T22\n"); // 1 dot row before the end
+		p.send("\033S0001\xFF");
+		CHECK(p.page() == Dots{{0, 5178}});
+		p.printer.flush();
+		REQUIRE(p.pages.size() == 3);
+		CHECK(p.pages[1] == Dots{{0, 0}, {0, 6}, {0, 12}, {0, 18}, {0, 24}, {0, 30}, {0, 36}});
+	}
+	SECTION("form feed") {
+		TestPrinter p;
+		p.send("A\014");
+		CHECK(p.formFeeds == 1);
+		CHECK(!p.pages[0].empty());
+		CHECK(p.mark() == std::pair(0, 0));
+		p.send("\014\014");
+		CHECK(p.formFeeds == 3);
+	}
+	SECTION("reset") {
+		TestPrinter p;
+		p.send("A\r\n\033CB\016\033L010\033Tnot printed\033@");
+		CHECK(p.mark() == std::pair(0, 0));
+		p.send("\030H\r");
+		CHECK(p.pages.size() == 2);
+	}
+	SECTION("flush prints the unfinished line") {
+		TestPrinter p;
+		p.send("H");
+		CHECK(p.page().empty());
+		p.printer.flush();
+		CHECK(p.pages[0] == dotsOf("H"));
+	}
+}

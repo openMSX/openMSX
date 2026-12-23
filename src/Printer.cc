@@ -264,6 +264,94 @@ void ImagePrinter::printVisibleCharacter(uint8_t data)
 }
 
 
+// class ImagePrinterMSX
+
+ImagePrinterMSX::ImagePrinterMSX(MSXMotherBoard& motherBoard_)
+	: motherBoard(motherBoard_)
+	, dpiSetting(motherBoard.getSharedStuff<IntegerSetting>(
+		"print-resolution",
+		motherBoard.getCommandController(), "print-resolution",
+		"resolution of the output image of emulated dot matrix printer in DPI",
+		300, 72, 1200))
+	, printer(*this)
+{
+}
+
+ImagePrinterMSX::~ImagePrinterMSX()
+{
+	forceFormFeed();
+}
+
+zstring_view ImagePrinterMSX::getName() const
+{
+	return "msx-printer";
+}
+
+zstring_view ImagePrinterMSX::getDescription() const
+{
+	return "Emulate Philips VW0030 / NMS 1431 MSX printer, prints to image.";
+}
+
+void ImagePrinterMSX::plugHelper(Connector& /*connector*/, EmuTime /*time*/)
+{
+	printer.reset();
+}
+
+void ImagePrinterMSX::write(uint8_t data)
+{
+	printer.write(data);
+}
+
+void ImagePrinterMSX::forceFormFeed()
+{
+	printer.flush();
+}
+
+static constexpr double PAPER_WIDTH = 210 / 25.4; // in inches
+
+void ImagePrinterMSX::ensurePaper()
+{
+	if (paper) return;
+	dpi = dpiSetting->getInt();
+	auto sizeX = unsigned(PAPER_WIDTH * dpi);
+	auto sizeY = unsigned(printer.getPageLength() * dpi / PhilipsPrinter::UNITS_Y);
+	auto dotSize = dpi / 72.0;
+	paper = std::make_unique<Paper>(sizeX, sizeY, dotSize, dotSize);
+}
+
+void ImagePrinterMSX::dot(int x, int y)
+{
+	ensurePaper();
+	// The print area is centered on the paper. Dots are 1/72 inch.
+	static constexpr double LEFT = (PAPER_WIDTH - 8.0) / 2.0;
+	static constexpr double RADIUS = 0.5 / 72.0;
+	paper->plot((double(x) / PhilipsPrinter::UNITS_X + LEFT + RADIUS) * dpi,
+	            (double(y) / PhilipsPrinter::UNITS_Y + RADIUS) * dpi);
+}
+
+void ImagePrinterMSX::pageDone(bool formFeed)
+{
+	if (formFeed) ensurePaper(); // possibly an empty page
+	if (!paper) return;
+	try {
+		auto filename = paper->save();
+		motherBoard.getMSXCliComm().printInfo("Printed to ", filename);
+	} catch (MSXException& e) {
+		motherBoard.getMSXCliComm().printWarning(
+			"Failed to print: ", e.getMessage());
+	}
+	paper.reset();
+}
+
+template<typename Archive>
+void ImagePrinterMSX::serialize(Archive& /*ar*/, unsigned /*version*/)
+{
+	// TODO is this worth it?
+}
+INSTANTIATE_SERIALIZE_METHODS(ImagePrinterMSX);
+REGISTER_POLYMORPHIC_INITIALIZER(Pluggable, ImagePrinterMSX, "ImagePrinterMSX");
+
+
 // class ImagePrinterEpson
 
 static constexpr std::array<uint8_t, 12 * 256> EpsonFontRom = {

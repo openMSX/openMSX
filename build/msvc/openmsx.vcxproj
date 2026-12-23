@@ -909,6 +909,8 @@
     <ClCompile Include="$(OpenMSXSrcDir)\PluggingController.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\Printer.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\Paper.cc" />
+    <ClCompile Include="$(OpenMSXSrcDir)\PhilipsPrinter.cc" />
+    <ClCompile Include="$(OpenMSXSrcDir)\PhilipsPrinterFont.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\Plotter.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\PlotterFont.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\PlotterPaper.cc" />

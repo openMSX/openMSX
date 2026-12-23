@@ -10,6 +10,7 @@
 #ifndef PRINTER_HH
 #define PRINTER_HH
 
+#include "PhilipsPrinter.hh"
 #include "PrinterCore.hh"
 
 #include <array>
@@ -119,6 +120,44 @@ private:
 	std::unique_ptr<Paper> paper;
 
 	std::shared_ptr<IntegerSetting> dpiSetting;
+};
+
+// Emulated MSX printer: Philips VW0030 / NMS 1431
+class ImagePrinterMSX final : public PrinterCore, private PhilipsPrinter::Output
+{
+public:
+	explicit ImagePrinterMSX(MSXMotherBoard& motherBoard);
+	ImagePrinterMSX(const ImagePrinterMSX&) = delete;
+	ImagePrinterMSX(ImagePrinterMSX&&) = delete;
+	ImagePrinterMSX& operator=(const ImagePrinterMSX&) = delete;
+	ImagePrinterMSX& operator=(ImagePrinterMSX&&) = delete;
+	~ImagePrinterMSX() override;
+
+	// Pluggable
+	[[nodiscard]] zstring_view getName() const override;
+	[[nodiscard]] zstring_view getDescription() const override;
+	void plugHelper(Connector& connector, EmuTime time) override;
+
+	template<typename Archive>
+	void serialize(Archive& ar, unsigned version);
+
+private:
+	// PrinterCore
+	void write(uint8_t data) override;
+	void forceFormFeed() override;
+
+	// PhilipsPrinter::Output
+	void dot(int x, int y) override;
+	void pageDone(bool formFeed) override;
+
+	void ensurePaper();
+
+private:
+	MSXMotherBoard& motherBoard;
+	std::shared_ptr<IntegerSetting> dpiSetting;
+	std::unique_ptr<Paper> paper;
+	double dpi = 0.0; // resolution of the current 'paper'
+	PhilipsPrinter printer;
 };
 
 // emulated Epson printer
