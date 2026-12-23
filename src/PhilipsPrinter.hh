@@ -44,8 +44,11 @@ public:
 		  * 'y' is always smaller than getSheetLength(). */
 		virtual void dot(int x, int y) = 0;
 		/** The paper moved to the next sheet.
+		  * @param length Distance between the top of the finished and the
+		  *               top of the next sheet. Can be shorter than
+		  *               getSheetLength(), possibly even zero.
 		  * @param formFeed True iff explicitly requested via a form feed. */
-		virtual void sheetDone(bool formFeed) = 0;
+		virtual void sheetDone(int length, bool formFeed) = 0;
 		/** Called on each reset. */
 		[[nodiscard]] virtual DipSwitches getDipSwitches() const = 0;
 	protected:

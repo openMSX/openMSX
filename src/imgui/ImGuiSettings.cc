@@ -407,7 +407,23 @@ void ImGuiSettings::showMenu(MSXMotherBoard* motherBoard)
 			return nullptr;
 		}();
 		im::Menu("Printer", printer != nullptr, [&]{
+			ComboBox("Paper of the MSX printer", printer->getPaperTypeSetting(), [](const std::string& s) {
+				if (s == "sheet")   return "Separate sheets"s;
+				if (s == "fanfold") return "Fan-fold (one long image)"s;
+				return s;
+			});
 			SliderInt("Resolution (dpi)", printer->getResolutionSetting());
+			{
+				auto dpi = printer->getResolutionSetting().getInt();
+				auto inch = printer->getPageLengthSetting().getEnum();
+				// Rough upper limit, measured with a page full of random graphics.
+				auto megaByte = (0.6 + 0.0026 * dpi) * inch / 12.0;
+				ImGui::Text("One page: %d x %d pixels, up to about %.1f MB",
+				            int(printer->getPaperWidth() * dpi), inch * dpi, megaByte);
+				HelpMarker("300 dpi is a good choice: the individual dots are clearly visible.\n"
+				           "A lower resolution makes the dots blurry, a higher resolution mostly gives larger files.\n"
+				           "Files with only text are a lot smaller than the given size.");
+			}
 			ImGui::Separator();
 			ImGui::TextUnformatted("Start-up settings of the MSX printer"sv);
 			HelpMarker("These are the DIP switches (SW) of the Philips VW0030 and NMS 1431.\n"

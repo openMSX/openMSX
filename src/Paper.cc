@@ -93,6 +93,13 @@ void Paper::setDotSize(double dotSizeX, double dotSizeY)
 	}
 }
 
+void Paper::growTo(unsigned newSizeY)
+{
+	if (newSizeY <= sizeY) return;
+	buf.resize(size_t(sizeX) * size_t(newSizeY), 255);
+	sizeY = newSizeY;
+}
+
 void Paper::plot(double xPos, double yPos)
 {
 	int xx1 = std::max(int(floor(xPos - radiusX)), 0);

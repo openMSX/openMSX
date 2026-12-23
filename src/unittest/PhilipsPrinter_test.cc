@@ -20,8 +20,12 @@ struct TestPrinter final : PhilipsPrinter::Output
 		CHECK(y >= 0);
 		CHECK(y < printer.getSheetLength());
 		pages.back().emplace(x, y);
+		strip.emplace(x, sheetStart + y);
 	}
-	void sheetDone(bool formFeed) override {
+	void sheetDone(int length, bool formFeed) override {
+		CHECK(length >= 0);
+		CHECK(length <= printer.getSheetLength());
+		sheetStart += length;
 		if (formFeed) ++formFeeds;
 		pages.emplace_back();
 	}
@@ -50,6 +54,8 @@ struct TestPrinter final : PhilipsPrinter::Output
 	[[nodiscard]] const Dots& page() const { return pages.back(); }
 
 	std::vector<Dots> pages{1};
+	Dots strip; // all pages below each other
+	int sheetStart = 0;
 	int formFeeds = 0;
 	PhilipsPrinter::DipSwitches dip;
 	PhilipsPrinter printer{*this};
@@ -416,6 +422,39 @@ TEST_CASE("PhilipsPrinter: page length and skip")
 		CHECK(p.formFeeds == 1);
 		CHECK(p.mark() == std::pair(0, 0));
 	}
+}
+
+TEST_CASE("PhilipsPrinter: fan-fold paper")
+{
+	// All pages below each other must give the same result as a page that's
+	// long enough for everything.
+	auto strip = [](std::string_view setup, std::string_view str) {
+		TestPrinter p;
+		p.send(setup);
+		p.send(str);
+		p.printer.flush();
+		return p.strip;
+	};
+	std::string text;
+	for (int i = 0; i < 100; ++i) text += "\033CDg\033XA\033Y\r\n";
+	std::string image = "\033T47";
+	for (int i = 0; i < 30; ++i) image += "\033S0002\xFF\xA5\r\n";
+	for (const auto& str : {text, image}) {
+		auto expected = strip("\033OI99", str);
+		CHECK(expected.size() > 300);
+		CHECK(strip("", str) == expected);
+		CHECK(strip("\033OI01", str) == expected);
+		CHECK(strip("\033T05\033O003\033A", str) == expected);
+	}
+	// labels of 1 inch
+	CHECK(strip("\033OI01", "\033S0001\001\014\033S0001\001\014\033S0001\001") ==
+	      Dots{{0, 0}, {0, 432}, {0, 2 * 432}});
+	// new page starts at the current position
+	CHECK(strip("", "\n\n\033@\033S0001\001\r\n\033OI01\033S0001\001\014\033S0001\001") ==
+	      Dots{{0, 144}, {0, 216}, {0, 216 + 432}});
+	// also when that's below dots that are already on the next page
+	CHECK(strip("\033OI01\033T99\n\033T43\n\033T15", "\033S0001\xFF\n\033OI02") ==
+	      strip("\033T99\n\033T43\n\033T15", "\033S0001\xFF\n"));
 }
 
 TEST_CASE("PhilipsPrinter: DIP switches")

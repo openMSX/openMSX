@@ -64,7 +64,7 @@ void PhilipsPrinter::flush()
 {
 	printLine();
 	while (!nextSheetDots.empty()) nextSheet(false);
-	output.sheetDone(false);
+	output.sheetDone(getSheetLength(), false);
 	s.x = s.leftMargin;
 	y = 0;
 	sheetTop = 0;
@@ -604,7 +604,7 @@ void PhilipsPrinter::feed(int distance, bool formFeed)
 
 void PhilipsPrinter::nextSheet(bool formFeed)
 {
-	output.sheetDone(formFeed);
+	output.sheetDone(getSheetLength(), formFeed);
 	sheetTop += getSheetLength();
 	if (sheetTop == pageLength) {
 		y -= pageLength;
@@ -620,7 +620,7 @@ void PhilipsPrinter::topOfForm(int newPageLength)
 {
 	// Remaining dots were relative to the end of the current sheet.
 	auto offset = sheetTop + getSheetLength() - y;
-	output.sheetDone(false);
+	output.sheetDone(y - sheetTop, false);
 	y = 0;
 	sheetTop = 0;
 	pageLength = newPageLength;

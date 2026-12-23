@@ -13,6 +13,8 @@
 #include "PhilipsPrinter.hh"
 #include "PrinterCore.hh"
 
+#include "Observer.hh"
+
 #include "BooleanSetting.hh"
 #include "EnumSetting.hh"
 
@@ -127,8 +129,11 @@ private:
 
 // Emulated MSX printer: Philips VW0030 / NMS 1431
 class ImagePrinterMSX final : public PrinterCore, private PhilipsPrinter::Output
+                            , private Observer<Setting>
 {
 public:
+	enum class PaperType : uint8_t { SHEET, FANFOLD };
+
 	explicit ImagePrinterMSX(MSXMotherBoard& motherBoard);
 	ImagePrinterMSX(const ImagePrinterMSX&) = delete;
 	ImagePrinterMSX(ImagePrinterMSX&&) = delete;
@@ -141,8 +146,11 @@ public:
 	[[nodiscard]] zstring_view getDescription() const override;
 	void plugHelper(Connector& connector, EmuTime time) override;
 
+	[[nodiscard]] double getPaperWidth() const; // in inches
+
 	// Access to settings (for ImGui)
 	[[nodiscard]] IntegerSetting& getResolutionSetting() { return *dpiSetting; }
+	[[nodiscard]] EnumSetting<PaperType>& getPaperTypeSetting() { return paperTypeSetting; }
 	[[nodiscard]] EnumSetting<int>& getPageLengthSetting() { return pageLengthSetting; }
 	[[nodiscard]] EnumSetting<PhilipsPrinter::Pitch>& getPitchSetting() { return pitchSetting; }
 	[[nodiscard]] BooleanSetting& getItalicSetting() { return italicSetting; }
@@ -159,14 +167,20 @@ private:
 
 	// PhilipsPrinter::Output
 	void dot(int x, int y) override;
-	void sheetDone(bool formFeed) override;
+	void sheetDone(int length, bool formFeed) override;
 	[[nodiscard]] PhilipsPrinter::DipSwitches getDipSwitches() const override;
 
-	void ensurePaper();
+	// Observer<Setting>
+	void update(const Setting& setting) noexcept override;
+
+	[[nodiscard]] bool isFanfold() const;
+	void ensurePaper(int length);
+	void savePaper();
 
 private:
 	MSXMotherBoard& motherBoard;
 	std::shared_ptr<IntegerSetting> dpiSetting;
+	EnumSetting<PaperType> paperTypeSetting;
 	EnumSetting<int> pageLengthSetting;
 	EnumSetting<PhilipsPrinter::Pitch> pitchSetting;
 	BooleanSetting italicSetting;
@@ -174,6 +188,8 @@ private:
 	BooleanSetting perforationSkipSetting;
 	std::unique_ptr<Paper> paper;
 	double dpi = 0.0; // resolution of the current 'paper'
+	double leftMargin = 0.0; // of the current 'paper', in inches
+	int sheetStart = 0; // position of the current sheet on 'paper'
 	PhilipsPrinter printer;
 };
 

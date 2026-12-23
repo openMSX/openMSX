@@ -20,7 +20,12 @@ public:
 
 	[[nodiscard]] std::string save() const;
 	void setDotSize(double sizeX, double sizeY);
+	/** Add blank space at the bottom, never makes the paper shorter. */
+	void growTo(unsigned newSizeY);
 	void plot(double x, double y);
+
+	[[nodiscard]] unsigned getSizeX() const { return sizeX; }
+	[[nodiscard]] unsigned getSizeY() const { return sizeY; }
 
 private:
 	uint8_t& dot(unsigned x, unsigned y);

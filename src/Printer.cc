@@ -273,6 +273,14 @@ ImagePrinterMSX::ImagePrinterMSX(MSXMotherBoard& motherBoard_)
 		motherBoard.getCommandController(), "print-resolution",
 		"resolution of the output image of emulated dot matrix printer in DPI",
 		300, 72, 1200))
+	, paperTypeSetting(
+		motherBoard.getCommandController(), "print-paper",
+		"MSX printer: 'sheet' creates one image per page, 'fanfold' creates "
+		"one long image, that's saved when the printer is unplugged.",
+		PaperType::SHEET,
+		EnumSetting<PaperType>::Map{
+			{"sheet",   PaperType::SHEET},
+			{"fanfold", PaperType::FANFOLD}})
 	, pageLengthSetting(
 		motherBoard.getCommandController(), "print-page-length",
 		"MSX printer: initial page length in inches (DIP switches 1 and 2). "
@@ -309,10 +317,12 @@ ImagePrinterMSX::ImagePrinterMSX(MSXMotherBoard& motherBoard_)
 		false)
 	, printer(*this)
 {
+	paperTypeSetting.attach(*this);
 }
 
 ImagePrinterMSX::~ImagePrinterMSX()
 {
+	paperTypeSetting.detach(*this);
 	forceFormFeed();
 }
 
@@ -339,28 +349,87 @@ void ImagePrinterMSX::write(uint8_t data)
 void ImagePrinterMSX::forceFormFeed()
 {
 	printer.flush();
+	savePaper();
 }
 
-static constexpr double PAPER_WIDTH = 210 / 25.4; // in inches
-
-void ImagePrinterMSX::ensurePaper()
+void ImagePrinterMSX::update(const Setting& /*setting*/) noexcept
 {
-	if (paper) return;
-	dpi = dpiSetting->getInt();
-	auto sizeX = unsigned(PAPER_WIDTH * dpi);
-	auto sizeY = unsigned(printer.getSheetLength() * dpi / PhilipsPrinter::UNITS_Y);
-	auto dotSize = dpi / 72.0;
-	paper = std::make_unique<Paper>(sizeX, sizeY, dotSize, dotSize);
+	// Continue on the new type of paper.
+	savePaper();
+}
+
+bool ImagePrinterMSX::isFanfold() const
+{
+	return paperTypeSetting.getEnum() == PaperType::FANFOLD;
+}
+
+double ImagePrinterMSX::getPaperWidth() const
+{
+	// A4 width, or fan-fold paper without the strips with holes
+	return isFanfold() ? 8.5 : 210 / 25.4;
+}
+
+// Make sure there is paper, and that it has (at least) the given length.
+void ImagePrinterMSX::ensurePaper(int length)
+{
+	auto toPixels = [&](int units) {
+		return unsigned(std::ceil(units * dpi / PhilipsPrinter::UNITS_Y));
+	};
+	if (!paper) {
+		auto width = getPaperWidth();
+		dpi = dpiSetting->getInt();
+		leftMargin = (width - 8.0) / 2.0; // print area is centered
+		auto dotSize = dpi / 72.0;
+		paper = std::make_unique<Paper>(
+			unsigned(width * dpi), toPixels(length), dotSize, dotSize);
+	}
+	paper->growTo(toPixels(length));
+}
+
+void ImagePrinterMSX::savePaper()
+{
+	sheetStart = 0;
+	if (!paper) return;
+	try {
+		auto filename = paper->save();
+		motherBoard.getMSXCliComm().printInfo("Printed to ", filename);
+	} catch (MSXException& e) {
+		motherBoard.getMSXCliComm().printWarning(
+			"Failed to print: ", e.getMessage());
+	}
+	paper.reset();
 }
 
 void ImagePrinterMSX::dot(int x, int y)
 {
-	ensurePaper();
-	// The print area is centered on the paper. Dots are 1/72 inch.
-	static constexpr double LEFT = (PAPER_WIDTH - 8.0) / 2.0;
+	auto length = sheetStart + printer.getSheetLength();
+	if (isFanfold()) {
+		// The last dots of a page can stick out over the perforation.
+		length = std::max(length, sheetStart + y + PhilipsPrinter::DOT_ROW);
+	}
+	ensurePaper(length);
+
 	static constexpr double RADIUS = 0.5 / 72.0;
-	paper->plot((double(x) / PhilipsPrinter::UNITS_X + LEFT + RADIUS) * dpi,
-	            (double(y) / PhilipsPrinter::UNITS_Y + RADIUS) * dpi);
+	paper->plot((double(x) / PhilipsPrinter::UNITS_X + leftMargin + RADIUS) * dpi,
+	            (double(sheetStart + y) / PhilipsPrinter::UNITS_Y + RADIUS) * dpi);
+}
+
+void ImagePrinterMSX::sheetDone(int length, bool formFeed)
+{
+	if (formFeed) ensurePaper(sheetStart + length); // possibly an empty page
+	sheetStart += length;
+
+	// Limit the size (1 byte per pixel) of a strip of fan-fold paper: only
+	// continue when another sheet of the same length still fits.
+	static constexpr int MAX_LENGTH = 20 * 12 * PhilipsPrinter::UNITS_Y;
+	static constexpr double MAX_PIXELS = 128 * 1024 * 1024;
+	auto resolution = paper ? dpi : double(dpiSetting->getInt());
+	auto pixels = getPaperWidth() * resolution
+	            * resolution * (sheetStart + length) / PhilipsPrinter::UNITS_Y;
+	if (isFanfold() && sheetStart < MAX_LENGTH && pixels <= MAX_PIXELS) {
+		return;
+	}
+	savePaper();
 }
 
 PhilipsPrinter::DipSwitches ImagePrinterMSX::getDipSwitches() const
@@ -372,20 +441,6 @@ PhilipsPrinter::DipSwitches ImagePrinterMSX::getDipSwitches() const
 		.slashedZero     = slashedZeroSetting.getBoolean(),
 		.perforationSkip = perforationSkipSetting.getBoolean(),
 	};
-}
-
-void ImagePrinterMSX::sheetDone(bool formFeed)
-{
-	if (formFeed) ensurePaper(); // possibly an empty page
-	if (!paper) return;
-	try {
-		auto filename = paper->save();
-		motherBoard.getMSXCliComm().printInfo("Printed to ", filename);
-	} catch (MSXException& e) {
-		motherBoard.getMSXCliComm().printWarning(
-			"Failed to print: ", e.getMessage());
-	}
-	paper.reset();
 }
 
 template<typename Archive>
