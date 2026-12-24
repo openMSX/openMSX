@@ -180,7 +180,8 @@ private:
 
 	unsigned csm_req;        // CSM  KEY ON / KEY OFF sequence request
 
-	unsigned irq_enable;     // IRQ enable for timer B (bit 3) and timer A
+	unsigned irq_enable;     // last value written to register 0x14:
+	                         // IRQ enable for timer B (bit 3) and timer A
 	                         // (bit 2); bit 7 - CSM mode (keyon to all
 	                         // slots, every time timer A overflows)
 	uint8_t status;          // chip status (BUSY, IRQ Flags)

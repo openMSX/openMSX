@@ -696,15 +696,19 @@ void YM2151::writeReg(uint8_t r, uint8_t v, EmuTime time)
 			break;
 
 		case 0x14: // CSM, irq flag reset, irq enable, timer start/stop
-			irq_enable = v; // bit 3-timer B, bit 2-timer A, bit 7 - CSM
+			// bit 7:   CSM
+			// bit 5,4: reset the flag of timer B,A
+			// bit 3,2: IRQ EN of timer B,A: allow an overflow to set the flag
+			// bit 1,0: LOAD of timer B,A: start (1) or stop (0) the timer
+			irq_enable = v;
 			if (v & 0x10) { // reset timer A irq flag
 				resetStatus(1);
 			}
 			if (v & 0x20) { // reset timer B irq flag
 				resetStatus(2);
 			}
-			timer1->setStart((v & 4) != 0, time);
-			timer2->setStart((v & 8) != 0, time);
+			timer1->setStart((v & 1) != 0, time);
+			timer2->setStart((v & 2) != 0, time);
 			break;
 
 		case 0x18: // LFO frequency
@@ -1527,7 +1531,11 @@ void YM2151::generateChannels(std::span<float*> bufs, unsigned num)
 void YM2151::callback(uint8_t flag)
 {
 	assert(flag == one_of(1, 2));
-	setStatus(flag);
+	// An overflow only sets the flag (and thus triggers an IRQ) when
+	// the corresponding IRQ EN bit is set.
+	if (auto enable = (irq_enable >> 2) & 3; flag & enable) {
+		setStatus(flag);
+	}
 
 	if ((flag == 1) && (irq_enable & 0x80)) { // Timer 1
 		csm_req = 2; // request KEY ON / KEY OFF sequence
