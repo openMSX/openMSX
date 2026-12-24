@@ -1,0 +1,63 @@
+# Usage:
+#   docker compose run --rm dev                 # shell in the dev container
+#     inside:  make -j $(nproc) && derived/*-opt/bin/openmsx
+#   docker compose run --rm openmsx -machine C-BIOS_MSX2   # slim runtime
+#   docker compose build                         # build both images
+#
+# GUI + sound are forwarded from the host (X11/XWayland and PulseAudio/
+# PipeWire-Pulse). On the host you may first need:  xhost +local:
+#
+# User: the containers start as root and docker/entrypoint.sh then switches to
+# the owner of the mounted directory (the source tree for "dev", ~/.openMSX for
+# "openmsx"), so files you create belong to you on any host. Override with
+# OPENMSX_UID / OPENMSX_GID if needed.
+# Create ~/.openMSX first if it is missing, otherwise Docker creates it as root.
+# With rootless podman use `podman compose`; no extra setup is needed.
+
+x-gui: &gui
+  user: root   # docker/entrypoint.sh drops to the owner of the mounted directories
+  environment: &gui-env
+    DISPLAY: ${DISPLAY:-:0}
+    SDL_AUDIODRIVER: pulseaudio
+    PULSE_SERVER: unix:/run/pulse/native
+    OPENMSX_UID: ${OPENMSX_UID:-}
+    OPENMSX_GID: ${OPENMSX_GID:-}
+  volumes:
+    - /tmp/.X11-unix:/tmp/.X11-unix
+    - ${XDG_RUNTIME_DIR:-/run/user/1000}/pulse:/run/pulse
+    - ./roms:/roms
+    - ${HOME}/.openMSX:/home/openmsx/.openMSX   # user config, machines, extensions, savestates
+  devices:
+    - /dev/dri:/dev/dri   # OpenGL rendering
+    - /dev/snd/seq:/dev/snd/seq   # ALSA MIDI sequencer (silences "Could not open sequencer")
+
+services:
+  dev:
+    <<: *gui
+    build:
+      context: .
+      target: dev
+    image: openmsx-dev
+    working_dir: /src
+    stdin_open: true
+    tty: true
+    environment:
+      <<: *gui-env
+      CCACHE_DIR: /ccache
+    volumes:
+      - .:/src                      # build output ends up in ./derived
+      - ccache:/ccache
+      - /tmp/.X11-unix:/tmp/.X11-unix
+      - ${XDG_RUNTIME_DIR:-/run/user/1000}/pulse:/run/pulse
+      - ./roms:/roms
+      - ${HOME}/.openMSX:/home/openmsx/.openMSX
+
+  openmsx:
+    <<: *gui
+    build:
+      context: .
+      target: runtime
+    image: openmsx-runtime
+
+volumes:
+  ccache:
