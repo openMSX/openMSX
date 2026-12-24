@@ -65,10 +65,6 @@ KeyboardSettings::KeyboardSettings(CommandController& commandController)
 			{"KEY",        MappingMode::KEY},
 			{"CHARACTER",  MappingMode::CHARACTER},
 			{"POSITIONAL", MappingMode::POSITIONAL}})
-	, alwaysEnableKeypad(commandController,
-		"kbd_numkeypad_always_enabled",
-		"Numeric keypad is always enabled, even on an MSX that does not have one",
-		false)
 	, traceKeyPresses(commandController,
 		"kbd_trace_key_presses",
 		"Trace key presses (show SDL key code, SDL modifiers and Unicode code-point value)",

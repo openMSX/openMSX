@@ -372,23 +372,6 @@ static constexpr auto getMSXMapping()
 		M{P{0x86}, K{SDLK_DOWN},        S{SDL_SCANCODE_DOWN}},
 		M{P{0x87}, K{SDLK_RIGHT},       S{SDL_SCANCODE_RIGHT}},
 
-		M{P{0x90}, K{SDLK_KP_MULTIPLY}, S{SDL_SCANCODE_KP_MULTIPLY}},
-		M{P{0x91}, K{SDLK_KP_PLUS},     S{SDL_SCANCODE_KP_PLUS}},
-		M{P{0x92}, K{SDLK_KP_DIVIDE},   S{SDL_SCANCODE_KP_DIVIDE}},
-		M{P{0x93}, K{SDLK_KP_0},        S{SDL_SCANCODE_KP_0}},
-		M{P{0x94}, K{SDLK_KP_1},        S{SDL_SCANCODE_KP_1}},
-		M{P{0x95}, K{SDLK_KP_2},        S{SDL_SCANCODE_KP_2}},
-		M{P{0x96}, K{SDLK_KP_3},        S{SDL_SCANCODE_KP_3}},
-		M{P{0x97}, K{SDLK_KP_4},        S{SDL_SCANCODE_KP_4}},
-
-		M{P{0xA0}, K{SDLK_KP_5},        S{SDL_SCANCODE_KP_5}},
-		M{P{0xA1}, K{SDLK_KP_6},        S{SDL_SCANCODE_KP_6}},
-		M{P{0xA2}, K{SDLK_KP_7},        S{SDL_SCANCODE_KP_7}},
-		M{P{0xA3}, K{SDLK_KP_8},        S{SDL_SCANCODE_KP_8}},
-		M{P{0xA4}, K{SDLK_KP_9},        S{SDL_SCANCODE_KP_9}},
-		M{P{0xA5}, K{SDLK_KP_MINUS},    S{SDL_SCANCODE_KP_MINUS}},
-		M{P{0xA6}, K{SDLK_KP_COMMA},    S{SDL_SCANCODE_KP_COMMA}},
-		M{P{0xA7}, K{SDLK_KP_PERIOD},   S{SDL_SCANCODE_KP_PERIOD}},
 
 		M{P{0xB1}, K{SDLK_RGUI},        S{SDL_SCANCODE_RGUI}},
 		M{P{0xB3}, K{SDLK_LGUI},        S{SDL_SCANCODE_LGUI}},
@@ -501,23 +484,6 @@ static constexpr auto getSVIMapping()
 		// no key on 0x86 ?
 		M{P{0x87}, K{SDLK_RIGHT},       S{SDL_SCANCODE_RIGHT}},
 
-		M{P{0x90}, K{SDLK_KP_0},        S{SDL_SCANCODE_KP_0}},
-		M{P{0x91}, K{SDLK_KP_1},        S{SDL_SCANCODE_KP_1}},
-		M{P{0x92}, K{SDLK_KP_2},        S{SDL_SCANCODE_KP_2}},
-		M{P{0x93}, K{SDLK_KP_3},        S{SDL_SCANCODE_KP_3}},
-		M{P{0x94}, K{SDLK_KP_4},        S{SDL_SCANCODE_KP_4}},
-		M{P{0x95}, K{SDLK_KP_5},        S{SDL_SCANCODE_KP_5}},
-		M{P{0x96}, K{SDLK_KP_6},        S{SDL_SCANCODE_KP_6}},
-		M{P{0x97}, K{SDLK_KP_7},        S{SDL_SCANCODE_KP_7}},
-
-		M{P{0xA0}, K{SDLK_KP_8},        S{SDL_SCANCODE_KP_8}},
-		M{P{0xA1}, K{SDLK_KP_9},        S{SDL_SCANCODE_KP_9}},
-		M{P{0xA2}, K{SDLK_KP_PLUS},     S{SDL_SCANCODE_KP_PLUS}},
-		M{P{0xA3}, K{SDLK_KP_MINUS},    S{SDL_SCANCODE_KP_MINUS}},
-		M{P{0xA4}, K{SDLK_KP_MULTIPLY}, S{SDL_SCANCODE_KP_MULTIPLY}},
-		M{P{0xA5}, K{SDLK_KP_DIVIDE},   S{SDL_SCANCODE_KP_DIVIDE}},
-		M{P{0xA6}, K{SDLK_KP_PERIOD},   S{SDL_SCANCODE_KP_PERIOD}},
-		M{P{0xA7}, K{SDLK_KP_COMMA},    S{SDL_SCANCODE_KP_COMMA}},
 	};
 	return mapping;
 }
@@ -1451,33 +1417,31 @@ void Keyboard::processKeypadEnterKey(EmuTime time, bool down)
 // Host keys for MSX keys that not every MSX has: the numeric keypad, and the
 // CANCEL and EXECUTE keys. They are mapped by the name of the MSX key: if the
 // keyboard_info file of this MSX doesn't have that key, the host key does
-// nothing (except for the keypad when the kbd_numkeypad_always_enabled
-// setting is on: then the position in the key matrix table is used).
+// nothing (but see processKeyEvent() for the keypad in CHARACTER mode).
 struct NamedHostKey {
 	SDL_Keycode keycode;
 	SDL_Scancode scancode;
 	std::string_view msxKeyName;
-	bool keypad;
 };
 static constexpr std::array namedHostKeys = {
-	NamedHostKey{SDLK_KP_0,        SDL_SCANCODE_KP_0,        "NUMPAD_0",        true},
-	NamedHostKey{SDLK_KP_1,        SDL_SCANCODE_KP_1,        "NUMPAD_1",        true},
-	NamedHostKey{SDLK_KP_2,        SDL_SCANCODE_KP_2,        "NUMPAD_2",        true},
-	NamedHostKey{SDLK_KP_3,        SDL_SCANCODE_KP_3,        "NUMPAD_3",        true},
-	NamedHostKey{SDLK_KP_4,        SDL_SCANCODE_KP_4,        "NUMPAD_4",        true},
-	NamedHostKey{SDLK_KP_5,        SDL_SCANCODE_KP_5,        "NUMPAD_5",        true},
-	NamedHostKey{SDLK_KP_6,        SDL_SCANCODE_KP_6,        "NUMPAD_6",        true},
-	NamedHostKey{SDLK_KP_7,        SDL_SCANCODE_KP_7,        "NUMPAD_7",        true},
-	NamedHostKey{SDLK_KP_8,        SDL_SCANCODE_KP_8,        "NUMPAD_8",        true},
-	NamedHostKey{SDLK_KP_9,        SDL_SCANCODE_KP_9,        "NUMPAD_9",        true},
-	NamedHostKey{SDLK_KP_MULTIPLY, SDL_SCANCODE_KP_MULTIPLY, "NUMPAD_ASTERISK", true},
-	NamedHostKey{SDLK_KP_PLUS,     SDL_SCANCODE_KP_PLUS,     "NUMPAD_PLUS",     true},
-	NamedHostKey{SDLK_KP_DIVIDE,   SDL_SCANCODE_KP_DIVIDE,   "NUMPAD_SLASH",    true},
-	NamedHostKey{SDLK_KP_MINUS,    SDL_SCANCODE_KP_MINUS,    "NUMPAD_MINUS",    true},
-	NamedHostKey{SDLK_KP_COMMA,    SDL_SCANCODE_KP_COMMA,    "NUMPAD_COMMA",    true},
-	NamedHostKey{SDLK_KP_PERIOD,   SDL_SCANCODE_KP_PERIOD,   "NUMPAD_PERIOD",   true},
-	NamedHostKey{SDLK_LGUI,        SDL_SCANCODE_LGUI,        "CANCEL",          false},
-	NamedHostKey{SDLK_RGUI,        SDL_SCANCODE_RGUI,        "EXECUTE",         false},
+	NamedHostKey{SDLK_KP_0,        SDL_SCANCODE_KP_0,        "NUMPAD_0"},
+	NamedHostKey{SDLK_KP_1,        SDL_SCANCODE_KP_1,        "NUMPAD_1"},
+	NamedHostKey{SDLK_KP_2,        SDL_SCANCODE_KP_2,        "NUMPAD_2"},
+	NamedHostKey{SDLK_KP_3,        SDL_SCANCODE_KP_3,        "NUMPAD_3"},
+	NamedHostKey{SDLK_KP_4,        SDL_SCANCODE_KP_4,        "NUMPAD_4"},
+	NamedHostKey{SDLK_KP_5,        SDL_SCANCODE_KP_5,        "NUMPAD_5"},
+	NamedHostKey{SDLK_KP_6,        SDL_SCANCODE_KP_6,        "NUMPAD_6"},
+	NamedHostKey{SDLK_KP_7,        SDL_SCANCODE_KP_7,        "NUMPAD_7"},
+	NamedHostKey{SDLK_KP_8,        SDL_SCANCODE_KP_8,        "NUMPAD_8"},
+	NamedHostKey{SDLK_KP_9,        SDL_SCANCODE_KP_9,        "NUMPAD_9"},
+	NamedHostKey{SDLK_KP_MULTIPLY, SDL_SCANCODE_KP_MULTIPLY, "NUMPAD_ASTERISK"},
+	NamedHostKey{SDLK_KP_PLUS,     SDL_SCANCODE_KP_PLUS,     "NUMPAD_PLUS"},
+	NamedHostKey{SDLK_KP_DIVIDE,   SDL_SCANCODE_KP_DIVIDE,   "NUMPAD_SLASH"},
+	NamedHostKey{SDLK_KP_MINUS,    SDL_SCANCODE_KP_MINUS,    "NUMPAD_MINUS"},
+	NamedHostKey{SDLK_KP_COMMA,    SDL_SCANCODE_KP_COMMA,    "NUMPAD_COMMA"},
+	NamedHostKey{SDLK_KP_PERIOD,   SDL_SCANCODE_KP_PERIOD,   "NUMPAD_PERIOD"},
+	NamedHostKey{SDLK_LGUI,        SDL_SCANCODE_LGUI,        "CANCEL"},
+	NamedHostKey{SDLK_RGUI,        SDL_SCANCODE_RGUI,        "EXECUTE"},
 };
 
 /*
@@ -1502,10 +1466,7 @@ void Keyboard::processSdlKey(EmuTime time, SDLKey key)
 			process(pos);
 			return;
 		}
-		if (!it->keypad || !keyboardSettings.getAlwaysEnableKeypad()) {
-			return; // this MSX doesn't have this key
-		}
-		// otherwise: the position in the key matrix table (below)
+		return; // this MSX doesn't have this key
 	}
 
 	if (positional) {
@@ -1601,7 +1562,7 @@ bool Keyboard::processKeyEvent(EmuTime time, bool down, const KeyEvent& keyEvent
 		// typed by other keys (e.g. the digits of the main keyboard). But in
 		// CHARACTER mode on an MSX without keypad it types its character.
 		bool keypadByKeyCode = isOnKeypad &&
-			((mode != KeyboardSettings::MappingMode::CHARACTER) || isKeypadEnabled());
+			((mode != KeyboardSettings::MappingMode::CHARACTER) || hasKeypad());
 		if (keypadByKeyCode ||
 		    mode == one_of(KeyboardSettings::MappingMode::KEY,
 		                   KeyboardSettings::MappingMode::POSITIONAL)) {

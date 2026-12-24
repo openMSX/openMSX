@@ -478,7 +478,7 @@ void ImGuiKeyboard::paint(MSXMotherBoard* motherBoard)
 	bool keypadRows = keyboard->getMatrix() != Keyboard::Matrix::SEGA;
 	auto shown = [&](const Key& key) {
 		bool onKeypad = key.onKeypad || (keypadRows && key.matrixPos.getRow() >= 9);
-		return !onKeypad || keyboard->isKeypadEnabled();
+		return !onKeypad || keyboard->hasKeypad();
 	};
 
 	ImGui::SetNextWindowSize({640, 200}, ImGuiCond_FirstUseEver);

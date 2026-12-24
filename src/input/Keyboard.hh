@@ -85,12 +85,11 @@ public:
 	[[nodiscard]] std::span<const uint8_t, KeyMatrixPosition::NUM_ROWS> getKeys() const;
 
 	[[nodiscard]] Matrix getMatrix() const { return matrixType; }
-	/** Does the MSX have a numeric keypad (or is it enabled anyway)? */
-	[[nodiscard]] bool isKeypadEnabled() const {
+	/** Does the MSX have a numeric keypad? */
+	[[nodiscard]] bool hasKeypad() const {
 		// (the keyboard_info file of a keyboard with a numeric keypad
 		// has all its keys, NUMPAD_0 etc.)
-		return keyboardInfo.getMsxKeyPosition("NUMPAD_0").isValid()
-		    || keyboardSettings.getAlwaysEnableKeypad();
+		return keyboardInfo.getMsxKeyPosition("NUMPAD_0").isValid();
 	}
 	[[nodiscard]] const KeyboardInfo& getKeyboardInfo() const { return keyboardInfo; }
 	/** Mask (see UnicodeKeymap::KeyInfo) with the active modifiers: those of

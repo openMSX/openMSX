@@ -34,9 +34,6 @@ public:
 	[[nodiscard]] MappingMode getMappingMode() const {
 		return mappingMode.getEnum();
 	}
-	[[nodiscard]] bool getAlwaysEnableKeypad() const {
-		return alwaysEnableKeypad.getBoolean();
-	}
 	[[nodiscard]] bool getTraceKeyPresses() const {
 		return traceKeyPresses.getBoolean();
 	}
@@ -54,7 +51,6 @@ private:
 	EnumSetting<SDL_Keycode> codeKanaHostKey;
 	EnumSetting<KpEnterMode> kpEnterMode;
 	EnumSetting<MappingMode> mappingMode;
-	BooleanSetting alwaysEnableKeypad;
 	BooleanSetting traceKeyPresses;
 	BooleanSetting autoToggleCodeKanaLock;
 #if defined(_WIN32)

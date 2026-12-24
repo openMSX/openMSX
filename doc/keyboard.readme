@@ -34,8 +34,7 @@ Key-presses on the host numeric keypad are mapped to the keys with the same
 name on the MSX's numeric keypad (NUMPAD_1 etc.), and the host's left and
 right Windows keys to CANCEL and EXECUTE. If the MSX doesn't have these keys,
 these key-presses are ignored, except in CHARACTER mode: there the host
-keypad types its character (via other keys). For the numeric keypad the user
-can overrule this with the kbd_numkeypad_always_enabled setting.
+keypad types its character (via other keys).
 
 Setting names: has_keypad, has_yesno_keys
 Default value: false
