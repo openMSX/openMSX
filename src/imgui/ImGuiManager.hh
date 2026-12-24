@@ -111,6 +111,7 @@ private:
 	void initializeImGui();
 	[[nodiscard]] std::tuple<ImFont*, std::string> addFont(
 		zstring_view filename, int fontSize, int faceIndex);
+	void addJapaneseCharacters(int fontSize);
 	void loadFont();
 	void reloadFont();
 	void drawStatusBar(MSXMotherBoard* motherBoard);
