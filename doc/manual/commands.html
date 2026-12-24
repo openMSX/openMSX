@@ -4718,7 +4718,8 @@ current MSX model can be:</p>
   <h3><a id="kbd_numkeypad_always_enabled">kbd_numkeypad_always_enabled</a></h3>
 
   <p>Some real MSX computers do not have a numeric keypad. openMSX will ignore
-  key presses on the host numeric keypad when emulating such an MSX model.
+  key presses on the host numeric keypad when emulating such an MSX model,
+  except in CHARACTER mode: there they type their character (via other keys).
   With this parameter, you can indicate that even on such MSX models, presses
   on the host numeric keypad must be mapped to the MSX numeric keypad. So, you
   can override accurate behaviour with it, which is the reason that by default,

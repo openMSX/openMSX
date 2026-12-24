@@ -1596,19 +1596,16 @@ bool Keyboard::processKeyEvent(EmuTime time, bool down, const KeyEvent& keyEvent
 	if (down) {
 		UnicodeKeymap::KeyInfo keyInfo;
 		unsigned unicode;
-		if (isOnKeypad ||
+		// The host keypad presses the keys of the MSX keypad (see
+		// namedHostKeys), also in CHARACTER mode: its characters are also
+		// typed by other keys (e.g. the digits of the main keyboard). But in
+		// CHARACTER mode on an MSX without keypad it types its character.
+		bool keypadByKeyCode = isOnKeypad &&
+			((mode != KeyboardSettings::MappingMode::CHARACTER) || isKeypadEnabled());
+		if (keypadByKeyCode ||
 		    mode == one_of(KeyboardSettings::MappingMode::KEY,
 		                   KeyboardSettings::MappingMode::POSITIONAL)) {
-			// User entered a key on numeric keypad or the driver is in
-			// KEY/POSITIONAL mapping mode.
-			// First option (keypad) maps to same unicode as some other key
-			// combinations (e.g. digit on main keyboard or TAB/DEL).
-			// Use unicode to handle the more common combination and use direct
-			// matrix to matrix mapping for the exceptional cases (keypad).
-			// TODO: idea: in CHARACTER mode, on an MSX that doesn't have the
-			// keypad key (see namedHostKeys), use the unicode instead, so
-			// that the keypad still types its character (via another key)
-			// instead of nothing.
+			// The keypad (see above), or KEY/POSITIONAL mapping mode.
 			unicode = 0;
 		} else if (keyEvent.isDeadKey()) {
 			// The host combines the dead key with the next key into a
