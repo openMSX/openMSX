@@ -11,6 +11,11 @@
     <region>jp</region>
   </info>
 
+  <RenShaTurbo>
+    <min_ints>47</min_ints>
+    <max_ints>221</max_ints>
+  </RenShaTurbo>
+
   <MapperReadBackBits>largest</MapperReadBackBits>
 
   <CassettePort/>
@@ -21,7 +26,7 @@
       <ROM id="C-BIOS Main ROM JP">
         <mem base="0x0000" size="0x8000"/>
         <rom>
-          <sha1>6bab316fc984d2960d7ae4729a405378b28be159</sha1>
+          <sha1>f10b15da5a7058ec011a4ba7d5ad3ee72ddcb5cb</sha1>
           <filename>cbios_main_msx2+_jp.rom</filename>
         </rom>
       </ROM>
@@ -29,7 +34,7 @@
       <ROM id="C-BIOS Logo ROM">
         <mem base="0x8000" size="0x4000"/>
         <rom>
-          <sha1>29996f7423345e2b824a30d265bff06a2b5f83aa</sha1>
+          <sha1>d3f3c6d7ba9a2439811cd543bb36ce6614e93a5a</sha1>
           <filename>cbios_logo_msx2+.rom</filename>
         </rom>
       </ROM>
@@ -45,8 +50,8 @@
         <ROM id="C-BIOS Sub ROM">
           <mem base="0x0000" size="0x4000"/>
           <rom>
-            <sha1>4f9191f7464e4ed98d9baaf7bb3bdf6d13bda23e</sha1>
-            <filename>cbios_sub.rom</filename>
+            <sha1>9762fd4bf61c5a8350a4582c5809938e2e9b9e0b</sha1>
+            <filename>cbios_sub_msx2+.rom</filename>
           </rom>
         </ROM>
       </secondary>
@@ -56,7 +61,7 @@
           <mem base="0x4000" size="0x4000"/>
           <io base="0x7C" num="2" type="O"/>
           <rom>
-            <sha1>5c5eb001e6a1fe29edb7abd428a3967bb388e5db</sha1>
+            <sha1>05fbcfda1c86e58e575f31a2a99633d8101c5592</sha1>
             <filename>cbios_music.rom</filename>
           </rom>
           <sound>
@@ -116,6 +121,18 @@
       <io base="0xF4" num="1"/>
       <inverted>true</inverted>
     </ResetStatusRegister>
+
+    <Kanji id="Kanji ROM">
+      <rom>
+        <sha1>849fbd8d938e39f8149a0ca54db0c13d8717a282</sha1>
+        <filename>cbios_kanji.rom</filename>
+      </rom>
+      <io base="0xD8" num="2" type="O"/>
+      <io base="0xD9" num="1" type="I"/>
+      <io base="0xDA" num="2" type="O"/>
+      <io base="0xDB" num="1" type="I"/>
+      <level_2_via>interlocked_write_read</level_2_via>
+    </Kanji>
 
   </devices>
 

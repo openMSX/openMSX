@@ -59,13 +59,17 @@ def installAll(
 			'Contrib/cbios', installPrefix + shareDestDir + '/machines',
 			scanTree('Contrib/cbios')
 			)
-		cbiosDiskDir = installPrefix + shareDestDir + '/extensions/C-BIOS_Disk'
-		installDirs(cbiosDiskDir)
-		installFile(
-			'Contrib/cbios-extensions/C-BIOS_Disk.xml',
-			cbiosDiskDir + '/hardwareconfig.xml'
-			)
-		installFile('Contrib/cbios/cbios_disk.rom', cbiosDiskDir + '/cbios_disk.rom')
+		for extension, romPath in (
+			('C-BIOS_Disk', 'Contrib/cbios/cbios_disk.rom'),
+			('C-BIOS_MSX-MUSIC', 'Contrib/cbios-extensions/cbios_music_cart_64k.rom'),
+			):
+			extensionDir = installPrefix + shareDestDir + '/extensions/' + extension
+			installDirs(extensionDir)
+			installFile(
+				'Contrib/cbios-extensions/' + extension + '.xml',
+				extensionDir + '/hardwareconfig.xml'
+				)
+			installFile(romPath, extensionDir + '/' + basename(romPath))
 		installDirs(installPrefix + shareDestDir + '/systemroms/cbios-old')
 		installTree(
 			'Contrib/cbios-old',

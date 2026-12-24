@@ -1,0 +1,33 @@
+<?xml version="1.0" ?>
+<!DOCTYPE msxconfig SYSTEM 'msxconfig2.dtd'>
+<msxconfig>
+
+  <info>
+    <name>C-BIOS MSX-MUSIC</name>
+    <manufacturer>C-BIOS</manufacturer>
+    <code>MSX-MUSIC</code>
+    <release_year>2026</release_year>
+    <description>An FM music cartridge with C-BIOS's FM BIOS and 8 KB of SRAM.</description>
+    <type>sound expansion</type>
+  </info>
+
+  <devices>
+    <primary slot="any">
+      <secondary slot="any">
+        <FMPAC id="C-BIOS MSX-MUSIC cartridge">
+          <mem base="0x4000" size="0x4000"/>
+          <io base="0x7C" num="2" type="O"/>
+          <rom>
+            <sha1>d3d12d63dfd548a1667304b7b2c6e2ab2c8af5a5</sha1>
+            <filename>cbios_music_cart_64k.rom</filename>
+          </rom>
+          <sound>
+            <volume>13000</volume>
+          </sound>
+          <sramname>cbios_music.pac</sramname>
+        </FMPAC>
+      </secondary>
+    </primary>
+  </devices>
+
+</msxconfig>

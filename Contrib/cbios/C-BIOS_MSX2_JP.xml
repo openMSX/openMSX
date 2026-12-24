@@ -21,7 +21,7 @@
       <ROM id="C-BIOS Main ROM JP">
         <mem base="0x0000" size="0x8000"/>
         <rom>
-          <sha1>42bbac7c8677951e67c4392a62475c233dd58e73</sha1>
+          <sha1>0463cac9dcda7dc86c54206a1d5a3fe50e9d92e8</sha1>
           <filename>cbios_main_msx2_jp.rom</filename>
         </rom>
       </ROM>
@@ -29,7 +29,7 @@
       <ROM id="C-BIOS Logo ROM">
         <mem base="0x8000" size="0x4000"/>
         <rom>
-          <sha1>57082b9ed3093be8b4bc436464781b393216002e</sha1>
+          <sha1>809679e411327fcf68cd347251a23189465d2dc2</sha1>
           <filename>cbios_logo_msx2.rom</filename>
         </rom>
       </ROM>
@@ -45,8 +45,8 @@
         <ROM id="C-BIOS Sub ROM">
           <mem base="0x0000" size="0x4000"/>
           <rom>
-            <sha1>4f9191f7464e4ed98d9baaf7bb3bdf6d13bda23e</sha1>
-            <filename>cbios_sub.rom</filename>
+            <sha1>797a7309b09efc228c9411b4d56bb205bb127782</sha1>
+            <filename>cbios_sub_msx2.rom</filename>
           </rom>
         </ROM>
       </secondary>
@@ -97,6 +97,16 @@
     <PrinterPort id="Printer Port">
       <io base="0x90" num="2"/>
     </PrinterPort>
+
+    <Kanji id="Kanji ROM">
+      <rom>
+        <sha1>849fbd8d938e39f8149a0ca54db0c13d8717a282</sha1>
+        <filename>cbios_kanji.rom</filename>
+        <window base="0x0" size="0x20000"/>
+      </rom>
+      <io base="0xD8" num="2" type="O"/>
+      <io base="0xD9" num="1" type="I"/>
+    </Kanji>
 
   </devices>
 

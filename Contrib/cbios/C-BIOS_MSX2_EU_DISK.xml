@@ -21,7 +21,7 @@
       <ROM id="C-BIOS Main ROM">
         <mem base="0x0000" size="0x8000"/>
         <rom>
-          <sha1>5aae39f3b60850e79e5ddb936c9516f329c053fc</sha1>
+          <sha1>62f4096f69ea4a5873c6c04acb2c54e80340d9f9</sha1>
           <filename>cbios_main_msx2_eu.rom</filename>
         </rom>
       </ROM>
@@ -29,7 +29,7 @@
       <ROM id="C-BIOS Logo ROM">
         <mem base="0x8000" size="0x4000"/>
         <rom>
-          <sha1>57082b9ed3093be8b4bc436464781b393216002e</sha1>
+          <sha1>809679e411327fcf68cd347251a23189465d2dc2</sha1>
           <filename>cbios_logo_msx2.rom</filename>
         </rom>
       </ROM>
@@ -45,8 +45,8 @@
         <ROM id="C-BIOS Sub ROM">
           <mem base="0x0000" size="0x4000"/>
           <rom>
-            <sha1>4f9191f7464e4ed98d9baaf7bb3bdf6d13bda23e</sha1>
-            <filename>cbios_sub.rom</filename>
+            <sha1>797a7309b09efc228c9411b4d56bb205bb127782</sha1>
+            <filename>cbios_sub_msx2.rom</filename>
           </rom>
         </ROM>
       </secondary>
@@ -57,7 +57,7 @@
           <connectionstyle>National</connectionstyle>
           <drives>1</drives>
           <rom>
-            <sha1>5411945c63aa253782ec2e690bdc698a396034cb</sha1>
+            <sha1>6ad0146c1db1d0c7ce8e1963ea0ba77681c30177</sha1>
             <filename>cbios_disk.rom</filename>
           </rom>
         </WD2793>

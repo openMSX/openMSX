@@ -1,0 +1,195 @@
+<?xml version="1.0" ?>
+<!DOCTYPE msxconfig SYSTEM 'msxconfig2.dtd'>
+<msxconfig>
+
+  <info>
+    <manufacturer>C-BIOS</manufacturer>
+    <code>MSX turbo R JP</code>
+    <release_year>2026</release_year>
+    <description>An MSX turbo R machine with a disk drive, using C-BIOS, with MSX-MUSIC, MSX-MIDI, a Japanese keyboard layout and 60Hz interrupt frequency.</description>
+    <type>MSXturboR</type>
+    <region>jp</region>
+  </info>
+
+  <RenShaTurbo>
+    <min_ints>47</min_ints>
+    <max_ints>221</max_ints>
+  </RenShaTurbo>
+
+  <PanasonicRom id="C-BIOS turbo R ROM">
+    <rom>
+      <sha1>8fa439fec4cdff9132a68b15e9e753ff7c94438e</sha1>
+      <filename>cbios_msxtr_jp.rom</filename>
+    </rom>
+  </PanasonicRom>
+
+  <MapperReadBackBits>largest</MapperReadBackBits>
+
+  <devices>
+
+    <primary slot="0">
+
+      <secondary slot="0">
+        <ROM id="C-BIOS Main ROM JP">
+          <mem base="0x0000" size="0x8000"/>
+          <mappertype>DRAM</mappertype>
+          <rom>
+            <firstblock>40</firstblock>
+            <lastblock>43</lastblock>
+          </rom>
+        </ROM>
+
+        <ROM id="C-BIOS Logo ROM">
+          <mem base="0x8000" size="0x4000"/>
+          <rom>
+            <sha1>d3f3c6d7ba9a2439811cd543bb36ce6614e93a5a</sha1>
+            <filename>cbios_logo_msx2+.rom</filename>
+          </rom>
+        </ROM>
+      </secondary>
+
+      <secondary slot="1"/>
+
+      <secondary slot="2">
+        <MSX-MUSIC id="C-BIOS MSX-MUSIC">
+          <mem base="0x4000" size="0x4000"/>
+          <io base="0x7C" num="2" type="O"/>
+          <rom>
+            <sha1>0e49dc031b79538673d884d3d66009058dfc1711</sha1>
+            <filename>cbios_music_msxtr.rom</filename>
+          </rom>
+          <sound>
+            <volume>9000</volume>
+          </sound>
+        </MSX-MUSIC>
+      </secondary>
+
+      <secondary slot="3"/>
+
+    </primary>
+
+    <primary external="true" slot="1"/>
+
+    <primary external="true" slot="2"/>
+
+    <primary slot="3">
+
+      <secondary slot="0">
+        <PanasonicRAM id="Main RAM">
+          <mem base="0x0000" size="0x10000"/>
+          <size>512</size>
+        </PanasonicRAM>
+      </secondary>
+
+      <secondary slot="1">
+        <ROM id="C-BIOS Sub ROM">
+          <mem base="0x0000" size="0x4000"/>
+          <mappertype>DRAM</mappertype>
+          <rom>
+            <firstblock>56</firstblock>
+            <lastblock>57</lastblock>
+          </rom>
+        </ROM>
+      </secondary>
+
+      <secondary slot="2">
+        <WD2793 id="C-BIOS Disk">
+          <mem base="0x4000" size="0x8000"/>
+          <connectionstyle>National</connectionstyle>
+          <drives>1</drives>
+          <rom>
+            <sha1>6ad0146c1db1d0c7ce8e1963ea0ba77681c30177</sha1>
+            <filename>cbios_disk.rom</filename>
+          </rom>
+        </WD2793>
+      </secondary>
+
+      <secondary slot="3"/>
+
+    </primary>
+
+    <PPI id="ppi">
+      <io base="0xA8" num="4"/>
+      <sound>
+        <volume>16000</volume>
+      </sound>
+      <key_ghosting>false</key_ghosting>
+      <keyboard_type>jp_jis</keyboard_type>
+      <has_keypad>true</has_keypad>
+      <code_kana_locks>true</code_kana_locks>
+      <graph_locks>false</graph_locks>
+    </PPI>
+
+    <VDP id="VDP">
+      <io base="0x98" num="4" type="O"/>
+      <io base="0x98" num="2" type="I"/>
+      <version>V9958</version>
+      <vram>128</vram>
+    </VDP>
+
+    <PSG id="PSG">
+      <type>YM2149</type>
+      <keyboardlayout>JIS</keyboardlayout>
+      <io base="0xA0" num="4" type="IO"/>
+      <sound>
+        <volume>21000</volume>
+      </sound>
+    </PSG>
+
+    <RTC id="Real time clock">
+      <io base="0xB4" num="2" type="O"/>
+      <io base="0xB5" num="1" type="I"/>
+      <sramname>cbios-msxtr_jp.cmos</sramname>
+    </RTC>
+
+    <PrinterPort id="Printer Port">
+      <io base="0x90" num="2"/>
+    </PrinterPort>
+
+    <ResetStatusRegister id="Reset Status register">
+      <io base="0xF4" num="1"/>
+      <inverted>false</inverted>
+    </ResetStatusRegister>
+
+    <Kanji id="Kanji ROM">
+      <rom>
+        <sha1>849fbd8d938e39f8149a0ca54db0c13d8717a282</sha1>
+        <filename>cbios_kanji.rom</filename>
+      </rom>
+      <io base="0xD8" num="2" type="O"/>
+      <io base="0xD9" num="1" type="I"/>
+      <io base="0xDA" num="2" type="O"/>
+      <io base="0xDB" num="1" type="I"/>
+      <level_2_via>write</level_2_via>
+    </Kanji>
+
+    <S1990 id="S1990">
+      <io base="0xE4" num="2"/>
+    </S1990>
+
+    <T9769 id="T9769">
+      <subtype>C</subtype>
+    </T9769>
+
+    <E6Timer id="Turbo-R timer">
+      <io base="0xE6" num="2"/>
+    </E6Timer>
+
+    <TurboRPause id="TurboRPause">
+      <io base="0xA7" num="1"/>
+    </TurboRPause>
+
+    <TurboRPCM id="PCM">
+      <io base="0xA4" num="2"/>
+      <sound>
+        <volume>21000</volume>
+      </sound>
+    </TurboRPCM>
+
+    <MSX-MIDI id="MSX-Midi">
+      <io base="0xE8" num="8"/>
+    </MSX-MIDI>
+
+  </devices>
+
+</msxconfig>
