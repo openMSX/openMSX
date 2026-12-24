@@ -10,6 +10,7 @@
 #include "Keyboard.hh"
 #include "KeyboardInfo.hh"
 #include "MSXMotherBoard.hh"
+#include "MsxKeyName.hh"
 #include "UnicodeKeymap.hh"
 
 #include "strCat.hh"
@@ -38,6 +39,7 @@ struct Key {
 	gl::vec2 size;
 	KeyMatrixPosition matrixPos;
 	bool onKeypad = false; // (on MSX and SVI the keys in rows 9 and 10 are on the keypad too)
+	std::optional<MsxKeyName> msxKeyName = {}; // if set: only shown when the MSX has this key here
 };
 
 }
@@ -136,6 +138,11 @@ static constexpr std::array msxKeys = {
 	Key{",",      {672,108}, {36,32}, KeyMatrixPosition{0xA6}},
 	Key{".",      {712,108}, {36,32}, KeyMatrixPosition{0xA7}},
 	Key{"+",      {752,108}, {36,32}, KeyMatrixPosition{0x91}},
+
+	// the video keys of some MSX computers without keypad (e.g. Pioneer PX-7)
+	Key{"Computer",    {632,  0}, { 76,32}, KeyMatrixPosition{0x92}, false, MsxKeyName::COMPUTER},
+	Key{"Video",       {712,  0}, { 76,32}, KeyMatrixPosition{0x91}, false, MsxKeyName::VIDEO},
+	Key{"Superimpose", {632, 36}, {156,32}, KeyMatrixPosition{0x90}, false, MsxKeyName::SUPER_IMPOSE},
 
 	Key{"←",      {652,144}, {36,68}, KeyMatrixPosition{0x84}},
 	Key{"↑",      {692,144}, {36,32}, KeyMatrixPosition{0x85}},
@@ -477,6 +484,9 @@ void ImGuiKeyboard::paint(MSXMotherBoard* motherBoard)
 	// these rows for other keys)
 	bool keypadRows = keyboard->getMatrix() != Keyboard::Matrix::SEGA;
 	auto shown = [&](const Key& key) {
+		if (key.msxKeyName) {
+			return keyboard->getKeyboardInfo().getMsxKeyPosition(*key.msxKeyName) == key.matrixPos;
+		}
 		bool onKeypad = key.onKeypad || (keypadRows && key.matrixPos.getRow() >= 9);
 		return !onKeypad || keyboard->hasKeypad();
 	};
