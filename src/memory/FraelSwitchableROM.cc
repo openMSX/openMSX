@@ -21,8 +21,8 @@ namespace openmsx {
 
 FraelSwitchableROM::FraelSwitchableROM(DeviceConfig& config)
 	: MSXDevice(config)
-	, basicBiosRom(getName() + " BASIC/BIOS", "rom", config, "basicbios")
-	, firmwareRom (getName() + " firmware"  , "rom", config, "firmware" )
+	, basicBiosRom(getName() + " BASIC/BIOS", "rom", config, "basicbios", Rom::SizeCheck().is(0x8000))
+	, firmwareRom (getName() + " firmware"  , "rom", config, "firmware" , Rom::SizeCheck().oneOf(0x2000, 0x8000))
 {
 	reset(EmuTime::dummy());
 }

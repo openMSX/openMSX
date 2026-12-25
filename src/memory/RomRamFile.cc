@@ -36,6 +36,7 @@ RomRamFile::RomRamFile(const DeviceConfig& config, Rom&& rom_)
 	: MSXRom(config, std::move(rom_))
 	, cpu(getCPU())
 {
+	rom.check(Rom::SizeCheck().is(0x4000)); // only the first half is used
 	sram = std::make_unique<SRAM>(getName() + " SRAM", 0x4000, config);
 	reset(EmuTime::dummy());
 }

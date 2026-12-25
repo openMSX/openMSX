@@ -8,7 +8,7 @@ namespace openmsx {
 
 GoudaSCSI::GoudaSCSI(DeviceConfig& config)
 	: MSXDevice(config)
-	, rom(getName() + " ROM", "rom", config)
+	, rom(getName() + " ROM", "rom", config, Rom::SizeCheck().is(0x4000))
 	, wd33c93(config)
 {
 	reset(EmuTime::dummy());
