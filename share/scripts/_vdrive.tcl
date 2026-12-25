@@ -84,10 +84,10 @@ proc vdrive {{diskdrive "diska"} {step 1}} {
 	set base [string range $base 0 $i-1]
 
 	# Calculate range (number of digits)
-	# Trim leading zeros (avoid interpreting the value as octal)
+	# Parse as decimal (leading zeros must not make it octal)
 	set digits [string length $num]
 	set range [expr {int(pow(10, $digits))}]
-	set num [string trimleft $num 0]
+	scan $num %lld num
 	set fmt "%s%0${digits}d%s"
 
 	# Increase (decrease) number until new file is found.
