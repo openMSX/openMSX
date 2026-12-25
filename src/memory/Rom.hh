@@ -2,13 +2,17 @@
 #define ROM_HH
 
 #include "MappedFile.hh"
+#include "MSXException.hh"
 
 #include "MemBuffer.hh"
 #include "sha1.hh"
 #include "static_string_view.hh"
 
+#include <algorithm>
 #include <cassert>
+#include <concepts>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
@@ -21,14 +25,52 @@ class MSXMotherBoard;
 class XMLElement;
 class DeviceConfig;
 class FileContext;
+class Rom;
 class RomDebuggable;
 class TclObject;
+
+class RequiredSize
+{
+public:
+	using Check = std::function<void(Rom&)>;
+
+	RequiredSize() = default;
+
+	explicit RequiredSize(Check validator)
+	        : check(std::move(validator))
+	{
+	}
+
+	// RequiredSize(0x4000) or RequiredSize(0x4000, 0x8000)
+	template<std::integral... Sizes>
+		requires(sizeof...(Sizes) >= 1)
+	RequiredSize(Sizes... sizes);
+
+	// RequiredSize::NonZeroMultipleOf(0x2000)
+	static RequiredSize NonZeroMultipleOf(size_t multiple);
+
+	void operator()(Rom& rom) const
+	{
+		if (check) check(rom);
+	}
+
+private:
+	static std::string formatHexArray(std::span<const size_t> values);
+
+	Check check;
+};
 
 class Rom final
 {
 public:
-	Rom(std::string name, static_string_view description,
-	    DeviceConfig& config, std::string_view id = {});
+	Rom(std::string name_, static_string_view description_,
+	    DeviceConfig& config, RequiredSize check)
+		: Rom(name_, description_, config, {}, check) {}
+	Rom(std::string name_, static_string_view description_,
+	    DeviceConfig& config, std::string_view id = {})
+		: Rom(name_, description_, config, id, RequiredSize{}) {}
+	Rom(std::string name_, static_string_view description_,
+	    DeviceConfig& config, std::string_view id, RequiredSize check);
 	Rom(Rom&& other) noexcept;
 	~Rom();
 
@@ -76,6 +118,35 @@ private:
 	//   needs the Rom::name member.
 	std::unique_ptr<RomDebuggable> romDebuggable; // can be nullptr
 };
+
+template<std::integral... Sizes>
+	requires(sizeof...(Sizes) >= 1)
+RequiredSize::RequiredSize(Sizes... sizes)
+{
+	constexpr std::size_t N = sizeof...(Sizes);
+	const std::array<std::size_t, N> expected{static_cast<size_t>(sizes)...};
+	assert(std::ranges::is_sorted(expected));
+
+	if constexpr (N == 1) {
+		check = [expected](Rom& rom) {
+			const size_t actual = rom.size();
+			if (actual != expected[0]) {
+				throw MSXException("Invalid ROM size for ", rom.getName(),
+							": got 0x", hex_string(actual),
+							", expected 0x", hex_string(expected[0]));
+			}
+		};
+	} else {
+		check = [expected](Rom& rom) {
+			const size_t actual = rom.size();
+			if (!std::ranges::contains(expected, actual)) {
+				throw MSXException("Invalid ROM size for ", rom.getName(),
+							": got 0x", hex_string(actual),
+							", expected one of [", formatHexArray(expected), ']');
+			}
+		};
+	}
+}
 
 } // namespace openmsx
 

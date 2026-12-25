@@ -23,10 +23,7 @@ RomNamco::RomNamco(const DeviceConfig& config, Rom&& rom_)
 	// 32kB image with each 8kB block doubled ([b0,b0,b1,b1]). Those (more
 	// common) overdumps already load correctly as the plain 'Mirrored'
 	// type; this mapper exists for the trimmed 16kB originals.
-	if (rom.size() != 0x4000) {
-		throw MSXException(rom.getName(),
-			": Namco ROM must be exactly 16kB.");
-	}
+	RequiredSize(0x4000)(rom);
 	setUnmapped(0);
 	setUnmapped(1);
 	setRom(2, 0);

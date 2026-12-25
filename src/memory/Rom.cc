@@ -31,6 +31,29 @@
 
 namespace openmsx {
 
+// RequiredSize::NonZeroMultipleOf(0x2000)
+RequiredSize RequiredSize::NonZeroMultipleOf(size_t multiple)
+{
+	return RequiredSize([multiple](Rom& rom) {
+		assert(multiple != 0);
+		const size_t actual = rom.size();
+		if (actual == 0 || (actual % multiple) != 0) {
+			throw MSXException("Invalid ROM size for ", rom.getName(),
+						": got 0x", hex_string(actual),
+						", expected non-zero multiple of 0x", hex_string(multiple));
+		}
+	});
+}
+
+std::string RequiredSize::formatHexArray(std::span<const size_t> values)
+{
+	std::string out;
+	for (size_t i = 0; i < values.size(); ++i) {
+		strAppend(out, strCat_if(i > 0, ", "), "0x", hex_string(values[i]));
+	}
+	return out;
+}
+
 class RomDebuggable final : public Debuggable
 {
 public:
@@ -54,7 +77,7 @@ private:
 
 
 Rom::Rom(std::string name_, static_string_view description_,
-         DeviceConfig& config, std::string_view id /*= {}*/)
+         DeviceConfig& config, std::string_view id, RequiredSize check)
 	: name(std::move(name_)), description(description_)
 {
 	// Try all <rom> tags with matching "id" attribute.
@@ -63,6 +86,7 @@ Rom::Rom(std::string name_, static_string_view description_,
 		if (c->getAttributeValue("id", {}) == id) {
 			try {
 				init(config.getMotherBoard(), *c, config.getFileContext());
+				check(*this);
 				return;
 			} catch (MSXException& e) {
 				// remember error message, and try next
