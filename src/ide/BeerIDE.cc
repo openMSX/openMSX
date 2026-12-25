@@ -13,7 +13,7 @@ namespace openmsx {
 BeerIDE::BeerIDE(DeviceConfig& config)
 	: MSXDevice(config)
 	, i8255(*this, getCurrentTime(), config.getGlobalSettings().getInvalidPpiModeSetting())
-	, rom(getName() + " ROM", "rom", config)
+	, rom(getName() + " ROM", "rom", config, RequiredSize(0x4000, 0x8000))
 {
 	device = IDEDeviceFactory::create(
 		DeviceConfig(config, config.findChild("idedevice")));
