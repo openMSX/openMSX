@@ -54,6 +54,9 @@ public:
 	// RequiredSize::PowerOfTwo()
 	static RequiredSize PowerOfTwo();
 
+	// RequiredSize::AtLeast(0x4000)
+	static RequiredSize AtLeast(size_t minimum);
+
 	void operator()(Rom& rom) const
 	{
 		if (check) check(rom);

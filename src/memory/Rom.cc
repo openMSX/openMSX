@@ -59,6 +59,19 @@ RequiredSize RequiredSize::PowerOfTwo()
 	});
 }
 
+// RequiredSize::AtLeast(0x4000)
+RequiredSize RequiredSize::AtLeast(size_t minimum)
+{
+	return RequiredSize([minimum](Rom& rom) {
+		const size_t actual = rom.size();
+		if (actual < minimum) {
+			throw MSXException("Invalid ROM size for ", rom.getName(),
+						": got 0x", hex_string(actual),
+						", expected at least 0x", hex_string(minimum));
+		}
+	});
+}
+
 std::string RequiredSize::formatHexArray(std::span<const size_t> values)
 {
 	std::string out;

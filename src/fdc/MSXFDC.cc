@@ -22,13 +22,10 @@ MSXFDC::MSXFDC(DeviceConfig& config, const std::string& romId, bool needROM,
                std::function<void(EmuTime)> indexCallback)
 	: MSXDevice(config)
 	, rom(needROM
-		? std::optional<Rom>(std::in_place, getName() + " ROM", "rom", config, romId)
+		? std::optional<Rom>(std::in_place, getName() + " ROM", "rom", config, romId,
+		                     RequiredSize::AtLeast(0x4000))
 		: std::nullopt) // e.g. Spectravideo_SVI-328 doesn't have a disk rom
 {
-	if (needROM && (rom->size() == 0)) {
-		throw MSXException(
-			"Empty ROM not allowed for \"", getName(), "\".");
-	}
 	bool singleSided = config.findChild("singlesided") != nullptr;
 	int numDrives = config.getChildDataAsInt("drives", 1);
 	if ((0 > numDrives) || (numDrives >= 4)) {

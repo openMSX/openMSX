@@ -8,7 +8,7 @@ namespace openmsx {
 static constexpr const char* const PAC_Header = "PAC2 BACKUP DATA";
 
 MSXFmPac::MSXFmPac(DeviceConfig& config)
-	: MSXMusicBase(config)
+	: MSXMusicBase(config, RequiredSize(0x10000))
 	, sram(getName() + " SRAM", 0x1FFE, config, PAC_Header)
 	, romBlockDebug(*this, std::span{&bank, 1}, 0x4000, 0x4000, 14)
 {

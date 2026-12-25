@@ -21,8 +21,8 @@ namespace openmsx {
 
 MSXToshibaTcx200x::MSXToshibaTcx200x(DeviceConfig& config)
 	: MSXDevice(config)
-	, rs232Rom(getName() + " RS232C ROM", "rom", config, "rs232")
-	, wordProcessorRom(getName() + " Word Processor ROM", "rom", config, "wordpro")
+	, rs232Rom(getName() + " RS232C ROM", "rom", config, "rs232", RequiredSize(0x4000))
+	, wordProcessorRom(getName() + " Word Processor ROM", "rom", config, "wordpro", RequiredSize(0x10000))
 	, sram(getName() + " SRAM", 0x800, config)
 	, copyButtonPressed(getCommandController(), "copy_button_pressed",
                 "pressed status of the COPY button", false)

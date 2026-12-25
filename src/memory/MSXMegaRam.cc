@@ -53,7 +53,7 @@ MSXMegaRam::MSXMegaRam(DeviceConfig& config)
 	, numBlocks(getNumBlocks(config)) // number of 8kB blocks
 	, ram(config, getName() + " RAM", "Mega-RAM", numBlocks * 0x2000)
 	, rom(config.findChild("rom")
-	      ? std::make_unique<Rom>(getName() + " ROM", "Mega-RAM DiskROM", config)
+	      ? std::make_unique<Rom>(getName() + " ROM", "Mega-RAM DiskROM", config, RequiredSize(0x8000))
 	      : nullptr)
 	, romBlockDebug(*this, bank, 0x0000, 0x10000, 13, 0, 3)
 	, maskBlocks(narrow<byte>(std::bit_ceil(numBlocks) - 1))

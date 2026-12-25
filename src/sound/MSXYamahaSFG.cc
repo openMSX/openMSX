@@ -15,7 +15,7 @@ static YM2151::Variant parseVariant(const DeviceConfig& config)
 
 MSXYamahaSFG::MSXYamahaSFG(DeviceConfig& config)
 	: MSXDevice(config)
-	, rom(getName() + " ROM", "rom", config)
+	, rom(getName() + " ROM", "rom", config, RequiredSize(0x4000, 0x8000)) // SFG-01, SFG-05
 	, ym2151(getName(), "Yamaha SFG-01/05", config, getCurrentTime(), parseVariant(config))
 	, ym2148(getName(), getMotherBoard())
 {

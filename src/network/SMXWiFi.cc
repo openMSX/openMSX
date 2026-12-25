@@ -25,7 +25,7 @@ static constexpr auto baudRates = std::to_array<unsigned>({
 SMXWiFi::SMXWiFi(DeviceConfig& config)
 	: MSXDevice(config)
 	, RS232Connector(MSXDevice::getPluggingController(), "smxwifi")
-	, rom(MSXDevice::getName() + " ROM", "rom", config)
+	, rom(MSXDevice::getName() + " ROM", "rom", config, RequiredSize(0x4000))
 	, cpu(getCPU())
 	, quickRcvSetting(config.getCommandController(),
 		"smxwifi-emulatedesp32-quickrcv-enabled",

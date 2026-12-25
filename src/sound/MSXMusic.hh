@@ -21,7 +21,8 @@ public:
 	void serialize(Archive& ar, unsigned version);
 
 protected:
-	explicit MSXMusicBase(DeviceConfig& config);
+	explicit MSXMusicBase(DeviceConfig& config,
+	                      RequiredSize romSize = RequiredSize::PowerOfTwo());
 	~MSXMusicBase() override = default;
 
 	void writePort(bool port, byte value, EmuTime time);

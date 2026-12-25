@@ -173,7 +173,7 @@ PanasonicAudioPeriphery::PanasonicAudioPeriphery(
 	// note: name + " RAM"  already taken by sample RAM
 	, ram(config, audio.getName() + " mapped RAM",
 	      "MSX-AUDIO mapped RAM", 0x1000)
-	, rom(audio.getName() + " ROM", "MSX-AUDIO ROM", config)
+	, rom(audio.getName() + " ROM", "MSX-AUDIO ROM", config, RequiredSize(0x20000))
 {
 	reset();
 }

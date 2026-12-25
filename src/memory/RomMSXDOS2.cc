@@ -8,9 +8,15 @@
 
 namespace openmsx {
 
+[[nodiscard]] static byte getRange(Rom& rom)
+{
+	RequiredSize::NonZeroMultipleOf(0x4000)(rom);
+	return rom[0x94];
+}
+
 RomMSXDOS2::RomMSXDOS2(const DeviceConfig& config, Rom&& rom_)
 	: Rom16kBBlocks(config, std::move(rom_))
-	, range(rom[0x94])
+	, range(getRange(rom))
 {
 	if (range != one_of(0x00, 0x60, 0x7f)) {
 		throw MSXException(

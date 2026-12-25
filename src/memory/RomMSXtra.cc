@@ -10,6 +10,7 @@ RomMSXtra::RomMSXtra(const DeviceConfig& config, Rom&& rom_)
 	: MSXRom(config, std::move(rom_))
 	, ram(config, getName() + " RAM", "MSXtra RAM", 0x0800)
 {
+	RequiredSize::AtLeast(0x2000)(rom);
 	for (auto i : xrange(0x800)) {
 		ram[i] = (i & 1) ? 0x5a : 0xa5;
 	}

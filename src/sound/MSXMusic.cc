@@ -3,13 +3,15 @@
 #include "CacheLine.hh"
 #include "serialize.hh"
 
+#include <utility>
+
 namespace openmsx {
 
 // class MSXMusicBase
 
-MSXMusicBase::MSXMusicBase(DeviceConfig& config)
+MSXMusicBase::MSXMusicBase(DeviceConfig& config, RequiredSize romSize)
 	: MSXDevice(config)
-	, rom(getName() + " ROM", "rom", config, RequiredSize::PowerOfTwo())
+	, rom(getName() + " ROM", "rom", config, std::move(romSize))
 	, ym2413(getName(), config)
 {
 	MSXMusicBase::reset(getCurrentTime());

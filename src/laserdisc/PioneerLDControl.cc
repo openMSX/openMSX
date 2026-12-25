@@ -32,7 +32,7 @@ namespace openmsx {
  */
 PioneerLDControl::PioneerLDControl(DeviceConfig& config)
 	: MSXDevice(config)
-	, rom(getName() + " ROM", "rom", config)
+	, rom(getName() + " ROM", "rom", config, RequiredSize(0x2000))
 	, irq(getMotherBoard(), "PioneerLDControl.IRQdisplayoff")
 {
 	if (config.getChildDataAsBool("laserdisc", true)) {

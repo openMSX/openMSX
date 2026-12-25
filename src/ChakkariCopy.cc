@@ -88,7 +88,7 @@ ChakkariCopy::ChakkariCopy(DeviceConfig& config)
 	: MSXDevice(config)
 	, biosRam(config, getName() + " BIOS RAM", "Chakkari Copy BIOS RAM", 0x4000)
 	, workRam(config, getName() + " work RAM", "Chakkari Copy work RAM", 0x0800)
-	, rom(getName() + " ROM", "rom", config)
+	, rom(getName() + " ROM", "rom", config, RequiredSize::AtLeast(0x2000))
 	, pauseButtonPressedSetting(getCommandController(),
 		getName() + " PAUSE button pressed",
 		"controls the PAUSE button state", false, Setting::Save::NO)
