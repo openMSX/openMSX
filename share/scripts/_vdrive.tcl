@@ -103,7 +103,7 @@ proc vdrive {{diskdrive "diska"} {step 1}} {
 		set newfile [format $fmt $base $num $ext]
 		if {[file exists $newfile]} {
 			# New file exists, insert in the disk drive
-			diska $newfile
+			$diskdrive $newfile
 			return "New diskimage: $newfile"
 		}
 	}
