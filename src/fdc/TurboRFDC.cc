@@ -48,14 +48,8 @@ TurboRFDC::TurboRFDC(DeviceConfig& config)
 	, blockMask(narrow_cast<byte>((rom->size() / 0x4000) - 1))
 	, type(parseType(config))
 {
-	auto size = rom->size();
-	if ((size % 0x4000) != 0) {
-		throw MSXException("TurboRFDC rom size must be a multiple of 16kB");
-	}
-	if (size == 0) {
-		throw MSXException("TurboRFDC rom size too small");
-	}
-	if ((size / 0x4000) > 256) {
+	RequiredSize::NonZeroMultipleOf(0x4000)(*rom);
+	if ((rom->size() / 0x4000) > 256) {
 		throw MSXException("TurboRFDC rom size too large");
 	}
 	reset(getCurrentTime());

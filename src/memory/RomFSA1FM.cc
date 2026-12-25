@@ -37,11 +37,9 @@
 #include "SRAM.hh"
 
 #include "CacheLine.hh"
-#include "MSXException.hh"
 #include "MSXMotherBoard.hh"
 #include "serialize.hh"
 
-#include "one_of.hh"
 #include "strCat.hh"
 #include "xrange.hh"
 
@@ -66,11 +64,8 @@ RomFSA1FM1::RomFSA1FM1(const DeviceConfig& config, Rom&& rom_)
 	, fsSram(getSram(config))
 	, firmwareSwitch(config)
 {
-	if (rom.size() != one_of(0x100000u, 0x200000u)) {
-		throw MSXException(
-			"Rom for FSA1FM mapper must be 1MB in size "
-			"(some dumps are 2MB, those can be used as well).");
-	}
+	// The ROM is 1MB, but some dumps are 2MB, those can be used as well.
+	RequiredSize(0x100000, 0x200000)(rom);
 	reset(EmuTime::dummy());
 }
 

@@ -4,7 +4,6 @@
 
 #include "RomDooly.hh"
 #include "CacheLine.hh"
-#include "MSXException.hh"
 #include "serialize.hh"
 
 namespace openmsx {
@@ -13,9 +12,7 @@ RomDooly::RomDooly(const DeviceConfig& config, Rom&& rom_)
 	: MSXRom(config, std::move(rom_))
 	, romBlockDebug(*this, std::span{&conversion, 1}, 0x4000, 0x8000, 15)
 {
-	if (rom.size() != 0x8000) {
-		throw MSXException("Dooly ROM-size must be exactly 32kB");
-	}
+	RequiredSize(0x8000)(rom);
 	reset(EmuTime::dummy());
 }
 

@@ -18,17 +18,11 @@ namespace openmsx {
 
 NowindInterface::NowindInterface(DeviceConfig& config)
 	: MSXDevice(config)
-	, rom(getName() + " ROM", "rom", config)
+	, rom(getName() + " ROM", "rom", config, RequiredSize::NonZeroMultipleOf(0x4000))
 	, flash(rom, AmdFlashChip::AM29F040B, {}, config)
 	, host(drives)
 	, basename("nowindX")
 {
-	if ((rom.size() % 0x4000) != 0) {
-		throw MSXException("NowindInterface ROM size must be a multiple of 16kB");
-	}
-	if (rom.size() == 0) {
-		throw MSXException("NowindInterface ROM size cannot be zero");
-	}
 	if (rom.size() > size_t(256 * 0x4000)) {
 		throw MSXException("NowindInterface ROM size cannot be larger than 4MB");
 	}

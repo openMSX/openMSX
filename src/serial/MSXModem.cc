@@ -1,7 +1,6 @@
 #include "MSXModem.hh"
 
 #include "CacheLine.hh"
-#include "MSXException.hh"
 #include "serialize.hh"
 
 // See also
@@ -16,12 +15,9 @@ namespace openmsx {
 
 MSXModem::MSXModem(DeviceConfig& config)
 	: MSXDevice(config)
-	, rom(getName() + " ROM", "rom", config)
+	, rom(getName() + " ROM", "rom", config, RequiredSize(0x10000))
 	, sram(getName() + " SRAM", 0x2000, config)
 {
-	if (rom.size() != 0x10000) {
-		throw MSXException("ROM must be exactly 64kB in size!");
-	}
 	reset(EmuTime::dummy());
 }
 

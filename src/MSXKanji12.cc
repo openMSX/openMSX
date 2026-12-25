@@ -1,11 +1,9 @@
 #include "MSXKanji12.hh"
 
-#include "MSXException.hh"
 #include "TclObject.hh"
 #include "serialize.hh"
 
 #include "narrow.hh"
-#include "one_of.hh"
 
 namespace openmsx {
 
@@ -14,12 +12,8 @@ static constexpr byte ID = 0xF7;
 MSXKanji12::MSXKanji12(DeviceConfig& config)
 	: MSXDevice(config)
 	, MSXSwitchedDevice(getMotherBoard(), ID)
-	, rom(getName(), "Kanji-12 ROM", config)
+	, rom(getName(), "Kanji-12 ROM", config, RequiredSize(0x20000, 0x40000))
 {
-	if (rom.size() != one_of(0x20000u, 0x40000u)) {
-		throw MSXException("MSXKanji12: wrong kanji ROM, it should be either 128kB or 256kB.");
-	}
-
 	reset(EmuTime::dummy());
 }
 

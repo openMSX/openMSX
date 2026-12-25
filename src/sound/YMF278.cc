@@ -32,7 +32,6 @@
 #include "YMF278.hh"
 
 #include "DeviceConfig.hh"
-#include "MSXException.hh"
 #include "MSXMotherBoard.hh"
 #include "serialize.hh"
 
@@ -826,16 +825,10 @@ YMF278::YMF278(const std::string& name_, size_t ramSize, DeviceConfig& config,
 	, motherBoard(config.getMotherBoard())
 	, debugRegisters(motherBoard, getName())
 	, debugMemory   (motherBoard, getName())
-	, rom(getName() + " ROM", "rom", config)
+	, rom(getName() + " ROM", "rom", config, RequiredSize(0x200000)) // usually called yrw801.rom
 	, ram(config, getName() + " RAM", "YMF278 sample RAM", ramSize)
 	, setupMemPtrs(std::move(setupMemPtrs_))
 {
-	if (rom.size() != 0x200000) { // 2MB
-		throw MSXException(
-			"Wrong ROM for OPL4 (YMF278B). The ROM (usually "
-			"called yrw801.rom) should have a size of exactly 2MB.");
-	}
-
 	memAdr = 0; // avoid UMR
 	std::ranges::fill(regs, 0);
 

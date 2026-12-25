@@ -28,7 +28,6 @@
 #include "SRAM.hh"
 
 #include "CacheLine.hh"
-#include "MSXException.hh"
 #include "serialize.hh"
 
 #include "one_of.hh"
@@ -41,10 +40,7 @@ namespace openmsx {
 RomHalnote::RomHalnote(const DeviceConfig& config, Rom&& rom_)
 	: Rom8kBBlocks(config, std::move(rom_))
 {
-	if (rom.size() != 0x100000) {
-		throw MSXException(
-			"Rom for HALNOTE mapper must be exactly 1MB in size.");
-	}
+	RequiredSize(0x100000)(rom); // 1MB
 	sram = std::make_unique<SRAM>(getName() + " SRAM", 0x4000, config);
 	reset(EmuTime::dummy());
 }

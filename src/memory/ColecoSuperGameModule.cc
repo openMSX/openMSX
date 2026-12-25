@@ -2,7 +2,6 @@
 
 #include "DummyAY8910Periphery.hh"
 #include "MSXCPUInterface.hh"
-#include "MSXException.hh"
 #include "serialize.hh"
 
 namespace openmsx {
@@ -22,15 +21,12 @@ ColecoSuperGameModule::ColecoSuperGameModule(DeviceConfig& config)
 	      getCurrentTime(), AY8910::Type::AY8910)
 	, sgmRam(config, getName() + " RAM", "SGM RAM", SGM_RAM_SIZE)
 	, mainRam(config, "Main RAM", "Main RAM", MAIN_RAM_SIZE)
-	, biosRom(getName(), "BIOS ROM", config)
+	, biosRom(getName(), "BIOS ROM", config, RequiredSize(BIOS_ROM_SIZE))
 {
 	// adjust PSG volume, see details in https://github.com/openMSX/openMSX/issues/1934
 	// note: this is a theoretical value. The actual relative volume should be measured!
 	psg.setSoftwareVolume(21000.0f/9000.0f, getCurrentTime());
 
-	if (biosRom.size() != BIOS_ROM_SIZE) {
-		throw MSXException("ColecoVision BIOS ROM must be exactly 8kB in size.");
-	}
 	auto& cpuInterface = getCPUInterface();
 	for (auto port : {0x50, 0x51, 0x53, 0x7F}) {
 		cpuInterface.register_IO_Out(narrow_cast<byte>(port), this);

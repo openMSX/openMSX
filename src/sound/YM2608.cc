@@ -4,7 +4,6 @@
 
 #include "Clock.hh"
 #include "DeviceConfig.hh"
-#include "MSXException.hh"
 #include "narrow.hh"
 #include "outer.hh"
 #include "serialize.hh"
@@ -1430,13 +1429,8 @@ AdpcmAChannel::OutputPlan AdpcmAChannel::makeOutputPlan(
 
 
 AdpcmAEngine::AdpcmAEngine(DeviceConfig& config, std::string_view name)
-	: rom(strCat(name, " ROM"), "rom", config)
+	: rom(strCat(name, " ROM"), "rom", config, RequiredSize(ROM_SIZE)) // usually called ym2608_adpcm_rom.bin
 {
-	if (rom.size() != ROM_SIZE) {
-		throw MSXException(
-			"Wrong ROM for YM2608 (OPNA). The rhythm ROM (usually "
-			"called ym2608_adpcm_rom.bin) should have a size of exactly 8kB.");
-	}
 }
 
 void AdpcmAEngine::reset()

@@ -1,10 +1,7 @@
 #include "RomColecoMegaCart.hh"
 
 #include "CacheLine.hh"
-#include "MSXException.hh"
 #include "serialize.hh"
-
-#include "one_of.hh"
 
 // information source:
 // https://github.com/openMSX/openMSX/files/2118720/MegaCart.FAQ.V1-2.pdf
@@ -14,12 +11,7 @@ namespace openmsx {
 RomColecoMegaCart::RomColecoMegaCart(const DeviceConfig& config, Rom&& rom_)
 	: Rom16kBBlocks(config, std::move(rom_))
 {
-	if (auto size = rom.size() / 1024;
-	    size != one_of(128u, 256u, 512u, 1024u)) {
-		throw MSXException(
-			"MegaCart only supports ROMs of 128kB, 256kB, 512kB and 1024kB "
-			"size and not of ", size, "kB.");
-	}
+	RequiredSize(0x20000, 0x40000, 0x80000, 0x100000)(rom);
 	reset(EmuTime::dummy());
 }
 

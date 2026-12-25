@@ -51,6 +51,9 @@ public:
 	// RequiredSize::NonZeroMultipleOf(0x2000)
 	static RequiredSize NonZeroMultipleOf(size_t multiple);
 
+	// RequiredSize::PowerOfTwo()
+	static RequiredSize PowerOfTwo();
+
 	void operator()(Rom& rom) const
 	{
 		if (check) check(rom);

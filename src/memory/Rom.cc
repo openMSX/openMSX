@@ -27,6 +27,7 @@
 #include "stl.hh"
 
 #include <algorithm>
+#include <bit>
 #include <memory>
 
 namespace openmsx {
@@ -41,6 +42,19 @@ RequiredSize RequiredSize::NonZeroMultipleOf(size_t multiple)
 			throw MSXException("Invalid ROM size for ", rom.getName(),
 						": got 0x", hex_string(actual),
 						", expected non-zero multiple of 0x", hex_string(multiple));
+		}
+	});
+}
+
+// RequiredSize::PowerOfTwo()
+RequiredSize RequiredSize::PowerOfTwo()
+{
+	return RequiredSize([](Rom& rom) {
+		const size_t actual = rom.size();
+		if (!std::has_single_bit(actual)) {
+			throw MSXException("Invalid ROM size for ", rom.getName(),
+						": got 0x", hex_string(actual),
+						", expected a power of two");
 		}
 	});
 }

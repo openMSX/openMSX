@@ -1,7 +1,5 @@
 #include "RomNamco.hh"
 
-#include "MSXException.hh"
-
 namespace openmsx {
 
 RomNamco::RomNamco(const DeviceConfig& config, Rom&& rom_)

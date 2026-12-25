@@ -4,7 +4,6 @@
 #include "WD2793.hh"
 
 #include "CacheLine.hh"
-#include "MSXException.hh"
 #include "serialize.hh"
 
 // Note: although this implementation seems to work, it has not been checked on
@@ -24,11 +23,8 @@ namespace openmsx {
 
 SpectravideoFDC::SpectravideoFDC(DeviceConfig& config)
 	: WD2793BasedFDC(config, "msxdos")
-	, cpmRom(getName() + " CP/M ROM", "rom", config, "cpm")
+	, cpmRom(getName() + " CP/M ROM", "rom", config, "cpm", RequiredSize(0x1000))
 {
-	if (cpmRom.size() != 0x1000) {
-		throw MSXException("CP/M ROM must be exactly 4kB in size.");
-	}
 	reset(getCurrentTime());
 }
 

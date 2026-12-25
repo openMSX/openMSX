@@ -2,7 +2,6 @@
 
 #include "DeviceConfig.hh"
 #include "MSXCPU.hh"
-#include "MSXException.hh"
 #include "MSXMotherBoard.hh"
 #include "RealTime.hh"
 #include "Timer.hh"
@@ -32,7 +31,7 @@ static constexpr auto TRANSFER_TIME = EmuDuration::usec(20);
 MSXPiDevice::MSXPiDevice(DeviceConfig& config)
 	: MSXDevice(config)
 	, activePort(DEFAULT_SERVER_PORT)
-	, rom(getName() + " ROM", "MSXPi EEPROM", config)
+	, rom(getName() + " ROM", "MSXPi EEPROM", config, RequiredSize(0x4000, 0x8000))
 	, bankSetting(getCommandController(), "msxpirom_bank",
 		"MSXPi bank jumper, as labelled on the PCB: BANK2 (EEPROM A14 = CPU "
 		"A15) puts the lower half (MSX-DOS) at 4000h, BANK1 (EEPROM A14 = CPU "
@@ -49,10 +48,6 @@ MSXPiDevice::MSXPiDevice(DeviceConfig& config)
 {
 	activePort = portSetting.getInt();
 	portSetting.attach(*this);
-	if (rom.size() != 0x4000 && rom.size() != 0x8000) {
-		throw MSXException("MSXPi EEPROM image must be 16KB or 32KB, got ",
-		                   rom.size(), " bytes");
-	}
 	bank = bankSetting.getEnum(); // read before the first access
 	romEnabled = sltslSetting.getEnum() == Sltsl::ON;
 	thread = std::thread(&MSXPiDevice::readLoop, this);
