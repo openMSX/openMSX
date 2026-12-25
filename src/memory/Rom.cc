@@ -78,15 +78,27 @@ private:
 
 Rom::Rom(std::string name_, static_string_view description_,
          DeviceConfig& config, std::string_view id, RequiredSize check)
-	: name(std::move(name_)), description(description_)
+	: description(description_)
 {
 	// Try all <rom> tags with matching "id" attribute.
 	std::string errors;
 	for (auto* c : config.getXML()->getChildren("rom")) {
 		if (c->getAttributeValue("id", {}) == id) {
 			try {
+				// Forget about a previous <rom> that was rejected.
+				name = name_;
+				filename.clear();
+				originalSha1.clear();
+				actualSha1.clear();
+
 				init(config.getMotherBoard(), *c, config.getFileContext());
 				check(*this);
+
+				// Only create the debuggable once all checks succeeded.
+				if (!rom.empty()) {
+					romDebuggable = std::make_unique<RomDebuggable>(
+						config.getMotherBoard().getDebugger(), *this);
+				}
 				return;
 			} catch (MSXException& e) {
 				// remember error message, and try next
@@ -342,11 +354,6 @@ void Rom::init(MSXMotherBoard& motherBoard, XMLElement& config,
 				"the rom (with size ", rom.size(), ").");
 		}
 		rom = rom.subspan(windowBase, windowSize);
-	}
-
-	// Only create the debuggable once all checks succeeded.
-	if (!rom.empty()) {
-		romDebuggable = std::make_unique<RomDebuggable>(debugger, *this);
 	}
 }
 

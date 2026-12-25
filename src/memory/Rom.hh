@@ -9,6 +9,7 @@
 #include "static_string_view.hh"
 
 #include <algorithm>
+#include <array>
 #include <cassert>
 #include <concepts>
 #include <cstdint>
@@ -18,6 +19,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace openmsx {
 
@@ -44,7 +46,7 @@ public:
 	// RequiredSize(0x4000) or RequiredSize(0x4000, 0x8000)
 	template<std::integral... Sizes>
 		requires(sizeof...(Sizes) >= 1)
-	RequiredSize(Sizes... sizes);
+	explicit RequiredSize(Sizes... sizes);
 
 	// RequiredSize::NonZeroMultipleOf(0x2000)
 	static RequiredSize NonZeroMultipleOf(size_t multiple);
@@ -65,10 +67,10 @@ class Rom final
 public:
 	Rom(std::string name_, static_string_view description_,
 	    DeviceConfig& config, RequiredSize check)
-		: Rom(name_, description_, config, {}, check) {}
+		: Rom(std::move(name_), description_, config, {}, std::move(check)) {}
 	Rom(std::string name_, static_string_view description_,
 	    DeviceConfig& config, std::string_view id = {})
-		: Rom(name_, description_, config, id, RequiredSize{}) {}
+		: Rom(std::move(name_), description_, config, id, RequiredSize{}) {}
 	Rom(std::string name_, static_string_view description_,
 	    DeviceConfig& config, std::string_view id, RequiredSize check);
 	Rom(Rom&& other) noexcept;
