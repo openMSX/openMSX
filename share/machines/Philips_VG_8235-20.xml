@@ -106,6 +106,7 @@ http://bilgisayarlarim.com/Philips/VG-8235 (with serial FF00 632042694):
       <secondary slot="3">
         <WD2793 id="Memory Mapped FDC">
           <connectionstyle>Philips</connectionstyle>
+          <ready>always</ready> <!-- READY of the WD2793 tied to +5V (service manual VG 8235/20/22/29/36/39) -->
           <singlesided/>
           <drives>1</drives>
           <rom>

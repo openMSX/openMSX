@@ -99,6 +99,7 @@
       <secondary slot="3">
         <WD2793 id="Memory Mapped FDC">
           <connectionstyle>Philips</connectionstyle>
+          <ready>always</ready> <!-- the internal drive cable has no READY, jumper JP1 ties READY of the FDC active (service manual VG 8235/00/02/19) -->
           <singlesided/>
           <drives>1</drives>
           <!-- Both dumps from Jipe's machines have 0x41 at offset 0x2000, where
