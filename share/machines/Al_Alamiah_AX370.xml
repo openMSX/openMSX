@@ -25,8 +25,7 @@
         <volume>16000</volume>
       </sound>
       <io base="0xA8" num="4"/>
-      <keyboard_type>ar_eu</keyboard_type>
-      <has_keypad>true</has_keypad>
+      <keyboard_type>ar_eu_numpad</keyboard_type>
       <key_ghosting_sgc_protected>true</key_ghosting_sgc_protected> <!-- not sure -->
       <!-- The ar_eu unicodemap describes the Arabic mode (the default:
            BASIC from the start menu), in which CODE is a lock key (with

@@ -30,7 +30,6 @@ with serial FF02 621010083 and FF02 611010683
   <devices>
 
     <PPI id="ppi">
-      <has_keypad>false</has_keypad>
       <sound>
         <volume>16000</volume>
       </sound>

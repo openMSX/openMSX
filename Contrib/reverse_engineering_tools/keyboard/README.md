@@ -2,11 +2,12 @@
 
 These tools find out what each key of an emulated machine types, so that its
 keyboard can be described correctly in openMSX: the `keyboard_type` (which
-unicodemap in `share/unicodemaps`) and the other keyboard settings in its
-machine config. With them, you can:
+keyboard_info file in `share/keyboard_info`, which names the unicodemap and
+the character set) and the other keyboard settings in its machine config.
+With them, you can:
 
 - check which existing unicodemap fits a machine,
-- generate a new unicodemap if none fits,
+- generate a new unicodemap and keyboard_info file if none fits,
 - check that typing on the host keyboard (and the `type` command) gives the
   right characters on the MSX.
 
@@ -54,7 +55,7 @@ scan results.
 The tools use the machine configs and unicodemaps of the source tree they are
 in (`share/` next to `Contrib/`), and make openMSX use them too. Use
 `--share DIR` (before the subcommand) for another complete share directory
-(with `machines/`, `extensions/`, `unicodemaps/` etc.).
+(with `machines/`, `extensions/`, `keyboard_info/` etc.).
 
 All commands are run in this directory, as `python3 kbdtool.py ...` (on
 Windows usually `py kbdtool.py ...`). Each subcommand has `--help`.
@@ -145,8 +146,8 @@ unicodemap; the existing configs have many examples of such comments.
 ### 4. Check the character set visually
 
 The scan gives character codes, and a character set mapping
-(`share/unicodemaps/character_set_mappings/*.TXT`, named in the
-`MSX-Video-Characterset:` line of each unicodemap) tells which Unicode
+(`share/keyboard_info/*.TXT`, named in the `MSX-Video-Characterset:` line
+of the keyboard_info files) tells which Unicode
 character each code is. Comparing codes can't show whether that mapping fits
 the font of the machine, so check it by eye:
 
@@ -168,12 +169,12 @@ Give scans of machines whose fonts are probably similar as `--known`.
 (also when shifted by some pixels: then marked "check"); `NEWSET.html` shows
 all 256 glyphs. Fill in the rest of `NEWSET.TXT` by looking at the glyphs
 (lines starting with `#0x` are still open), and put it in
-`share/unicodemaps/character_set_mappings/`. If the BASIC program of the
+`share/keyboard_info/`. If the BASIC program of the
 special pass couldn't be typed, scan again with `--charset NEWSET.TXT`.
 
 ### 5. If none fits: generate a new unicodemap
 
-    python3 kbdtool.py genmap scans/Brand_Model --base de --region "My region" --out ../../../share/unicodemaps/unicodemap.my
+    python3 kbdtool.py genmap scans/Brand_Model --base de --region "My region" --out ../../../share/keyboard_info/unicodemap.my
 
 `--base` is the unicodemap to take the character set from (or give
 `--charset`). The rules:
@@ -199,9 +200,40 @@ unicodemap then gets what they have in common, and the header lists the keys
 in which they differ. `--header FILE` adds your own text to the header,
 e.g. about the machines and the sources. Review the result. Compare it with
 the closest existing unicodemap (`diff`), and check the comments. Then
-regenerate after any change to the scans, rather than editing by hand. Put
-its name in `keyboard_type` in the machine config, and do step 4 again with
-it.
+regenerate after any change to the scans, rather than editing by hand.
+
+Then generate the keyboard_info file, which names the unicodemap, the
+character set and the keys of the key matrix:
+
+    python3 kbdtool.py geninfo my --base int_numpad --out ../../../share/keyboard_info/keyboard_info.my_numpad
+
+`--base` is the keyboard_info of the closest existing keyboard (with
+`_numpad` if the machine has a numeric keypad): the special keys (rows 6 and
+up on MSX) and the character set come from there (or give `--charset`). The
+names of the character keys come from the unicodemap: the character that the
+key types without modifiers (for a key with a digit on SHIFT: that digit),
+or DEADKEY<n>. A key that types nothing without modifiers keeps the name in
+`--base`; these are listed, and so are characters that have no name yet in
+`NAMES` in `kbdlib/keyinfo.py`: check them. To regenerate an existing file
+(e.g. after changing the unicodemap), give that file as `--base`.
+
+Put the name of the keyboard_info file (here `my_numpad`) in `keyboard_type`
+in the machine config, and do step 4 again with it.
+
+After a change to a keyboard_info file or a unicodemap, check all
+keyboard_info files:
+
+    python3 kbdtool.py checkinfo --scans scans
+
+It checks that the names of the character keys are what `geninfo` makes of
+them, and that no name occurs twice. With `--scans` (a directory with scans,
+of any machines) it also checks the names of the keys that don't type a
+character, against what the BIOS of the scanned machines does at that
+position: e.g. the key that gives code 13 must be RETURN (MSX) or ENTER
+(SVI), a key that types a text must be one of F1-F5 (see `key_codes` and
+`modifier_names` in `kbdlib/matrices.py`). That is a sanity check: when it
+reports something, look at the key cap (e.g. on a photo). It exits with
+status 1 if there are problems.
 
 ### 6. Check typing
 

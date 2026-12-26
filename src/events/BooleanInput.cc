@@ -19,12 +19,15 @@
 
 namespace openmsx {
 
+std::string toString(const BooleanKeyboard& k)
+{
+	return strCat("keyb ", SDLKey::toString(k.getKeyCode()));
+}
+
 std::string toString(const BooleanInput& input)
 {
 	return std::visit(overloaded{
-		[](const BooleanKeyboard& k) {
-			return strCat("keyb ", SDLKey::toString(k.getKeyCode()));
-		},
+		[](const BooleanKeyboard& k) { return toString(k); },
 		[](const BooleanMouseButton& m) {
 			return strCat("mouse button", m.getButton());
 		},
