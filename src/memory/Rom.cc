@@ -305,7 +305,8 @@ void Rom::init(MSXMotherBoard& motherBoard, XMLElement& config,
 	if (const auto* windowElem = config.findChild("window")) {
 		windowBase = windowElem->getAttributeValueAsInt("base", 0);
 		windowSize = windowElem->getAttributeValueAsInt("size", narrow_cast<int>(fullSize));
-		if ((windowBase + windowSize) > fullSize) {
+		// Negative values become huge here, so don't add before comparing.
+		if ((windowBase > fullSize) || (windowSize > (fullSize - windowBase))) {
 			throw MSXException(
 				"The specified window [", windowBase, ',',
 				windowBase + windowSize, ") falls outside "
