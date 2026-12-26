@@ -63,8 +63,8 @@ public:
 		[[nodiscard]] SizeCheck min(size_t size) const;
 		[[nodiscard]] SizeCheck max(size_t size) const;
 
-		void operator()(size_t size, std::string_view name) const {
-			if (check) check(size, name);
+		void operator()(size_t size, std::string_view romName) const {
+			if (check) check(size, romName);
 		}
 
 	private:
