@@ -20,8 +20,9 @@
 // SCC pan: 0x9900-0x9904, channel A-E, while 0x9800-0x9FFF shows the SCC.
 //   Writes there don't reach the SCC; reads and the rest of 0x99xx do.
 //
-// Memory mapped registers, write-only but for 0x7FFF, at 0x7FE0-0x7FFF while
+// Memory mapped registers, write-only unless noted, at 0x7FE0-0x7FFF while
 // 0x6000-0x7FFF shows neither RAM nor the SCC:
+//   0x7FE0/0x7FE1 turboR PCM sample/control, readable
 //   0x7FF0/0x7FF1 SSG address/data
 //   0x7FF2/0x7FF3 OPL2 address/data
 //   0x7FF4/0x7FF5 OPLL address/data
@@ -30,7 +31,8 @@
 //   0x7FFA SCC volume   0x7FFD OPM volume    0x7FFE master volume
 //   0x7FFB/0x7FFC OPM address/data, in between the volumes
 //   0x7FFF I/O Enabler2, readable: bit 0 opens the OPL2 ports, bit 1 the
-//          SSG's, bit 2 the OPM's, bit 7 the MSX-TIMER's
+//          SSG's, bit 2 the OPM's, bit 7 the MSX-TIMER's; bit 4 moves the
+//          OPL2 ports to 0xC2/0xC3
 //
 // I/O ports, all closed after reset like the FM-PAC's:
 //   0x7C/0x7D OPLL address/data (write-only)
@@ -39,9 +41,10 @@
 //   0xB0-0xB3 MSX-TIMER. Its counters and interrupt run on while the ports
 //             are closed: the enable bit only gates the address decoding.
 //   0x40-0x4F System Controller (switched I/O id 0x80), always there
-//   0xC0/0xC1 OPL2 address and status/data
+//   0xC0/0xC1 OPL2 address and status/data, or 0xC2/0xC3
 // and these, write-only and always open, next to the MSX's own devices:
-//   0xA4/0xA5 turboR PCM sample/control
+//   0xA4/0xA5 turboR PCM sample/control. Bit 1 of the control is the mute of
+//             the whole cartridge: all is silent after reset until it is set.
 //   0xAA/0xAB port C and control of the MSX's PPI, for the 1-bit sound on
 //             bit 7 of port C
 
@@ -54,6 +57,7 @@
 #include "serialize.hh"
 
 #include "narrow.hh"
+#include "one_of.hh"
 #include "outer.hh"
 #include "xrange.hh"
 
@@ -128,6 +132,11 @@ static constexpr std::array<float, 7> BLOCK_LEVEL = {
 // is a step of 2^14.
 static constexpr int PCM_FACTOR = 64;
 static constexpr int16_t KEYCLICK_STEP = 1 << 14;
+
+// The cartridge makes a pulse of the 1-bit sound last at least 512 clocks of
+// its 42.95MHz (11.9us). Otherwise its output, which takes a sample every
+// 10.6us, can miss a short one like the key click in R800 mode.
+static constexpr EmuDuration KEYCLICK_MIN = Clock<3579545 * 12>::duration(512);
 
 // The clock of the two SSGs (the default of AY8910).
 static constexpr float SSG_CLOCK = 3579545.0f / 2.0f;
@@ -222,8 +231,7 @@ void Y8960Cartridge::reset(EmuTime time)
 	opmLatch = 0;
 	timer.reset(time);
 	pcm.reset(time);
-	keyclickOn = false;
-	keyclick.writeDAC(0, time);
+	setKeyclick(false, time);
 
 	for (auto reg : xrange(VOLUME, MASTER + 1)) mixer[reg] = 0x80;
 	for (auto reg : xrange(OPLL_PAN, SSG_REGS)) mixer[reg] = 128;
@@ -272,9 +280,9 @@ bool Y8960Cartridge::isMmioVisible() const
 	return !isSccRegion(3);
 }
 
-bool Y8960Cartridge::isIoEnabler2(uint16_t address) const
+bool Y8960Cartridge::isReadableMmio(uint16_t address) const
 {
-	return (address == 0x7FFF) && isMmioVisible();
+	return (address == one_of(0x7FE0, 0x7FE1, 0x7FFF)) && isMmioVisible();
 }
 
 unsigned Y8960Cartridge::getRamAddress(uint16_t address) const
@@ -304,8 +312,8 @@ void Y8960Cartridge::setBank(unsigned region, uint8_t value)
 
 byte Y8960Cartridge::peekMem(uint16_t address, EmuTime time) const
 {
-	if (isIoEnabler2(address)) {
-		return ioEnabler2;
+	if (isReadableMmio(address)) {
+		return peekMmio(address, time);
 	} else if (isSccAddress(address)) {
 		return scc.peekMem(uint8_t(address), time);
 	} else if (isRamRegion(bankRegion(address))) {
@@ -317,8 +325,8 @@ byte Y8960Cartridge::peekMem(uint16_t address, EmuTime time) const
 
 byte Y8960Cartridge::readMem(uint16_t address, EmuTime time)
 {
-	if (isIoEnabler2(address)) {
-		return ioEnabler2;
+	if (isReadableMmio(address)) {
+		return peekMmio(address, time);
 	} else if (isSccAddress(address)) {
 		return scc.readMem(uint8_t(address), time);
 	} else if (isRamRegion(bankRegion(address))) {
@@ -330,7 +338,7 @@ byte Y8960Cartridge::readMem(uint16_t address, EmuTime time)
 
 const byte* Y8960Cartridge::getReadCacheLine(uint16_t address) const
 {
-	if (isIoEnabler2(address | CacheLine::LOW)) {
+	if (isReadableMmio(address | CacheLine::LOW)) {
 		return nullptr;
 	} else if (isSccAddress(address)) {
 		return nullptr;
@@ -398,10 +406,16 @@ byte* Y8960Cartridge::getWriteCacheLine(uint16_t address)
 	}
 }
 
+uint8_t Y8960Cartridge::peekMmio(uint16_t address, EmuTime time) const
+{
+	return (address == 0x7FFF) ? ioEnabler2 : pcm.peekPort(address & 1, time);
+}
+
 void Y8960Cartridge::writeMmio(uint16_t address, byte value, EmuTime time)
 {
 	using enum Block;
 	switch (address) {
+	case 0x7FE0: case 0x7FE1: writePcm(address & 1, value, time); break;
 	case 0x7FF0: case 0x7FF1: writeSsg (address & 1, value, time); break;
 	case 0x7FF2: case 0x7FF3: writeOpl2(address & 1, value, time); break;
 	case 0x7FF4: case 0x7FF5: writeOpll(address & 1, value, time); break;
@@ -434,14 +448,16 @@ void Y8960Cartridge::writeIoEnabler1(uint8_t value)
 
 void Y8960Cartridge::writeIoEnabler2(uint8_t value)
 {
-	value &= 0x87;
+	value &= 0x97;
 	auto changed = value ^ ioEnabler2;
 	auto& cpu = getCPUInterface();
-	if (changed & 0x01) {
+	if (changed & 0x11) {
+		auto opl2Port = [](uint8_t v) -> uint8_t { return (v & 0x10) ? 0xC2 : 0xC0; };
+		if (ioEnabler2 & 0x01) {
+			cpu.unregister_IO_InOut_range(opl2Port(ioEnabler2), 2, this);
+		}
 		if (value & 0x01) {
-			cpu.register_IO_InOut_range(0xC0, 2, this);
-		} else {
-			cpu.unregister_IO_InOut_range(0xC0, 2, this);
+			cpu.register_IO_InOut_range(opl2Port(value), 2, this);
 		}
 	}
 	if (changed & 0x02) {
@@ -473,7 +489,7 @@ byte Y8960Cartridge::readIO(uint16_t port, EmuTime time)
 	switch (port & 0xFF) {
 	case 0x7E: case 0x7F: return readOpm(port & 1);
 	case 0xB0: case 0xB1: case 0xB2: case 0xB3: return timer.readPort(port & 3, time);
-	case 0xC0: case 0xC1: return readOpl2(port & 1, time);
+	case 0xC0: case 0xC1: case 0xC2: case 0xC3: return readOpl2(port & 1, time);
 	default: return 0xFF;
 	}
 }
@@ -483,7 +499,7 @@ byte Y8960Cartridge::peekIO(uint16_t port, EmuTime time) const
 	switch (port & 0xFF) {
 	case 0x7E: case 0x7F: return readOpm(port & 1);
 	case 0xB0: case 0xB1: case 0xB2: case 0xB3: return timer.peekPort(port & 3, time);
-	case 0xC0: case 0xC1: return peekOpl2(port & 1, time);
+	case 0xC0: case 0xC1: case 0xC2: case 0xC3: return peekOpl2(port & 1, time);
 	default: return 0xFF;
 	}
 }
@@ -494,10 +510,10 @@ void Y8960Cartridge::writeIO(uint16_t port, byte value, EmuTime time)
 	case 0x7C: case 0x7D: writeOpll(port & 1, value, time); break;
 	case 0x7E: case 0x7F: writeOpm (port & 1, value, time); break;
 	case 0xA0: case 0xA1: writeSsg (port & 1, value, time); break;
-	case 0xA4: case 0xA5: pcm.writePort(port & 1, value, time); break;
+	case 0xA4: case 0xA5: writePcm (port & 1, value, time); break;
 	case 0xAA: case 0xAB: writePpi (port & 1, value, time); break;
 	case 0xB0: case 0xB1: case 0xB2: case 0xB3: timer.writePort(port & 3, value, time); break;
-	case 0xC0: case 0xC1: writeOpl2(port & 1, value, time); break;
+	case 0xC0: case 0xC1: case 0xC2: case 0xC3: writeOpl2(port & 1, value, time); break;
 	default: break;
 	}
 }
@@ -567,19 +583,35 @@ void Y8960Cartridge::writeOpm(bool port, uint8_t value, EmuTime time)
 	}
 }
 
+void Y8960Cartridge::writePcm(bool port, uint8_t value, EmuTime time)
+{
+	bool wasMuted = pcm.isMuted();
+	pcm.writePort(port, value, time);
+	if (pcm.isMuted() != wasMuted) applyVolumes(time);
+}
+
 // Port 0 is port C of the PPI, port 1 its control register.
 void Y8960Cartridge::writePpi(bool port, uint8_t value, EmuTime time)
 {
 	if (!port) {
-		keyclickOn = value & 0x80;
+		setKeyclick(value & 0x80, time);
 	} else if (value & 0x80) {
-		keyclickOn = false; // a mode set clears the outputs
+		setKeyclick(false, time); // a mode set clears the outputs
 	} else if ((value & 0x0E) == 0x0E) {
-		keyclickOn = value & 0x01; // bit set/reset of bit 7 of port C
-	} else {
-		return;
+		setKeyclick(value & 0x01, time); // bit set/reset of bit 7 of port C
 	}
-	keyclick.writeDAC(keyclickOn ? KEYCLICK_STEP : 0, time);
+}
+
+// The end of a pulse that is too short is written to the DAC ahead of time.
+// When the next pulse starts before that, it's written at that same time, which
+// takes the end back (the DAC adds the difference to the value written last):
+// the two become one.
+void Y8960Cartridge::setKeyclick(bool on, EmuTime time)
+{
+	if (on == keyclickOn) return;
+	keyclickOn = on;
+	keyclick.writeDAC(on ? KEYCLICK_STEP : 0, std::max(time, keyclickEnd));
+	if (on) keyclickEnd = time + KEYCLICK_MIN;
 }
 
 void Y8960Cartridge::writeVolume(Block block, uint8_t value, EmuTime time)
@@ -594,7 +626,7 @@ void Y8960Cartridge::writeMixer(unsigned reg, uint8_t value, EmuTime time)
 	if (reg < MASTER) {
 		applyVolume(Block(reg - VOLUME), time);
 	} else if (reg == MASTER) {
-		for (auto b : xrange(size_t(Block::NUM))) applyVolume(Block(b), time);
+		applyVolumes(time);
 	} else {
 		applyPan(reg, time);
 	}
@@ -605,6 +637,7 @@ void Y8960Cartridge::applyVolume(Block block, EmuTime time)
 	static_assert(BLOCK_LEVEL.size() == size_t(Block::NUM));
 	float gain = BLOCK_LEVEL[size_t(block)] * volumeGain(mixer[MASTER]);
 	if (hasVolumeRegister(block)) gain *= volumeGain(mixer[VOLUME + unsigned(block)]);
+	if (pcm.isMuted()) gain = 0.0f;
 	switch (block) {
 	case Block::SSG:  for (auto& s : ssg) s.setSoftwareVolume(gain, time); break;
 	case Block::OPLL: opll.setSoftwareVolume(gain, time); break;
@@ -615,6 +648,11 @@ void Y8960Cartridge::applyVolume(Block block, EmuTime time)
 	case Block::KEYCLICK: keyclick.setSoftwareVolume(gain, time); break;
 	default: break;
 	}
+}
+
+void Y8960Cartridge::applyVolumes(EmuTime time)
+{
+	for (auto b : xrange(size_t(Block::NUM))) applyVolume(Block(b), time);
 }
 
 void Y8960Cartridge::applyPan(unsigned reg, EmuTime time)
@@ -662,7 +700,7 @@ void Y8960Cartridge::applyPan(unsigned reg, EmuTime time)
 
 void Y8960Cartridge::applyAll(EmuTime time)
 {
-	for (auto b : xrange(size_t(Block::NUM))) applyVolume(Block(b), time);
+	applyVolumes(time);
 	for (auto reg : xrange(OPLL_PAN, unsigned(mixer.size()))) applyPan(reg, time);
 }
 
@@ -740,18 +778,43 @@ Y8960Cartridge::Pcm::Pcm(const DeviceConfig& config, const std::string& name)
 void Y8960Cartridge::Pcm::reset(EmuTime time)
 {
 	clock.reset(time);
-	sample = buffered = 127;
+	sample = buffered = held = 127;
 	control = 0;
+	counter = 0;
 	update(time);
+}
+
+uint8_t Y8960Cartridge::Pcm::peekPort(bool port, EmuTime time) const
+{
+	auto ticks = clock.getTicksTill(time);
+	if (!port) return uint8_t((counter + ticks) & 3);
+
+	auto value = (!(control & 0x01) || (ticks != 0)) ? sample : buffered;
+	return uint8_t(((value <= comparatorInput(value)) ? 0x80 : 0x00) | control);
+}
+
+// The level that the comparator compares with, as the value for which the DAC
+// puts out that level.
+uint8_t Y8960Cartridge::Pcm::comparatorInput(uint8_t dacValue) const
+{
+	if (control & 0x10) return held;
+	return (control & 0x08) ? 127 : dacValue; // the input is silent, see level()
 }
 
 void Y8960Cartridge::Pcm::writePort(bool port, uint8_t value, EmuTime time)
 {
 	sync(time);
 	if (port) {
+		if (value & 0x10) {
+			held = comparatorInput((control & 0x01) ? buffered : sample);
+		}
 		control = value & 0x1F;
 	} else {
 		sample = value;
+		// Start the count again, as the BIOS of the turbo R expects when
+		// it plays. When it records, with bit 3 set, it expects the count
+		// to run on.
+		if (!(control & 0x08)) counter = 0;
 	}
 	update(time);
 }
@@ -761,8 +824,9 @@ void Y8960Cartridge::Pcm::writePort(bool port, uint8_t value, EmuTime time)
 // still the same as at the last sync.
 void Y8960Cartridge::Pcm::sync(EmuTime time)
 {
-	if (clock.getTicksTill(time) != 0) {
+	if (auto ticks = clock.getTicksTill(time)) {
 		buffered = sample;
+		counter = uint8_t((counter + ticks) & 3);
 		clock.advance(time);
 	}
 }
@@ -776,7 +840,7 @@ void Y8960Cartridge::Pcm::update(EmuTime time)
 	if (aheadTime > time) dac.writeDAC(aheadFrom, aheadTime);
 	aheadTime = EmuTime::zero();
 
-	auto now = level((control & 0x01) ? sample : buffered);
+	auto now = level((control & 0x01) ? buffered : sample);
 	auto next = level(sample);
 	dac.writeDAC(now, time);
 	if (next != now) {
@@ -789,9 +853,7 @@ void Y8960Cartridge::Pcm::update(EmuTime time)
 int16_t Y8960Cartridge::Pcm::level(uint8_t value) const
 {
 	if (!(control & 0x02)) return 0; // muted
-	// The cartridge leaves the input unconnected and means it to be silent.
-	// Its hardware puts out 127 for it, a DC level, which isn't emulated.
-	if (control & 0x08) return 0;
+	if (control & 0x08) return 0; // the cartridge leaves the input unconnected
 	return narrow<int16_t>((127 - int(value)) * PCM_FACTOR);
 }
 
@@ -802,12 +864,16 @@ void Y8960Cartridge::Pcm::restoreDac(EmuTime time)
 }
 
 template<typename Archive>
-void Y8960Cartridge::Pcm::serialize(Archive& ar, unsigned /*version*/)
+void Y8960Cartridge::Pcm::serialize(Archive& ar, unsigned version)
 {
 	ar.serialize("clock",    clock,
 	             "sample",   sample,
 	             "buffered", buffered,
 	             "control",  control);
+	if (ar.versionAtLeast(version, 2)) {
+		ar.serialize("held",    held,
+		             "counter", counter);
+	}
 }
 
 
