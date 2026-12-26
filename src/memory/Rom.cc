@@ -27,9 +27,65 @@
 #include "stl.hh"
 
 #include <algorithm>
+#include <bit>
 #include <memory>
 
 namespace openmsx {
+
+Rom::SizeCheck Rom::SizeCheck::is(size_t size) const
+{
+	return then(size,
+		[](size_t actual, size_t s) { return actual == s; },
+		[](size_t s) { return strCat("0x", hex_string(s)); });
+}
+
+Rom::SizeCheck Rom::SizeCheck::multipleOf(size_t size) const
+{
+	assert(size != 0);
+	return then(size,
+		[](size_t actual, size_t s) { return (actual != 0) && ((actual % s) == 0); },
+		[](size_t s) { return strCat("a non-zero multiple of 0x", hex_string(s)); });
+}
+
+Rom::SizeCheck Rom::SizeCheck::powerOfTwo() const
+{
+	return then(0, // dummy
+		[](size_t actual, int) { return std::has_single_bit(actual); },
+		[](int) { return std::string("a power of two"); });
+}
+
+Rom::SizeCheck Rom::SizeCheck::min(size_t size) const
+{
+	return then(size,
+		[](size_t actual, size_t s) { return actual >= s; },
+		[](size_t s) { return strCat("at least 0x", hex_string(s)); });
+}
+
+Rom::SizeCheck Rom::SizeCheck::max(size_t size) const
+{
+	return then(size,
+		[](size_t actual, size_t s) { return actual <= s; },
+		[](size_t s) { return strCat("at most 0x", hex_string(s)); });
+}
+
+void Rom::SizeCheck::throwError(
+	size_t size, std::string_view name, std::string_view expected)
+{
+	throw MSXException("Invalid ROM size for ", name,
+	                   ": got 0x", hex_string(size),
+	                   ", expected ", expected);
+}
+
+std::string Rom::SizeCheck::formatList(std::span<const size_t> sizes)
+{
+	std::string result = "one of [";
+	for (bool first = true; auto s : sizes) {
+		strAppend(result, strCat_if(!first, ", "), "0x", hex_string(s));
+		first = false;
+	}
+	result += ']';
+	return result;
+}
 
 class RomDebuggable final : public Debuggable
 {
@@ -54,7 +110,8 @@ private:
 
 
 Rom::Rom(std::string name_, static_string_view description_,
-         DeviceConfig& config, std::string_view id /*= {}*/)
+         DeviceConfig& config, std::string_view id /*= {}*/,
+         SizeCheck sizeCheck /*= {}*/)
 	: name(std::move(name_)), description(description_)
 {
 	// Try all <rom> tags with matching "id" attribute.
@@ -62,7 +119,7 @@ Rom::Rom(std::string name_, static_string_view description_,
 	for (auto* c : config.getXML()->getChildren("rom")) {
 		if (c->getAttributeValue("id", {}) == id) {
 			try {
-				init(config.getMotherBoard(), *c, config.getFileContext());
+				init(config.getMotherBoard(), *c, config.getFileContext(), sizeCheck);
 				return;
 			} catch (MSXException& e) {
 				// remember error message, and try next
@@ -85,8 +142,20 @@ Rom::Rom(std::string name_, static_string_view description_,
 }
 
 void Rom::init(MSXMotherBoard& motherBoard, XMLElement& config,
-               const FileContext& context)
+               const FileContext& context, const SizeCheck& sizeCheck)
 {
+	// This function can fail (throw), and then the constructor retries
+	// with the next <rom> tag. Therefore it has two phases:
+	//  1) Locate the ROM image and calculate its final size. This phase
+	//     can fail. It keeps its results in local variables (the members
+	//     'rom', 'mmap' and 'extendedRom' are the exception, but those are
+	//     always overwritten by a next attempt).
+	//  2) After the size check passed, nothing can fail anymore. Only now
+	//     store the results in the member variables, in the XML config
+	//     and register the debuggable.
+	std::string fname;
+	Sha1Sum fileSha1; // only filled in when already known
+
 	// (Only) if the content of this ROM depends on state that is not part
 	// of a savestate, we want to compare the sha1sum of the ROM from the
 	// time the savestate was created with the one from the loaded
@@ -122,9 +191,8 @@ void Rom::init(MSXMotherBoard& motherBoard, XMLElement& config,
 		// first try already resolved filename ..
 		if (resolvedFilenameElem) {
 			try {
-				auto fname = resolvedFilenameElem->getData();
+				fname = resolvedFilenameElem->getData();
 				file = File(fname);
-				filename = fname;
 			} catch (FileException&) {
 				// ignore
 			}
@@ -134,21 +202,21 @@ void Rom::init(MSXMotherBoard& motherBoard, XMLElement& config,
 			? FileType::ROM : FileType::SYSTEM_ROM;
 		if (!file.is_open() && resolvedSha1Elem) {
 			Sha1Sum sha1(resolvedSha1Elem->getData());
-			auto [f, fname] = filePool.getFile(fileType, sha1);
+			auto [f, n] = filePool.getFile(fileType, sha1);
 			file = std::move(f);
 			if (file.is_open()) {
 				// avoid recalculating same sha1 later
-				originalSha1 = sha1;
-				filename = std::move(fname);
+				fileSha1 = sha1;
+				fname = std::move(n);
 			}
 		}
 		// .. and then try filename as originally given by user ..
 		if (!file.is_open()) {
 			for (const auto& f : filenames) {
 				try {
-					auto fname = context.resolve(f->getData());
-					file = File(fname);
-					filename = std::move(fname);
+					auto n = context.resolve(f->getData());
+					file = File(n);
+					fname = std::move(n);
 					break;
 				} catch (FileException&) {
 					// ignore
@@ -160,12 +228,12 @@ void Rom::init(MSXMotherBoard& motherBoard, XMLElement& config,
 		if (!file.is_open()) {
 			for (const auto& s : sums) {
 				Sha1Sum sha1(s->getData());
-				auto [f, fname] = filePool.getFile(fileType, sha1);
+				auto [f, n] = filePool.getFile(fileType, sha1);
 				file = std::move(f);
 				if (file.is_open()) {
 					// avoid recalculating same sha1 later
-					originalSha1 = sha1;
-					filename = std::move(fname);
+					fileSha1 = sha1;
+					fname = std::move(n);
 					break;
 				}
 			}
@@ -196,21 +264,7 @@ void Rom::init(MSXMotherBoard& motherBoard, XMLElement& config,
 			mmap = file.mmap<uint8_t>();
 			rom = *mmap;
 		} catch (FileException&) {
-			throw MSXException("Error reading ROM image: ", filename);
-		}
-
-		// For file-based roms, calc sha1 via File::getSha1Sum(). It can
-		// possibly use the FilePool cache to avoid the calculation.
-		if (originalSha1.empty()) {
-			originalSha1 = filePool.getSha1Sum(file, filename);
-		}
-
-		// verify SHA1
-		if (!checkSHA1(config)) {
-			motherBoard.getMSXCliComm().printWarning(
-				"SHA1 sum for '", name,
-				"' does not match with sum of '",
-				filename, "'.");
+			throw MSXException("Error reading ROM image: ", fname);
 		}
 
 		// We loaded an external file, so check.
@@ -230,35 +284,77 @@ void Rom::init(MSXMotherBoard& motherBoard, XMLElement& config,
 		checkResolvedSha1 = false;
 	}
 
+	// Prepare (but don't yet apply) the patches, they can make the ROM bigger.
+	std::unique_ptr<PatchInterface> patch;
+	auto fullSize = rom.size();
 	if (!rom.empty()) {
 		if (const auto* patchesElem = config.findChild("patches")) {
-			// calculate before content is altered
-			(void)getOriginalSHA1(); // fills cache
-
-			std::unique_ptr<PatchInterface> patch =
-				std::make_unique<EmptyPatch>(rom);
-
+			patch = std::make_unique<EmptyPatch>(rom);
 			for (const auto* p : patchesElem->getChildren("ips")) {
 				patch = std::make_unique<IPSPatch>(
 					Filename(p->getData(), context),
 					std::move(patch));
 			}
-			auto patchSize = patch->getSize();
-			if (patchSize <= rom.size()) {
-				patch->copyBlock(0, std::span{const_cast<uint8_t*>(rom.data()), rom.size()});
-			} else {
-				MemBuffer<uint8_t> extendedRom2(patchSize);
-				patch->copyBlock(0, std::span{extendedRom2});
-				extendedRom = std::move(extendedRom2);
-				rom = std::span{extendedRom};
-			}
-
-			// calculated because it's different from original
-			actualSha1 = SHA1::calc(rom);
-
-			// Content altered by external patch file -> check.
-			checkResolvedSha1 = true;
+			fullSize = std::max(fullSize, patch->getSize());
 		}
+	}
+
+	// Same for the window: only calculate it.
+	size_t windowBase = 0;
+	size_t windowSize = fullSize;
+	if (const auto* windowElem = config.findChild("window")) {
+		windowBase = windowElem->getAttributeValueAsInt("base", 0);
+		windowSize = windowElem->getAttributeValueAsInt("size", narrow_cast<int>(fullSize));
+		if ((windowBase + windowSize) > fullSize) {
+			throw MSXException(
+				"The specified window [", windowBase, ',',
+				windowBase + windowSize, ") falls outside "
+				"the rom (with size ", fullSize, ").");
+		}
+	}
+
+	// Now we know the final size.
+	sizeCheck(windowSize, name);
+
+	// --- From here on nothing can fail anymore. ---
+
+	filename = std::move(fname);
+	originalSha1 = fileSha1;
+	if (file.is_open()) {
+		// For file-based roms, calc sha1 via File::getSha1Sum(). It can
+		// possibly use the FilePool cache to avoid the calculation.
+		if (originalSha1.empty()) {
+			auto& filePool = motherBoard.getReactor().getFilePool();
+			originalSha1 = filePool.getSha1Sum(file, filename);
+		}
+
+		// verify SHA1
+		if (!checkSHA1(config)) {
+			motherBoard.getMSXCliComm().printWarning(
+				"SHA1 sum for '", name,
+				"' does not match with sum of '",
+				filename, "'.");
+		}
+	}
+
+	if (patch) {
+		// calculate before content is altered
+		(void)getOriginalSHA1(); // fills cache
+
+		if (fullSize == rom.size()) {
+			patch->copyBlock(0, std::span{const_cast<uint8_t*>(rom.data()), rom.size()});
+		} else {
+			MemBuffer<uint8_t> extendedRom2(fullSize);
+			patch->copyBlock(0, std::span{extendedRom2});
+			extendedRom = std::move(extendedRom2);
+			rom = std::span{extendedRom};
+		}
+
+		// calculated because it's different from original
+		actualSha1 = SHA1::calc(rom);
+
+		// Content altered by external patch file -> check.
+		checkResolvedSha1 = true;
 	}
 
 	// TODO fix this, this is a hack that depends heavily on
@@ -308,17 +404,7 @@ void Rom::init(MSXMotherBoard& motherBoard, XMLElement& config,
 
 	// This must come after we store the 'resolvedSha1', because on
 	// loadstate we use that tag to search the complete rom in a filePool.
-	if (const auto* windowElem = config.findChild("window")) {
-		unsigned windowBase = windowElem->getAttributeValueAsInt("base", 0);
-		unsigned windowSize = windowElem->getAttributeValueAsInt("size", narrow_cast<int>(rom.size()));
-		if ((windowBase + windowSize) > rom.size()) {
-			throw MSXException(
-				"The specified window [", windowBase, ',',
-				windowBase + windowSize, ") falls outside "
-				"the rom (with size ", rom.size(), ").");
-		}
-		rom = rom.subspan(windowBase, windowSize);
-	}
+	rom = rom.subspan(windowBase, windowSize);
 
 	// Only create the debuggable once all checks succeeded.
 	if (!rom.empty()) {
