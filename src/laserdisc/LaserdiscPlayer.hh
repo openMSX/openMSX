@@ -118,6 +118,7 @@ private:
 	void createRenderer();
 
 	// SoundDevice
+	[[nodiscard]] std::string getChannelDisplayName(unsigned channel) const override;
 	void generateChannels(std::span<float*> buffers, unsigned num) override;
 	bool updateBuffer(size_t length, float* buffer,
 	                  EmuTime time) override;

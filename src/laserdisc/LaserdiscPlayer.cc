@@ -721,6 +721,12 @@ void LaserdiscPlayer::autoRun()
 	}
 }
 
+std::string LaserdiscPlayer::getChannelDisplayName(unsigned channel) const
+{
+	assert(channel < 2);
+	return (channel == 0) ? "L" : "R";
+}
+
 void LaserdiscPlayer::generateChannels(std::span<float*> buffers, unsigned num)
 {
 	// The two channels are the left and the right audio channel of the

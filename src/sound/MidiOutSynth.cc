@@ -148,6 +148,7 @@ public:
 	void message(std::span<const uint8_t> msg, EmuTime time);
 
 	// SoundDevice
+	[[nodiscard]] std::string getChannelDisplayName(unsigned channel) const override;
 	void setOutputRate(unsigned hostSampleRate, double speed) override;
 	bool updateBuffer(size_t length, float* buffer, EmuTime time) override;
 
@@ -204,6 +205,12 @@ void MidiSynthSound::reset()
 	tsf_reset(font.get());
 	// channel 10 plays the drum kits
 	tsf_channel_set_bank_preset(font.get(), DRUM_CHANNEL, 128, 0);
+}
+
+std::string MidiSynthSound::getChannelDisplayName(unsigned channel) const
+{
+	assert(channel < 2);
+	return (channel == 0) ? "L" : "R";
 }
 
 void MidiSynthSound::setOutputRate(unsigned hostSampleRate, double /*speed*/)

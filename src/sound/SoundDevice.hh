@@ -90,6 +90,12 @@ public:
 	 */
 	[[nodiscard]] unsigned getNumChannels() const { return numChannels; }
 
+	/** Format the channel number to be displayed (in the GUI).
+	  * Default implementation: strCat(channel + 1)
+	  * @pre channel < getNumChannels()
+	  */
+	[[nodiscard]] virtual std::string getChannelDisplayName(unsigned channel) const;
+
 	/** Is the output of this device stereo? (The individual channels are
 	  * always mono.)
 	  */

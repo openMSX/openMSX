@@ -180,6 +180,12 @@ void SoundDevice::updateStream(EmuTime time)
 	mixer.updateStream(time);
 }
 
+std::string SoundDevice::getChannelDisplayName(unsigned channel) const
+{
+	assert(channel < getNumChannels());
+	return strCat(channel + 1);
+}
+
 void SoundDevice::setSoftwareVolume(float volume, EmuTime time)
 {
 	setSoftwareVolume(volume, volume, time);

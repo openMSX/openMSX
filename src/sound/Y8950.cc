@@ -793,6 +793,19 @@ int Y8950::Slot::calc_slot_rhythm(int lfo_am, unsigned pgout)
 	return dB2LinTab[waveTables[wave][pgout & PG_MASK] + egOut];
 }
 
+std::string Y8950::getChannelDisplayName(unsigned channel) const
+{
+	assert(channel < (9 + 5));
+	if (channel < 9) {
+		return strCat(channel + 1);
+	} else {
+		static constexpr std::array<std::string_view, 5> names = {
+			"BD"sv, "SD"sv, "TC"sv, "HH"sv, "TOM"sv
+		};
+		return std::string(names[channel - 9]);
+	}
+}
+
 float Y8950::getAmplificationFactorImpl() const
 {
 	return 1.0f / (1 << DB2LIN_AMP_BITS);

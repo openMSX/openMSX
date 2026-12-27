@@ -1488,6 +1488,18 @@ float YM2413::getAmplificationFactorImpl() const
 	return 1.0f / 256.0f;
 }
 
+std::string YM2413::getChannelDisplayName(unsigned channel) const
+{
+	assert(channel < (9 + 5));
+	if (channel < 9) {
+		return strCat(channel + 1);
+	} else {
+		static constexpr std::array<std::string_view, 5> names = {
+			"HH"sv, "TOM"sv, "BD"sv, "SD"sv, "TC"sv
+		};
+		return std::string(names[channel - 9]);
+	}
+}
 
 static constexpr auto egStateInfo = std::to_array<enum_string<YM2413::EgState>>({
 	{ "attack",  YM2413::EgState::attack },

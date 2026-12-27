@@ -148,6 +148,7 @@ private:
 	void setOutputRate(unsigned hostSampleRate, double speed) override;
 	void generateChannels(std::span<float*> bufs, unsigned num) override;
 	[[nodiscard]] float getAmplificationFactorImpl() const override;
+	[[nodiscard]] std::string getChannelDisplayName(unsigned channel) const override;
 
 private:
 	using bool_2    = std::array<bool, 2>;
