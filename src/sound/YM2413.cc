@@ -329,6 +329,7 @@ YM2413::YM2413(const std::string& name_, const DeviceConfig& config, Type type_,
 {
 	// copy ROM patches to array (for faster lookup)
 	copy_to_range(m_patches, subspan(patches, 1));
+	copy_to_range(b_patches, bankPatches);
 	resetChip();
 
 	registerSound(config);
@@ -401,6 +402,19 @@ void YM2413::resetChip()
 
 	std::ranges::fill(regs, 0);
 	latch = 0;
+}
+
+void YM2413::setVoiceRom(std::span<const uint8_t, VOICE_ROM_SIZE> rom)
+{
+	assert(type == Type::Y8960);
+	for (auto b : xrange(4)) {
+		for (auto i : xrange(15)) {
+			auto& patch = (b == 0) ? patches[1 + i] : bankPatches[b - 1][i];
+			for (auto reg : xrange(uint8_t(8))) {
+				patch.writeReg(reg, rom[8 * ((15 + 3) * b + i) + reg]);
+			}
+		}
+	}
 }
 
 template<uint32_t CYCLES> ALWAYS_INLINE const YM2413::Patch& YM2413::preparePatch1(bool use_rm_patches) const
@@ -752,7 +766,7 @@ const YM2413::Patch* YM2413::getPatch(uint8_t channel) const
 {
 	auto i = inst[channel];
 	auto b = bank[channel];
-	return (i == 0 || b == 0) ? &patches[i] : &b_patches[b - 1][i - 1];
+	return (i == 0 || b == 0) ? &patches[i] : &bankPatches[b - 1][i - 1];
 }
 
 NEVER_INLINE void YM2413::doRegWrite(uint8_t channel)
@@ -829,40 +843,53 @@ NEVER_INLINE void YM2413::doIO(uint32_t cycles_plus_1, Write& write)
 	write.port = uint8_t(-1);
 }
 
-void YM2413::doModeWrite(uint8_t address, uint8_t value)
+void YM2413::Patch::writeReg(uint8_t reg, uint8_t value)
 {
-	auto slot = address & 1;
-	switch (address) {
+	auto slot = reg & 1;
+	switch (reg) {
 	case 0x00:
 	case 0x01:
-		patches[0].setMulti(slot, value & 0x0f);
-		patches[0].setKSR(slot, (value >> 4) & 1);
-		patches[0].et[slot]  = (value >> 5) & 1;
-		patches[0].vib[slot] = (value >> 6) & 1;
-		patches[0].setAM(slot, (value >> 7) & 1);
+		setMulti(slot, value & 0x0f);
+		setKSR(slot, (value >> 4) & 1);
+		et[slot]  = (value >> 5) & 1;
+		vib[slot] = (value >> 6) & 1;
+		setAM(slot, (value >> 7) & 1);
 		break;
 
 	case 0x02:
-		patches[0].setKSL(0, (value >> 6) & 3);
-		patches[0].setTL(value & 0x3f);
+		setKSL(0, (value >> 6) & 3);
+		setTL(value & 0x3f);
 		break;
 
 	case 0x03:
-		patches[0].setKSL(1, (value >> 6) & 3);
-		patches[0].dcm = (value >> 3) & 3;
-		patches[0].setFB(value & 7);
+		setKSL(1, (value >> 6) & 3);
+		dcm = (value >> 3) & 3;
+		setFB(value & 7);
 		break;
 
 	case 0x04:
 	case 0x05:
-		patches[0].setDR(slot, value & 0x0f);
-		patches[0].setAR(slot, (value >> 4) & 0x0f);
+		setDR(slot, value & 0x0f);
+		setAR(slot, (value >> 4) & 0x0f);
 		break;
 
 	case 0x06:
 	case 0x07:
-		patches[0].setRR(slot, value & 0x0f);
-		patches[0].sl[slot] = (value >> 4) & 0x0f;
+		setRR(slot, value & 0x0f);
+		sl[slot] = (value >> 4) & 0x0f;
+		break;
+
+	default:
+		UNREACHABLE;
+	}
+}
+
+void YM2413::doModeWrite(uint8_t address, uint8_t value)
+{
+	switch (address) {
+	case 0x00: case 0x01: case 0x02: case 0x03:
+	case 0x04: case 0x05: case 0x06: case 0x07:
+		patches[0].writeReg(address, value);
 		break;
 
 	case 0x0e:

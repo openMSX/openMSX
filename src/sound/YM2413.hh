@@ -66,6 +66,7 @@
 #include "stl.hh"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <string>
@@ -109,6 +110,15 @@ public:
 	~YM2413();
 
 	void reset(EmuTime time);
+
+	static constexpr size_t VOICE_ROM_SIZE = 4 * (15 + 3) * 8;
+
+	/** Replace instruments 1-15 of all 4 tone sets, only for Type::Y8960.
+	  * The ROM has 15 instruments and 3 rhythm sounds per tone set, 8 bytes
+	  * each: the values that registers 0x00-0x07 would have. The rhythm
+	  * sounds are ignored: they're the same as those of the YM2413.
+	  */
+	void setVoiceRom(std::span<const uint8_t, VOICE_ROM_SIZE> rom);
 
 	/** Write to the address port (port=0) or to the data port (port=1).
 	  * A write that follows too fast after the previous one behaves like
@@ -192,6 +202,9 @@ private:
 		constexpr void setAR (int i, uint8_t ar)  { ar4[i] = 4 * ar; }
 		constexpr void setDR (int i, uint8_t dr)  { dr4[i] = 4 * dr; }
 		constexpr void setRR (int i, uint8_t rr)  { rr4[i] = 4 * rr; }
+
+		/** Set the fields that are in register 0x00-0x07. */
+		void writeReg(uint8_t reg, uint8_t value);
 
 		uint8_t   tl2 = 0; // multiplied by 2
 		uint8_t   dcm = 0;
@@ -337,6 +350,7 @@ private:
 	uint8_t rhythm;
 	uint8_t testMode;
 	std::array<Patch, 1 + 15> patches; // user patch (modifiable) + 15 ROM patches
+	std::array<std::array<Patch, 15>, 3> bankPatches; // the ROM patches of tone sets 1-3
 	std::array<uint8_t, 3> c_dcm;
 
 	// Rhythm mode

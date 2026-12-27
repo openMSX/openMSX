@@ -21,6 +21,12 @@
           </sound>
           <mappertype>Y8960Cartridge</mappertype>
           <rom/>
+          <!-- Optional: without it most of the OPLL's instruments sound
+               different from those of the real cartridge. -->
+          <rom id="y8960-opll-voices">
+            <sha1>1cb014e2c5b357444c426a11574b4fa896c0c3d4</sha1>
+            <filename>y8960_opll_voices.bin</filename>
+          </rom>
         </ROM>
       </secondary>
     </primary>
