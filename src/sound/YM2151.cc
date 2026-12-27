@@ -655,6 +655,11 @@ void YM2151::writeReg(uint8_t r, uint8_t v, EmuTime time)
 
 	YM2151Operator& op = oper[(r & 0x07) * 4 + ((r & 0x18) >> 3)];
 
+	if ((test & 0x10) && (variant == Variant::YM2164) && (r < 0x08 || r >= 0x20)) {
+		// The test mode keeps filling these registers, so the written
+		// value doesn't stick.
+		v = 0xff;
+	}
 	regs[r] = v;
 	switch (r & 0xe0) {
 	case 0x00:
@@ -666,6 +671,15 @@ void YM2151::writeReg(uint8_t r, uint8_t v, EmuTime time)
 		            (r == 9 && variant == Variant::YM2164)) {
 				test = v;
 				if (v & 2) lfo_phase = 0; // bit 1: LFO reset
+				if ((v & 0x10) && variant == Variant::YM2164) {
+					// bit 4: fill all channel and operator registers with 0xff
+					for (auto i : xrange(0x00, 0x08)) {
+						writeReg(narrow<uint8_t>(i), 0xff, time);
+					}
+					for (auto i : xrange(0x20, 0x100)) {
+						writeReg(narrow<uint8_t>(i), 0xff, time);
+					}
+				}
 			}
 			break;
 
@@ -821,7 +835,10 @@ void YM2151::writeReg(uint8_t r, uint8_t v, EmuTime time)
 		break;
 	}
 	case 0x60: // TL
-		op.tl = (v & 0x7f) << (ENV_BITS - 7); // 7bit TL
+		// On the YM2164 bit 7 asks for a gradual change, see advanceTL().
+		if ((variant == Variant::YM2151) || !(v & 0x80)) {
+			op.tl = (v & 0x7f) << (ENV_BITS - 7); // 7bit TL
+		}
 		break;
 
 	case 0x80: { // KS, AR
@@ -968,6 +985,10 @@ void YM2151::reset(EmuTime time)
 
 	writeReg(0x1b, 0, time); // only because of CT1, CT2 output pins
 	writeReg(0x18, 0, time); // set LFO frequency
+	for (auto i : xrange(0x00, 0x08)) { // YM2164: speed of the moving TLs
+		writeReg(narrow<uint8_t>(i), 0, time);
+	}
+	std::ranges::fill(tlCounter, 0);
 	for (auto i : xrange(0x20, 0x100)) { // set the operators
 		writeReg(narrow<uint8_t>(i), 0, time);
 	}
@@ -1361,6 +1382,37 @@ void YM2151::advanceEG()
 	}
 }
 
+// YM2164 only. When bit 7 of a TL register (0x60-0x7f) is set, the actual level
+// moves towards the TL in steps of 1/8. Registers 0x00-0x07 set the speed per
+// channel: one step every (N + 1) samples.
+void YM2151::advanceTL()
+{
+	for (auto ch : xrange(8)) {
+		// Not '>=': after a switch to a lower value that was already passed,
+		// the counter first has to wrap around.
+		if (tlCounter[ch] != regs[ch]) {
+			++tlCounter[ch];
+			continue;
+		}
+		tlCounter[ch] = 0;
+
+		for (auto i : xrange(4)) {
+			auto reg = regs[0x60 + 8 * i + ch];
+			if (!(reg & 0x80)) continue;
+			// Only the integer part is compared, so when moving down it stops
+			// 7/8 above the TL.
+			auto& op = oper[4 * ch + i];
+			unsigned target = reg & 0x7f;
+			unsigned current = op.tl >> (ENV_BITS - 7);
+			if (current < target) {
+				++op.tl;
+			} else if (current > target) {
+				--op.tl;
+			}
+		}
+	}
+}
+
 void YM2151::advance()
 {
 	// LFO
@@ -1507,12 +1559,16 @@ void YM2151::generateChannels(std::span<float*> bufs, unsigned num)
 {
 	if (checkMuteHelper()) {
 		// TODO update internal state, even if muted
+		if (variant == Variant::YM2164) {
+			repeat(num, [&] { advanceTL(); });
+		}
 		std::ranges::fill(bufs, nullptr);
 		return;
 	}
 
 	for (auto i : xrange(num)) {
 		advanceEG();
+		if (variant == Variant::YM2164) advanceTL();
 
 		for (auto j : xrange(8 - 1)) {
 			chanOut[j] = 0;
@@ -1607,7 +1663,7 @@ void YM2151::YM2151Operator::serialize(Archive& a, unsigned /*version*/)
 };
 
 template<typename Archive>
-void YM2151::serialize(Archive& a, unsigned /*version*/)
+void YM2151::serialize(Archive& a, unsigned version)
 {
 	a.serialize("irq",             irq,
 	            "timer1",          *timer1,
@@ -1642,6 +1698,9 @@ void YM2151::serialize(Archive& a, unsigned /*version*/)
 	            "test",            test,
 	            "ct",              ct);
 	a.serialize_blob("registers", regs);
+	if (a.versionAtLeast(version, 2)) {
+		a.serialize("tlCounter", tlCounter);
+	}
 
 	if constexpr (Archive::IS_LOADER) {
 		// TODO restore more state from registers
