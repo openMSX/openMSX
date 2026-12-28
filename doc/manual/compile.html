@@ -45,6 +45,14 @@
 			<li><a class="internal" href="#installstandalone">5.2 Installation</a></li>
 		</ol>
 	</li>
+	<li><a class="internal" href="#docker">6. Docker</a>
+		<ol class="toc">
+			<li><a class="internal" href="#dockerimages">6.1 Images</a></li>
+			<li><a class="internal" href="#dockerrun">6.2 Running openMSX</a></li>
+			<li><a class="internal" href="#dockerdev">6.3 Development Container</a></li>
+			<li><a class="internal" href="#dockernotes">6.4 Notes</a></li>
+		</ol>
+	</li>
 	<li><a class="internal" href="#next">7. Next Steps</a></li>
 <li><a class="internal" href="#contact">8. Contact Info</a></li>
 </ol>
@@ -695,6 +703,75 @@ The following step creates .zip and .msi installation packages for openMSX on Wi
 	build\package-windows\package.cmd x64 Release ..\wxCatapult</div>
 
 <p>The resulting package files can be found in <code>derived\x64-VC-Release\package-windows.</code></p>
+
+<h2><a id="docker">6. Docker</a></h2>
+
+<p>
+Instead of installing the build tools and libraries on your own system, you can compile and run openMSX inside a container. The top of the source tree contains a <code>Dockerfile</code> and a <code>docker-compose.yml</code> for this. Both Docker and Podman can be used.
+</p>
+
+<h3><a id="dockerimages">6.1 Images</a></h3>
+
+<p>
+The <code>Dockerfile</code> has the following targets:
+</p>
+<ul>
+	<li><strong>dev</strong>: the compiler, build tools, ccache, gdb and the development packages of all libraries. The source code is not part of this image, it is mounted into the container.</li>
+	<li><strong>build</strong>: compiles the source code of the current directory and installs it in <code>/opt/openMSX</code>. This is only an intermediate stage.</li>
+	<li><strong>runtime</strong>: a slim image that contains only the installed openMSX and the libraries needed to run it.</li>
+</ul>
+<p>
+To build both images:
+</p>
+<div class="commandline">
+	docker compose build</div>
+<p>
+The version of the base image is set by the <code>FEDORA_VERSION</code> argument at the top of the <code>Dockerfile</code>. Releases of the base distribution are supported for a limited time only, so update it when the version in use reaches its end of life.
+</p>
+
+<h3><a id="dockerrun">6.2 Running openMSX</a></h3>
+
+<p>
+Start the slim runtime image with:
+</p>
+<div class="commandline">
+	docker compose run --rm openmsx -machine C-BIOS_MSX2</div>
+<p>
+Everything after <code>openmsx</code> is passed to openMSX as command line arguments. The container shares these things with the host:
+</p>
+<ul>
+	<li>The display, through the X11 socket (also works with XWayland). On the host you may first need to allow local connections: <code>xhost +local:</code></li>
+	<li>Audio, through the PulseAudio socket (also provided by PipeWire).</li>
+	<li>OpenGL rendering, through <code>/dev/dri</code>.</li>
+	<li>The ALSA MIDI sequencer <code>/dev/snd/seq</code>. If your host does not have it (the <code>snd_seq</code> kernel module is not loaded), <code>docker compose</code> refuses to start, and you must remove that line from <code>docker-compose.yml</code>.</li>
+	<li>The directory <code>roms</code> in the source tree, available as <code>/roms</code> in the container. Put your ROM and disk images there, for example: <code>docker compose run --rm openmsx -machine C-BIOS_MSX2 -cart /roms/game.rom</code></li>
+	<li>Your <code>~/.openMSX</code> directory (settings, extra machines and extensions, savestates, screenshots). Create it first if it does not exist yet, otherwise Docker creates it owned by root.</li>
+</ul>
+
+<h3><a id="dockerdev">6.3 Development Container</a></h3>
+
+<p>
+To work on the source code, start a shell in the <code>dev</code> container:
+</p>
+<div class="commandline">
+	docker compose run --rm dev</div>
+<p>
+The source tree is mounted at <code>/src</code>, so you can edit the files with your normal tools on the host and build inside the container:
+</p>
+<div class="commandline">
+	make -j $(nproc)<br>
+	derived/x86_64-linux-opt/bin/openmsx -machine C-BIOS_MSX2</div>
+<p>
+The build output ends up in the <code>derived</code> directory of your source tree, so incremental builds work as usual. The compiler cache is kept in a Docker volume called <code>ccache</code> and survives between runs. The container starts as root and then switches to the owner of the mounted source tree, so the files it creates belong to you, whatever your user id is. If that detection does not suit your setup, set <code>OPENMSX_UID</code> and <code>OPENMSX_GID</code> in the environment.
+</p>
+
+<h3><a id="dockernotes">6.4 Notes</a></h3>
+
+<ul>
+	<li>The runtime image is built from the source code in the current directory, so rebuild it (<code>docker compose build openmsx</code>) after you change the code.</li>
+	<li>With Podman, use <code>podman compose</code>. This has not been tested yet; with rootless Podman, <code>userns_mode: keep-id</code> on the services may be needed to keep the mounted directories writable.</li>
+	<li>Hardware acceleration and sound depend on the host. On a host without PulseAudio or PipeWire, set <code>SDL_AUDIODRIVER</code> and mount the corresponding socket or device instead.</li>
+</ul>
 
 <h2><a id="next">7. Next Steps</a></h2>
 
