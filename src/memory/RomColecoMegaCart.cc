@@ -1,6 +1,7 @@
 #include "RomColecoMegaCart.hh"
 
 #include "CacheLine.hh"
+#include "narrow.hh"
 #include "serialize.hh"
 
 // information source:
@@ -24,6 +25,17 @@ void RomColecoMegaCart::reset(EmuTime /*time*/)
 	setRom(2, unsigned(-1)); // select last block
 	setRom(3, 0);
 	invalidateDeviceRCache(0xFFC0 & CacheLine::HIGH, CacheLine::SIZE);
+}
+
+byte RomColecoMegaCart::peekMem(uint16_t address, EmuTime time) const
+{
+	if (address >= 0xFFC0) {
+		unsigned numBlocks = narrow<unsigned>(rom.size() / Rom16kBBlocks::BANK_SIZE);
+		unsigned block = address & (numBlocks - 1);
+		return rom[block * Rom16kBBlocks::BANK_SIZE +
+		           (address & Rom16kBBlocks::BANK_MASK)];
+	}
+	return Rom16kBBlocks::peekMem(address, time);
 }
 
 byte RomColecoMegaCart::readMem(uint16_t address, EmuTime time)

@@ -2,6 +2,7 @@
 
 #include "serialize.hh"
 
+#include "narrow.hh"
 #include "one_of.hh"
 #include "xrange.hh"
 
@@ -20,6 +21,7 @@ namespace openmsx {
 RomMatraCompilation::RomMatraCompilation(const DeviceConfig& config, Rom&& rom_)
 	: Rom8kBBlocks(config, std::move(rom_))
 {
+	rom.check(Rom::SizeCheck().powerOfTwo()); // likely 512kB
 	reset(EmuTime::dummy());
 }
 
@@ -40,11 +42,15 @@ void RomMatraCompilation::writeMem(uint16_t address, byte value, EmuTime /*time*
 {
 	if (address == 0xBA00) {
 		// write of block offset
+		// Values below 2 disable bank writes without changing the mapping.
+		unsigned oldOffset = (blockOffset >= 2) ? blockOffset : 2;
 		blockOffset = value;
 		// retro-actively select the blocks for this offset
 		if (blockOffset >= 2) {
 			for (auto i : xrange(2, 6)) {
-				setRom(i, blockNr[i] + blockOffset - 2);
+				unsigned currentBlock = narrow<unsigned>(
+					(bankPtr[i] - &rom[0]) / BANK_SIZE);
+				setRom(i, currentBlock + blockOffset - oldOffset);
 			}
 		}
 	} else if ((blockOffset >= 2) &&

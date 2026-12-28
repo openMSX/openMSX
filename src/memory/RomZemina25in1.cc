@@ -24,6 +24,7 @@ namespace openmsx {
 RomZemina25in1::RomZemina25in1(const DeviceConfig& config, Rom&& rom_)
 	: Rom8kBBlocks(config, std::move(rom_))
 {
+	rom.check(Rom::SizeCheck().is(0x80000)); // 512kB
 	reset(EmuTime::dummy());
 }
 
