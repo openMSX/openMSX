@@ -1001,19 +1001,19 @@ template<uint32_t CYCLES> ALWAYS_INLINE void YM2413::channelOutput(std::span<flo
 		case 10: *out[ 3]++ += outF; break;
 		case 11: *out[ 4]++ += outF; break;
 		case 12: *out[ 5]++ += outF; break;
-		case 14: *out[ 9]++ += (rhythm & 0x20) ? 2.0f * outF : 0.0f; break;
-		case 15: *out[10]++ += narrow_cast<float>(delay10);
+		case 14: *out[13]++ += (rhythm & 0x20) ? 2.0f * outF : 0.0f; break; // HH
+		case 15: *out[11]++ += narrow_cast<float>(delay10); // TOM
 		         delay10     = (rhythm & 0x20) ? 2 * ch_out : 0; break;
 		case 16: *out[ 6]++ += narrow_cast<float>(delay6);
-			 *out[11]++ += narrow_cast<float>(delay11);
+			 *out[ 9]++ += narrow_cast<float>(delay11); // BD
 		         delay6      = (rhythm & 0x20) ? 0 : ch_out;
 			 delay11     = (rhythm & 0x20) ? 2 * ch_out : 0; break;
 		case 17: *out[ 7]++ += narrow_cast<float>(delay7);
-			 *out[12]++ += narrow_cast<float>(delay12);
+			 *out[10]++ += narrow_cast<float>(delay12); // SD
 		         delay7      = (rhythm & 0x20) ? 0 : ch_out;
 			 delay12     = (rhythm & 0x20) ? 2 * ch_out : 0; break;
 		case  0: *out[ 8]++ += (rhythm & 0x20) ? 0.0f : outF;
-			 *out[13]++ += (rhythm & 0x20) ? 2.0f * outF : 0.0f; break;
+			 *out[12]++ += (rhythm & 0x20) ? 2.0f * outF : 0.0f; break; // TC
 		default:
 			break; // suppress warning
 	}
@@ -1495,7 +1495,7 @@ std::string YM2413::getChannelDisplayName(unsigned channel) const
 		return strCat(channel + 1);
 	} else {
 		static constexpr std::array<std::string_view, 5> names = {
-			"HH"sv, "TOM"sv, "BD"sv, "SD"sv, "TC"sv
+			"BD"sv, "SD"sv, "TOM"sv, "TC"sv, "HH"sv
 		};
 		return std::string(names[channel - 9]);
 	}

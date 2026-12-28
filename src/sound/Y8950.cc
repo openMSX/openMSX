@@ -800,7 +800,7 @@ std::string Y8950::getChannelDisplayName(unsigned channel) const
 		return strCat(channel + 1);
 	} else {
 		static constexpr std::array<std::string_view, 5> names = {
-			"BD"sv, "SD"sv, "TC"sv, "HH"sv, "TOM"sv
+			"BD"sv, "SD"sv, "TOM"sv, "TC"sv, "HH"sv
 		};
 		return std::string(names[channel - 9]);
 	}
@@ -926,13 +926,13 @@ void Y8950::generateChannels(std::span<float*> bufs, unsigned num)
 			bufs[10][sample] += (ch[7].slot[CAR].isActive())
 				? narrow_cast<float>(2 * ch[7].slot[CAR].calc_slot_rhythm(lfo_am, sdPhase))
 				: 0.0f;
-			bufs[11][sample] += (ch[8].slot[CAR].isActive())
+			bufs[12][sample] += (ch[8].slot[CAR].isActive())
 				? narrow_cast<float>(2 * ch[8].slot[CAR].calc_slot_rhythm(lfo_am, cymPhase))
 				: 0.0f;
-			bufs[12][sample] += (ch[7].slot[MOD].isActive())
+			bufs[13][sample] += (ch[7].slot[MOD].isActive())
 				? narrow_cast<float>(2 * ch[7].slot[MOD].calc_slot_rhythm(lfo_am, hhPhase))
 				: 0.0f;
-			bufs[13][sample] += (ch[8].slot[MOD].isActive())
+			bufs[11][sample] += (ch[8].slot[MOD].isActive())
 				? narrow_cast<float>(2 * ch[8].slot[MOD].calc_slot_tom(lfo_pm, lfo_am))
 				: 0.0f;
 		} else {
