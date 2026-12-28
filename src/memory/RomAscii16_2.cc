@@ -45,6 +45,15 @@ byte RomAscii16_2::readMem(uint16_t address, EmuTime time)
 	}
 }
 
+byte RomAscii16_2::peekMem(uint16_t address, EmuTime time) const
+{
+	if ((1 << (address >> 14)) & sramEnabled) {
+		return (*sram)[address & (sram->size() - 1)];
+	} else {
+		return RomAscii16kB::peekMem(address, time);
+	}
+}
+
 const byte* RomAscii16_2::getReadCacheLine(uint16_t address) const
 {
 	if ((1 << (address >> 14)) & sramEnabled) {

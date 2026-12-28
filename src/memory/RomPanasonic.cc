@@ -5,6 +5,7 @@
 
 #include "CacheLine.hh"
 #include "DeviceConfig.hh"
+#include "MSXException.hh"
 #include "MSXMotherBoard.hh"
 
 #include "one_of.hh"
@@ -23,16 +24,21 @@ RomPanasonic::RomPanasonic(const DeviceConfig& config, Rom&& rom_)
 	: Rom8kBBlocks(config, std::move(rom_))
 	, panasonicMem(getMotherBoard().getPanasonicMemory())
 {
-	unsigned sramSize = config.getChildDataAsInt("sramsize", 0);
-	if (sramSize) {
+	int sramSizeKB = config.getChildDataAsInt("sramsize", 0);
+	if (sramSizeKB != one_of(0, 16, 32)) {
+		throw MSXException(
+			"Invalid Panasonic SRAM size: ", sramSizeKB,
+			"kB (must be 0, 16, or 32kB)");
+	}
+	if (sramSizeKB) {
 		sram = std::make_unique<SRAM>(
-			getName() + " SRAM", sramSize * 1024, config);
+			getName() + " SRAM", size_t(sramSizeKB) * 1024, config);
 	}
 
 	if (config.getChildDataAsBool("sram-mirrored", false)) {
 		maxSRAMBank = SRAM_BASE + 8;
 	} else {
-		maxSRAMBank = SRAM_BASE + (sramSize / 8);
+		maxSRAMBank = SRAM_BASE + (sramSizeKB / 8);
 	}
 
 	// Inform base class about PanasonicMemory (needed for serialization).
