@@ -44,6 +44,93 @@ TclObject ColecoJoystick::getDefaultConfig(JoystickId joyId, const JoystickManag
 	return result;
 }
 
+// The host keys of the two controllers, in the order of 'keyNames'.
+struct HostKeys {
+	std::string_view key;
+	std::array<std::string_view, 4> inputs;
+};
+using HostKeyTable = std::array<HostKeys, ColecoJoystick::NUM_BUTTONS>;
+static constexpr HostKeyTable hostKeys1 = {{
+	{"UP",    {"keyb Up"}},
+	{"DOWN",  {"keyb Down"}},
+	{"LEFT",  {"keyb Left"}},
+	{"RIGHT", {"keyb Right"}},
+	{"L",     {"keyb Space", "keyb Right Ctrl"}},
+	// LALT/RALT: SDL's own names for these keys differ per platform (e.g. "Left Option")
+	{"R",     {"keyb LALT", "keyb RALT", "keyb Right Shift"}},
+	{"0",     {"keyb 0", "keyb Keypad 0"}},
+	{"1",     {"keyb 1", "keyb Keypad 1"}},
+	{"2",     {"keyb 2", "keyb Keypad 2"}},
+	{"3",     {"keyb 3", "keyb Keypad 3"}},
+	{"4",     {"keyb 4", "keyb Keypad 4"}},
+	{"5",     {"keyb 5", "keyb Keypad 5"}},
+	{"6",     {"keyb 6", "keyb Keypad 6"}},
+	{"7",     {"keyb 7", "keyb Keypad 7"}},
+	{"8",     {"keyb 8", "keyb Keypad 8"}},
+	{"9",     {"keyb 9", "keyb Keypad 9"}},
+	// '*': AZERTY layouts have a '*' key, and no '-' key (SDL reports the
+	// key with '-' on it as '6', see SDL_HINT_KEYCODE_OPTIONS in main.cc)
+	{"*",     {"keyb -", "keyb *", "keyb Keypad *", "keyb Keypad -"}},
+	{"#",     {"keyb =", "keyb Keypad /", "keyb Keypad +"}},
+}};
+static constexpr HostKeyTable hostKeys2 = {{
+	{"UP",    {"keyb W"}},
+	{"DOWN",  {"keyb S"}},
+	{"LEFT",  {"keyb A"}},
+	{"RIGHT", {"keyb D"}},
+	{"L",     {"keyb Left Ctrl"}},
+	{"R",     {"keyb Left Shift"}},
+	{"0",     {"keyb U"}},
+	{"1",     {"keyb V"}},
+	{"2",     {"keyb B"}},
+	{"3",     {"keyb N"}},
+	{"4",     {"keyb F"}},
+	{"5",     {"keyb G"}},
+	{"6",     {"keyb H"}},
+	{"7",     {"keyb R"}},
+	{"8",     {"keyb T"}},
+	{"9",     {"keyb Y"}},
+	{"*",     {"keyb J"}},
+	{"#",     {"keyb M"}},
+}};
+static constexpr bool inKeyNameOrder(const HostKeyTable& table)
+{
+	return std::ranges::equal(table, ColecoJoystick::keyNames, {}, &HostKeys::key);
+}
+static_assert(inKeyNameOrder(hostKeys1));
+static_assert(inKeyNameOrder(hostKeys2));
+
+TclObject ColecoJoystick::getHostKeyConfig(uint8_t id)
+{
+	const auto& table = (id == 1) ? hostKeys1 : hostKeys2;
+	TclObject result(TclObject::MakeDictTag{});
+	for (const auto& [key, inputs] : table) {
+		TclObject list;
+		for (auto input : inputs) {
+			if (!input.empty()) list.addListElement(input);
+		}
+		result.addDictKeyValue(key, list);
+	}
+	return result;
+}
+
+TclObject ColecoJoystick::getInitialConfig() const
+{
+	auto hostKeys = getHostKeyConfig(id);
+	auto hostJoystick = getDefaultConfig(JoystickId(id - 1), joystickManager);
+	TclObject result(TclObject::MakeDictTag{});
+	for (auto key : keyNames) {
+		TclObject list;
+		for (const auto& config : {hostKeys, hostJoystick}) {
+			if (auto inputs = config.getOptionalDictValue(TclObject(key))) {
+				for (auto input : *inputs) list.addListElement(input);
+			}
+		}
+		result.addDictKeyValue(key, list);
+	}
+	return result;
+}
+
 ColecoJoystick::ColecoJoystick(CommandController& commandController_,
                                MSXEventDistributor& eventDistributor_,
                                StateChangeDistributor& stateChangeDistributor_,
@@ -54,17 +141,18 @@ ColecoJoystick::ColecoJoystick(CommandController& commandController_,
 	, stateChangeDistributor(stateChangeDistributor_)
 	, joystickManager(joystickManager_)
 	, configSetting(commandController, tmpStrCat("colecojoystick", id_, "_config"),
-		"colecojoystick mapping configuration", getDefaultConfig(JoystickId(id_ - 1), joystickManager).getString())
+		"colecojoystick mapping configuration", "")
 	, description(strCat("ColecoVision controller ", id_, ". Mapping is fully configurable."))
 	, id(id_)
 {
+	configSetting.setDefaultValue(getInitialConfig());
 	configSetting.setChecker([this](const TclObject& newValue) {
 		this->checkJoystickConfig(newValue); });
 	try {
 		// fill in 'bindings'
 		checkJoystickConfig(configSetting.getValue());
 	} catch (MSXException& /*e*/) {
-		configSetting.setValue(getDefaultConfig(JoystickId(id - 1), joystickManager));
+		configSetting.setValue(getInitialConfig());
 	}
 	joystickManager.attach(*this);
 }
@@ -173,7 +261,7 @@ void ColecoJoystick::stopReplay(EmuTime time) noexcept
 void ColecoJoystick::update(const JoystickManager& /*manager*/) noexcept
 {
 	// A host joystick was added or removed: the default mapping may change.
-	configSetting.setDefaultValue(getDefaultConfig(JoystickId(id - 1), joystickManager));
+	configSetting.setDefaultValue(getInitialConfig());
 }
 
 
