@@ -77,6 +77,8 @@ private:
 	void writeIoEnabler1(uint8_t value);
 	void writeIoEnabler2(uint8_t value);
 
+	void loadOpllVoices();
+
 	// sound chips, port 0 address, port 1 data
 	void writeOpll(bool port, uint8_t value, EmuTime time);
 	[[nodiscard]] uint8_t readOpl2(bool port, EmuTime time);

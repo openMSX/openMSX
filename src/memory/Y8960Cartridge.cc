@@ -51,9 +51,14 @@
 #include "Y8960Cartridge.hh"
 
 #include "CacheLine.hh"
+#include "DeviceConfig.hh"
 #include "DummyAY8910Periphery.hh"
+#include "HardwareConfig.hh"
 #include "MSXCPUInterface.hh"
+#include "MSXCliComm.hh"
+#include "MSXException.hh"
 #include "MSXMotherBoard.hh"
+#include "XMLElement.hh"
 #include "serialize.hh"
 
 #include "narrow.hh"
@@ -64,6 +69,7 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <span>
 
 namespace openmsx {
 
@@ -189,6 +195,7 @@ Y8960Cartridge::Y8960Cartridge(const DeviceConfig& config, Rom&& rom_)
 	, mixerDebuggable(getMotherBoard(), getName())
 	, ram(config, getName() + " RAM", "Y8960 RAM", RAM_BANKS * 0x2000)
 {
+	loadOpllVoices();
 	powerUp(getCurrentTime());
 	auto& cpu = getCPUInterface();
 	cpu.register_IO_Out_range(0xA4, 2, this);
@@ -202,6 +209,49 @@ Y8960Cartridge::~Y8960Cartridge()
 	auto& cpu = getCPUInterface();
 	cpu.unregister_IO_Out_range(0xA4, 2, this);
 	cpu.unregister_IO_Out_range(0xAA, 2, this);
+}
+
+void Y8960Cartridge::loadOpllVoices()
+{
+	static constexpr const char* ID = "y8960-opll-voices";
+	auto load = [&](DeviceConfig& config) {
+		Rom voices(getName() + " OPLL voices", "rom", config, ID,
+		           Rom::SizeCheck().is(YM2413::VOICE_ROM_SIZE));
+		opll.setVoiceRom(std::span<const uint8_t, YM2413::VOICE_ROM_SIZE>(voices));
+	};
+	try {
+		if (getDeviceConfig().findChildWithAttribute("rom", "id", ID)) {
+			load(getDeviceConfig2());
+		} else {
+			// A ROM image that is run with '-romtype Y8960Cartridge'
+			// doesn't use HRA_Y8960.xml, and older savestates don't
+			// have this tag. So use the same tag from here.
+			//  - Combine it with the config of the machine: with the
+			//    one of a ROM image it's not searched in the system
+			//    ROMs.
+			//  - This can't be a static document: Rom adds a child
+			//    that is owned by the document of the machine.
+			XMLDocument doc;
+			auto* device = doc.allocateElement("Y8960");
+			auto* rom_ = device->setFirstChild(doc.allocateElement("rom"));
+			rom_->setFirstAttribute(doc.allocateAttribute("id", ID));
+			rom_->setFirstChild(doc.allocateElement("sha1", "1cb014e2c5b357444c426a11574b4fa896c0c3d4"))
+			    ->setNextSibling(doc.allocateElement("filename", "y8960_opll_voices.bin"));
+			DeviceConfig config(*getMotherBoard().getMachineConfig(), *device);
+			load(config);
+		}
+	} catch (MSXException& e) {
+		// Only warn once per session. But the GUI tests the extensions
+		// on a machine that doesn't show messages, that one doesn't count.
+		static bool alreadyWarned = false;
+		auto& cliComm = getCliComm();
+		if (!alreadyWarned && !cliComm.getSuppressMessages()) {
+			alreadyWarned = true;
+			cliComm.printWarning(
+				e.getMessage(), "\nMost of the OPLL's instruments will sound "
+				"different from those of the real cartridge.");
+		}
+	}
 }
 
 void Y8960Cartridge::powerUp(EmuTime time)
