@@ -65,19 +65,14 @@ proc get_volume_expr {soundchip channel} {
 				return "expr {($rhythm_expr & 0x20) ? 0.0 : $music_mode_expr}"
 			} elseif {$channel < 14} {
 				# rhythm channel (when rhythm mode enabled)
-				if {$channel < 12} {
-					set vol_expr "(\[debug read $regs [expr {$channel + 0x30 - 3}]\] & 0x0F)"
-				} else {
-					set vol_expr "(\[debug read $regs [expr {$channel + 0x2E - 3}]\] >> 4)"
-				}
 				switch $channel {
-					 9 {set mask 0x30} ;# BD
-					10 {set mask 0x28} ;# SD
-					11 {set mask 0x24} ;# TOM
-					12 {set mask 0x22} ;# T-CYM
-					13 {set mask 0x21} ;# HH
+					 9 {set mask 0x30; set vol_expr "(\[debug read $regs 0x36\] & 0x0F)"} ;# BD
+					10 {set mask 0x28; set vol_expr "(\[debug read $regs 0x37\] & 0x0F)"} ;# SD
+					11 {set mask 0x24; set vol_expr "(\[debug read $regs 0x38\] >> 4)"}   ;# TOM
+					12 {set mask 0x22; set vol_expr "(\[debug read $regs 0x38\] & 0x0F)"} ;# T-CYM
+					13 {set mask 0x21; set vol_expr "(\[debug read $regs 0x37\] >> 4)"}   ;# HH
 				}
-				return "expr {($rhythm_expr & $mask) ? (15 - $vol_expr) / 15.0 : 0.0}"
+				return "expr {(($rhythm_expr & $mask) == $mask) ? (15 - $vol_expr) / 15.0 : 0.0}"
 			} else {
 				error "Unknown channel: $channel for $soundchip!"
 			}
@@ -104,7 +99,7 @@ proc get_volume_expr {soundchip channel} {
 					12 {set mask 0x22; set ofst 0x55} ;# CYM (slot 18)
 					13 {set mask 0x21; set ofst 0x51} ;# HH  (slot 13)
 				}
-				return "expr {($rhythm_expr & $mask) ? [subst $vol_expr] : 0.0}"
+				return "expr {(($rhythm_expr & $mask) == $mask) ? [subst $vol_expr] : 0.0}"
 			} elseif {$channel < 15} {
 				# ADPCM
 				# can we output 0 when no sample is playing?
@@ -160,8 +155,8 @@ proc get_frequency_expr {soundchip channel} {
 			set basefreq [expr {3579545.454545 / 72.0}]
 			set factor [expr {$basefreq / (1 << 18)}]
 			if {$channel >= 9} {
-				#drums
-				incr channel -3
+				# drums: BD, SD, TOM, T-CYM, HH
+				set channel [lindex {6 7 8 8 7} [expr {$channel - 9}]]
 			}
 			return "expr {(\[debug read $regs [expr {$channel + 0x10}]\] + 256 * ((\[debug read $regs [expr {$channel + 0x20}]\]) & 1)) * $factor * (1 << (((\[debug read $regs [expr {$channel + 0x20}]\]) & 15) >> 1))}"
 		}
@@ -174,8 +169,8 @@ proc get_frequency_expr {soundchip channel} {
 			} else {
 				set factor [expr {$basefreq / (1 << 19)}]
 				if {$channel >= 9} {
-					#drums
-					incr channel -3
+					# drums: BD, SD, TOM, CYM, HH
+					set channel [lindex {6 7 8 8 7} [expr {$channel - 9}]]
 				}
 				return "expr {(\[debug read $regs [expr {$channel + 0xA0}]\] + 256 * ((\[debug read $regs [expr {$channel + 0xB0}]\]) & 3)) * $factor * (1 << (((\[debug read $regs [expr {$channel + 0xB0}]\]) & 31) >> 2))}"
 			}
