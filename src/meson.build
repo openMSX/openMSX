@@ -574,6 +574,7 @@ test_sources = files(
     'unittest/TclArgParser.cc',
     'unittest/TclObject_test.cc',
     'unittest/TigerTree_test.cc',
+    'unittest/TsxParser_test.cc',
     'unittest/UnapiNetWire_test.cc',
     'unittest/VectorPathDsl_test.cc',
     'unittest/WavData_test.cc',

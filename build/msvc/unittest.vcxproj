@@ -194,6 +194,7 @@
     <ClCompile Include="$(OpenMSXSrcDir)\unittest\TclArgParser.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\unittest\TclObject_test.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\unittest\TigerTree_test.cc" />
+    <ClCompile Include="$(OpenMSXSrcDir)\unittest\TsxParser_test.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\unittest\UnapiNetWire_test.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\unittest\VectorPathDsl_test.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\unittest\WavData_test.cc" />
