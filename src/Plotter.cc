@@ -63,7 +63,6 @@ MSXPlotter::MSXPlotter(MSXMotherBoard& motherBoard)
 			{"thick",    PenThickness::Thick}})
 {
 	resetSettings();
-	ensurePrintPage();
 }
 
 MSXPlotter::~MSXPlotter()
