@@ -1463,7 +1463,9 @@ void YM2413::writePort(bool port, uint8_t value, EmuTime time)
 	}
 
 	writes[cycle_offset] = {.port = port, .value = value};
-	if (port && (write_address == 0xf)) {
+	// Not 'write_address': that's only updated by the emulation, so not yet
+	// when the address was written in this same sample.
+	if (port && (latch == 0xf)) {
 		test_mode_active = true;
 	}
 
