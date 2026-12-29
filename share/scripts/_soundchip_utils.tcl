@@ -73,9 +73,9 @@ proc get_volume_expr {soundchip channel} {
 				switch $channel {
 					 9 {set mask 0x30} ;# BD
 					10 {set mask 0x28} ;# SD
-					11 {set mask 0x22} ;# T-CYM
-					12 {set mask 0x21} ;# HH
-					13 {set mask 0x24} ;# TOM
+					11 {set mask 0x24} ;# TOM
+					12 {set mask 0x22} ;# T-CYM
+					13 {set mask 0x21} ;# HH
 				}
 				return "expr {($rhythm_expr & $mask) ? (15 - $vol_expr) / 15.0 : 0.0}"
 			} else {
@@ -100,9 +100,9 @@ proc get_volume_expr {soundchip channel} {
 				switch $channel {
 					 9 {set mask 0x30; set ofst 0x53} ;# BD  (slot 16)
 					10 {set mask 0x28; set ofst 0x54} ;# SD  (slot 17)
-					11 {set mask 0x22; set ofst 0x55} ;# CYM (slot 18)
-					12 {set mask 0x21; set ofst 0x51} ;# HH  (slot 13)
-					13 {set mask 0x24; set ofst 0x52} ;# TOM (slot 14)
+					11 {set mask 0x24; set ofst 0x52} ;# TOM (slot 14)
+					12 {set mask 0x22; set ofst 0x55} ;# CYM (slot 18)
+					13 {set mask 0x21; set ofst 0x51} ;# HH  (slot 13)
 				}
 				return "expr {($rhythm_expr & $mask) ? [subst $vol_expr] : 0.0}"
 			} elseif {$channel < 15} {

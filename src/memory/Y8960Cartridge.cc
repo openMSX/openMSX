@@ -106,11 +106,11 @@ static constexpr unsigned SSG_REGS = 0x1E;
 // The NukeYKT core puts the rhythm out as HH, TOM, BD, SD, TC, after the 9
 // melodic channels. Each takes the pan of the channel it sounds on: BD 7,
 // HH and SD 8, TOM and TC 9.
-static constexpr std::array<uint8_t, 5> OPLL_RHYTHM_CHANNEL = {7, 8, 6, 7, 8};
+static constexpr std::array<uint8_t, 5> OPLL_RHYTHM_CHANNEL = {6, 7, 8, 8, 7};
 
 // Y8950 puts the rhythm out as BD, SD, CYM, HH, TOM, then the ADPCM. The
 // rhythm takes the pans of channels 7-9 like the OPLL's, the ADPCM its own.
-static constexpr std::array<uint8_t, 6> OPL2_RHYTHM_CHANNEL = {6, 7, 8, 7, 8, 9};
+static constexpr std::array<uint8_t, 6> OPL2_RHYTHM_CHANNEL = {6, 7, 8, 8, 7, 9};
 
 static constexpr float SSG_LEVEL = 15003.0f / 30000.0f;
 
