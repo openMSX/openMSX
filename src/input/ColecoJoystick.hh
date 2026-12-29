@@ -50,7 +50,7 @@ public:
 	};
 
 	/** Keypad state, active low: bit 0-9 = keys '0'-'9', bit 10 = '*',
-	  * bit 11 = '#' (same layout as rows 2/3 of the 'cvjoy' key matrix).
+	  * bit 11 = '#'.
 	  */
 	[[nodiscard]] unsigned getKeypad() const { return (status >> 6) & 0xFFF; }
 

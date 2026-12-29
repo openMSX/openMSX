@@ -58,7 +58,7 @@ class Keyboard final : private MSXEventListener, private StateChangeListener
 {
 public:
 	static constexpr int MAX_KEYSYM = 0x150;
-	enum class Matrix : uint8_t { MSX, SVI, CVJOY, SEGA, NUM };
+	enum class Matrix : uint8_t { MSX, SVI, SEGA, NUM };
 
 	/** Constructs a new Keyboard object.
 	 * @param motherBoard ref to the motherBoard
