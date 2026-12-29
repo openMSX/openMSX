@@ -313,7 +313,7 @@ static constexpr auto getMSXMapping()
 		M{P{0x22}, K{SDLK_COMMA},       S{SDL_SCANCODE_COMMA}},
 		M{P{0x23}, K{SDLK_PERIOD},      S{SDL_SCANCODE_PERIOD}},
 		M{P{0x24}, K{SDLK_SLASH},       S{SDL_SCANCODE_SLASH}},
-		M{P{0x25}, K{SDLK_RCTRL},       S{SDL_SCANCODE_RCTRL, SDL_SCANCODE_NONUSBACKSLASH}}, // Acc / BACKSLASH on Japanese keyboard
+		M{P{0x25}, K{SDLK_RCTRL},       S{SDL_SCANCODE_RCTRL, SDL_SCANCODE_INTERNATIONAL1}}, // Acc / the key left of the right SHIFT on a Japanese keyboard ('\', '_' and kana 'ろ' ('ro') on its keycap)
 		M{P{0x26}, K{SDLK_A},           S{SDL_SCANCODE_A}},
 		M{P{0x27}, K{SDLK_B},           S{SDL_SCANCODE_B}},
 
