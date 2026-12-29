@@ -639,6 +639,7 @@ static constexpr auto msxDefaultKeyMapping = std::to_array<DefaultKeyMapping>({
 	{MsxKeyName::NUMPAD_MINUS,    {SDLK_KP_MINUS}},
 	{MsxKeyName::NUMPAD_COMMA,    {SDLK_KP_COMMA, SDLK_KP_ENTER}},
 	{MsxKeyName::NUMPAD_PERIOD,   {SDLK_KP_PERIOD}},
+	{MsxKeyName::NUMPAD_EQUALS,   {SDLK_KP_EQUALS}},
 	{MsxKeyName::CANCEL,          {SDLK_LGUI}},
 	{MsxKeyName::EXECUTE,         {SDLK_RGUI}},
 	{MsxKeyName::DEADKEY1,        {SDLK_RCTRL}},
@@ -1830,6 +1831,7 @@ static constexpr auto keypadKeyNames = std::to_array<std::pair<SDL_Keycode, MsxK
 	{SDLK_KP_9, MsxKeyName::NUMPAD_9}, {SDLK_KP_PERIOD, MsxKeyName::NUMPAD_PERIOD},
 	{SDLK_KP_DIVIDE, MsxKeyName::NUMPAD_SLASH}, {SDLK_KP_MULTIPLY, MsxKeyName::NUMPAD_ASTERISK},
 	{SDLK_KP_MINUS, MsxKeyName::NUMPAD_MINUS}, {SDLK_KP_PLUS, MsxKeyName::NUMPAD_PLUS},
+	{SDLK_KP_EQUALS, MsxKeyName::NUMPAD_EQUALS},
 });
 
 /*
