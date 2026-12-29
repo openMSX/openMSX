@@ -365,7 +365,7 @@ void ImGuiSettings::showMenu(MSXMotherBoard* motherBoard)
 					ComboBox("Keyboard mapping mode", *mappingModeSetting, kbdModeToolTips);
 				}
 			}
-			ImGui::MenuItem("Configure MSX joysticks", nullptr, &showConfigureJoystick);
+			ImGui::MenuItem("Configure emulated controllers", nullptr, &showConfigureJoystick);
 			auto& grabInputSetting = reactor.getInputEventGenerator().getGrabInput();
 			bool grabInput = grabInputSetting.getBoolean();
 			if (auto shortCut = getShortCutForCommand(hotKey, "toggle grabinput");
@@ -1310,9 +1310,9 @@ void ImGuiSettings::paintJoystick(MSXMotherBoard& motherBoard, JoystickManager& 
 		// room for the bindings table plus the (upright) controller next to it
 		ImGui::SetNextWindowSizeConstraints(gl::vec2{470, 420}, gl::vec2{FLT_MAX, FLT_MAX});
 	}
-	im::Window("Configure MSX joysticks", &showConfigureJoystick, [&]{
+	im::Window("Configure emulated controllers", &showConfigureJoystick, [&]{
 		ImGui::SetNextItemWidth(13.0f * ImGui::GetFontSize());
-		bool justChanged = im::Combo("Select joystick", joystickToGuiString(joystick).c_str(), [&]{
+		bool justChanged = im::Combo("Select controller", joystickToGuiString(joystick).c_str(), [&]{
 			for (const auto& j : xrange(NUM_CONTROLLERS)) {
 				if (!isAvailable(j, motherBoard)) continue;
 				if (ImGui::Selectable(joystickToGuiString(j).c_str())) {
