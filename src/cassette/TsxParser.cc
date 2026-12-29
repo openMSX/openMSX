@@ -122,6 +122,13 @@ TsxParser::TsxParser(std::span<const uint8_t> file)
 			error(strCat("Unsupported block: #", hex_string<2>(blockId)));
 		}
 	}
+
+	// The last pulse on the tape must also end with an edge. After the end
+	// of the tape the comparator in CassettePort sees a high level, so when
+	// the last pulse is high, add a low pulse.
+	if (!output.empty() && (segmentLevel(output.back()) == Level::HIGH)) {
+		writeSegment(2000, Level::LOW);
+	}
 }
 
 void TsxParser::writeSegment(uint32_t tStates, Level level)
