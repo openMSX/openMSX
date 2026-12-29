@@ -638,6 +638,16 @@ template<uint32_t CYCLES> ALWAYS_INLINE uint8_t YM2413::envelopeRate(
 	                                         : (0x3c | (tmp & 3)));
 }
 
+// The direction (true: down) in which the AM steps from 'counter'.
+// Only call this on a normal AM step, also when the test-mode makes the counter
+// run faster. So then it mostly runs past the turning points: that gives a
+// sawtooth.
+[[nodiscard]] static constexpr bool amDirection(bool down, uint16_t counter)
+{
+	return down ? ((counter & 0x7f) != 0)
+	            : ((counter & 0x69) == 0x69);
+}
+
 template<uint32_t CYCLES, bool TEST_MODE> ALWAYS_INLINE void YM2413::doLFO(bool& lfo_am_car)
 {
 	if constexpr (TEST_MODE) {
@@ -657,11 +667,7 @@ template<uint32_t CYCLES, bool TEST_MODE> ALWAYS_INLINE void YM2413::doLFO(bool&
 		            : 0;
 
 		if constexpr (CYCLES == 0) {
-			if (lfo_am_dir && (lfo_am_counter & 0x7f) == 0) {
-				lfo_am_dir = false;
-			} else if (!lfo_am_dir && (lfo_am_counter & 0x69) == 0x69) {
-				lfo_am_dir = true;
-			}
+			if (lfo_am_step) lfo_am_dir = amDirection(lfo_am_dir, lfo_am_counter);
 		}
 
 		auto am_bit = (lfo_am_counter & 1) + am_inc + ((CYCLES < 9) ? lfo_am_car : false);
@@ -680,16 +686,9 @@ template<uint32_t CYCLES, bool TEST_MODE> ALWAYS_INLINE void YM2413::doLFO(bool&
 		}
 	} else {
 		if constexpr (CYCLES == 17) {
-			int delta = lfo_am_dir ? -1 : 1;
-
-			if (lfo_am_dir && (lfo_am_counter & 0x7f) == 0) {
-				lfo_am_dir = false;
-			} else if (!lfo_am_dir && (lfo_am_counter & 0x69) == 0x69) {
-				lfo_am_dir = true;
-			}
-
 			if (lfo_am_step) {
-				lfo_am_counter = (lfo_am_counter + delta) & 0x1ff;
+				lfo_am_dir = amDirection(lfo_am_dir, lfo_am_counter);
+				lfo_am_counter = (lfo_am_counter + (lfo_am_dir ? -1 : 1)) & 0x1ff;
 			}
 
 			lfo_counter++;
@@ -1297,11 +1296,9 @@ void YM2413::advanceCounters(unsigned k)
 
 	// LFO: most samples only increment 'lfo_counter'. The others are: the
 	// ones where the counter reaches a multiple of 64, and after that the
-	// one or two where the tremolo steps and settles.
+	// one where the tremolo steps.
 	for (auto n = k; n; --n) {
 		bool settled = !lfo_am_step
-		            && !( lfo_am_dir && ((lfo_am_counter & 0x7f) == 0))
-		            && !(!lfo_am_dir && ((lfo_am_counter & 0x69) == 0x69))
 		            && (lfo_am_out == ((lfo_am_counter >> 3) & 0x0f));
 		if (settled) {
 			auto j = std::min(n, 0x3fu - (lfo_counter & 0x3f));
