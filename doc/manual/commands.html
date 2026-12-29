@@ -4719,7 +4719,7 @@ current MSX model can be:</p>
 
   <h3><a id="kbd_mapping_mode">kbd_mapping_mode</a></h3>
 
-  <p>The keyboard driver can work in several mapping modes: CHARACTER, POSITIONAL or KEY.</p>
+  <p>The keyboard driver can work in several mapping modes: CHARACTER, KEY or POSITIONAL.</p>
 
   <dl>
     <dt>CHARACTER mapping:</dt>
@@ -4731,15 +4731,23 @@ current MSX model can be:</p>
   when he has a US-QWERTY keyboard and is working on a Japanese MSX.<br/>
   In other words: in this mode openMSX is aware of both the host and the MSX keyboard layout and tries to remap host key-combinations to the corresponding MSX key-combinations that produce the same character.<br/>
   Special host keys (like CURSOR keys or CAPSLOCK) are mapped directly to the corresponding MSX keys.<br/>
-  Note that CHARACTER mode isn't perfect (help to improve it is always appreciated). In some cases it may be more convenient or even required to use one of the other mapping modes.</dd>
+  Note that CHARACTER mode isn't perfect (help to improve it is always appreciated). See below for which mode fits which situation.</dd>
+
+    <dt>KEY mapping:</dt>
+    <dd>A host key presses the MSX key with the same character on its keycap: the 'A' host key presses the 'A' MSX key, also on an MSX with an AZERTY keyboard, and the ';' host key presses the MSX key with ';'. (That's the key that types the character without modifiers; letters and digits may need SHIFT, e.g. the digits on a French MSX.) A host key whose character isn't on a keycap of the MSX presses the key at the same place on an international keyboard of the computer family.<br/>
+    This mode remaps individual keys, not key combinations: the modifiers are passed on as they are. So this mode works best when the host keyboard has the same layout as the MSX keyboard: then every host key, also with SHIFT, GRAPH or CODE, does what the same key does on the MSX.<br/>
+    When the layouts differ, some characters can't be typed this way. Example: on a modern French (AZERTY) PC keyboard, '-' and '6' share a key, but a French MSX has them on two different keys. The host key presses the MSX key with '6', so '-' can't be typed in KEY mode. Similarly, SHIFT+'3' on a French host keyboard (which types '3') presses SHIFT+'3' on an international MSX (which types '#'). To type text with a host keyboard that has a different layout, use CHARACTER mode.</dd>
 
     <dt>POSITIONAL mapping:</dt>
     <dd>In this mode both the host and the MSX keyboard layout are ignored. Host keys get mapped to MSX keys that are (approximately) in the same position on both keyboards. (More technically, host 'scan-codes' get mapped to MSX 'keyboard-matrix positions'.)</dd>
-
-    <dt>KEY mapping:</dt>
-    <dd>This mode is deprecated, it's superseded by the previous two modes and may get removed in a future openMSX release.<br/>
-    This mode has rudimentary knowledge about the host keyboard layout, but no knowledge about the MSX keyboard layout. It remaps individual keys, not key combinations. Take for example a French AZERTY host keyboard and an emulated MSX with 'international' keyboard layout. Pressing the 'A' host key correctly maps to the 'A' MSX key. But pressing SHIFT+'3' on the host (which produces '3'), maps to SHIFT+'3' on the MSX keyboard (which produces '#').</dd>
   </dl>
+
+  <p>Which mode fits best:</p>
+  <ul>
+    <li><code>CHARACTER</code>: for typing text (BASIC, word processors), especially when the host keyboard has a different layout from the MSX keyboard. This is the default.</li>
+    <li><code>KEY</code>: when the host keyboard has the same layout as the MSX keyboard (e.g. a German host keyboard on a German MSX) and you want the keys to act exactly as on the MSX. Unlike in CHARACTER mode, AltGr (CODE) combinations then give the CODE characters printed on the MSX keys instead of the AltGr characters of the host, and openMSX doesn't press SHIFT or switch the lock keys by itself (e.g. kana stays on, to type kana with the MSX kana lock).</li>
+    <li><code>POSITIONAL</code>: for games and other programs that use keys for their place rather than their character. Also when you want the MSX layout under your fingers, as printed on the real MSX, regardless of the labels on your host keyboard. With a Japanese host keyboard on a Japanese MSX, this mode works well too.</li>
+  </ul>
 
   <div class="subsectiontitle">
     usage:
@@ -4756,6 +4764,12 @@ current MSX model can be:</p>
       <td><code>set&nbsp;kbd_mapping_mode&nbsp;CHARACTER</code></td>
 
       <td>Set the CHARACTER mapping mode</td>
+    </tr>
+
+    <tr>
+      <td><code>set&nbsp;kbd_mapping_mode&nbsp;KEY</code></td>
+
+      <td>Set the KEY mapping mode</td>
     </tr>
 
     <tr>

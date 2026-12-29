@@ -203,6 +203,14 @@ static constexpr array_with_enum_index<Keyboard::Matrix, ModifierNames> modifier
 // The built-in host keys of the character keys (letters, digits, symbols and
 // space), by matrix position. The other MSX keys are in the default value of
 // the key mapping setting, see the DefaultKeyMapping tables below.
+// - hostKeyCodes (KEY mode, and CHARACTER mode for host keys that don't type a
+//   character): the position of a keycode on an international keyboard of the
+//   computer family. A character key of this MSX with the same character on
+//   its keycap comes first (see adaptToKeymap()), so these positions are used
+//   for the characters that this MSX doesn't have on a keycap, and for the few
+//   keycodes that aren't characters (e.g. Right CTRL, the Sega keypad).
+// - hostScanCodes (POSITIONAL mode): a host key at a place on a US keyboard
+//   presses the key at the same place.
 struct MsxKeyScanMapping {
 	KeyMatrixPosition msx;
 	std::array<SDL_Keycode, 3> hostKeyCodes;
@@ -730,26 +738,35 @@ static constexpr array_with_enum_index<Keyboard::Matrix, std::string_view> keyMa
 	return result;
 }
 
+// The key of this MSX with the character of a host key (its keycode is that
+// character) on its keycap: the key that types it without modifiers, according
+// to its unicode keymap. Letters and digits may need SHIFT, they are still on
+// the keycap: on Sega keyboards lower case letters need SHIFT, and on French
+// and Russian keyboards the digits. Or an invalid position: then the key would
+// produce a different character (e.g. '=' needs SHIFT on a Japanese MSX), or
+// none.
+static KeyMatrixPosition getKeyForCharacter(SDL_Keycode keyCode, const UnicodeKeymap& keymap)
+{
+	bool isCharacter = (' ' < keyCode) && (keyCode != 0x7F) && !(keyCode & SDLK_SCANCODE_MASK);
+	if (!isCharacter) return {};
+	auto keyInfo = keymap.get(keyCode);
+	if (!keyInfo.isValid()) return {};
+	bool isLetterOrDigit = (('a' <= keyCode) && (keyCode <= 'z')) || (('0' <= keyCode) && (keyCode <= '9'));
+	uint8_t allowedMods = isLetterOrDigit ? KeyInfo::SHIFT_MASK : 0;
+	return ((keyInfo.modMask & ~allowedMods) == 0) ? keyInfo.pos : KeyMatrixPosition{};
+}
+
 // The character keys (letters, digits, symbols) in the keycode tables are at
-// their position on an international MSX keyboard. Move them to their position
-// on the keyboard of this MSX, according to its unicode keymap. Only when that
-// key produces the character without modifiers (for letters SHIFT is fine as
-// well, e.g. on Sega keyboards lower case letters need SHIFT), otherwise the
-// key would produce a different character (e.g. '=' needs SHIFT on a Japanese
-// MSX) and the fixed position is as good a guess as any.
+// their position on an international MSX keyboard. Move them to the key of
+// this MSX that types the same character (see getKeyForCharacter()); for the
+// others the fixed position is as good a guess as any.
 static std::vector<KeyCodeMsxMapping> adaptToKeymap(
 	std::span<const KeyCodeMsxMapping> tab, const UnicodeKeymap& keymap)
 {
 	std::vector<KeyCodeMsxMapping> result(tab.begin(), tab.end());
 	for (auto& [keyCode, pos] : result) {
-		bool isPrintableAscii = (' ' < keyCode) && (keyCode < 0x7F);
-		if (!isPrintableAscii) continue;
-		auto keyInfo = keymap.get(keyCode);
-		if (!keyInfo.isValid()) continue;
-		bool isLetter = ('a' <= keyCode) && (keyCode <= 'z');
-		uint8_t allowedMods = isLetter ? KeyInfo::SHIFT_MASK : 0;
-		if ((keyInfo.modMask & ~allowedMods) == 0) {
-			pos = keyInfo.pos;
+		if (auto key = getKeyForCharacter(keyCode, keymap); key.isValid()) {
+			pos = key;
 		}
 	}
 	// the keycodes didn't change, so the result is still sorted
@@ -795,7 +812,6 @@ Keyboard::Keyboard(MSXMotherBoard& motherBoard,
 	, stateChangeDistributor(stateChangeDistributor_)
 	, eventDistributor(eventDistributor_)
 	, joystickManager(motherBoard.getReactor().getInputEventGenerator().getJoystickManager())
-	, keyCodeTab (defaultKeyCodeMappings [matrix_])
 	, scanCodeTab(defaultScanCodeMappings[matrix_])
 	, keyMatrixUpCmd  (commandController, stateChangeDistributor, scheduler_)
 	, keyMatrixDownCmd(commandController, stateChangeDistributor, scheduler_)
@@ -833,7 +849,8 @@ Keyboard::Keyboard(MSXMotherBoard& motherBoard,
 			}
 		}
 	}
-	characterKeyCodeTab = adaptToKeymap(keyCodeTab, keyboardInfo.getUnicodeKeymap());
+
+	keyCodeTab = adaptToKeymap(defaultKeyCodeMappings[matrix_], keyboardInfo.getUnicodeKeymap());
 
 	std::ranges::fill(keyMatrix,     255);
 	std::ranges::fill(cmdKeyMatrix,  255);
@@ -1687,11 +1704,12 @@ void Keyboard::processSdlKey(EmuTime time, SDLKey key)
 			process(pos);
 		}
 	} else {
-		auto tab = (keyboardSettings.getMappingMode() == KeyboardSettings::MappingMode::CHARACTER)
-		         ? std::span<const KeyCodeMsxMapping>(characterKeyCodeTab)
-		         : keyCodeTab;
-		if (const auto* mapping = binary_find(tab, key.keycode, {}, &KeyCodeMsxMapping::hostKeyCode)) {
+		if (const auto* mapping = binary_find(keyCodeTab, key.keycode, {}, &KeyCodeMsxMapping::hostKeyCode)) {
 			process(mapping->msx);
+		} else if (auto pos = getKeyForCharacter(key.keycode, keyboardInfo.getUnicodeKeymap()); pos.isValid()) {
+			// a host key that isn't in the table (e.g. 'é' on a French
+			// host keyboard): the key of this MSX with that character
+			process(pos);
 		}
 	}
 }

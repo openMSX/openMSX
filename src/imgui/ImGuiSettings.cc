@@ -76,7 +76,7 @@ namespace openmsx {
 // handled (in the menu and in the keyboard mapping window).
 static constexpr std::array kbdModeToolTips = {
 	EnumToolTip{.value = "CHARACTER",  .tip = "Letters, digits, symbols and space: you type a character, and the keys that type it on this machine are pressed."},
-	EnumToolTip{.value = "KEY",        .tip = "Letters, digits, symbols and space: a host key presses the key at the same place on an international keyboard of this computer family."},
+	EnumToolTip{.value = "KEY",        .tip = "Letters, digits, symbols and space: a host key presses the key with the same character on its keycap on this machine."},
 	EnumToolTip{.value = "POSITIONAL", .tip = "Letters, digits, symbols and space: the place of a key on a US host keyboard presses the key at the same place on this machine."},
 };
 

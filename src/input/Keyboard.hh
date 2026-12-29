@@ -226,9 +226,11 @@ private:
 	EventDistributor& eventDistributor;
 	JoystickManager& joystickManager;
 
-	std::span<const KeyCodeMsxMapping> keyCodeTab;
-	// keyCodeTab adapted to the keyboard layout of this MSX, for CHARACTER mode
-	std::vector<KeyCodeMsxMapping> characterKeyCodeTab;
+	// The host keys of the character keys by keycode (KEY mode, and CHARACTER
+	// mode for keys that don't type a character, e.g. CTRL+letter): the keys
+	// of this MSX with the same character, or else their position on an
+	// international keyboard of the family (see adaptToKeymap()).
+	std::vector<KeyCodeMsxMapping> keyCodeTab;
 	std::span<const ScanCodeMsxMapping> scanCodeTab;
 
 	// the positions of the modifier keys (from the keyboard_info file)
