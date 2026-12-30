@@ -6,6 +6,7 @@
 #include "Thread.hh"
 
 #include "ScopedAssign.hh"
+#include "strCat.hh"
 #include "stl.hh"
 
 #include <cassert>
@@ -63,36 +64,58 @@ void GlobalCliComm::setAllowExternalCommands()
 	}
 }
 
+GlobalCliComm::LoadingScope::LoadingScope(GlobalCliComm& cliComm_)
+	: cliComm(cliComm_)
+{
+	++cliComm.loadingScopes;
+}
+
+GlobalCliComm::LoadingScope::~LoadingScope()
+{
+	--cliComm.loadingScopes;
+}
+
 void GlobalCliComm::log(LogLevel level, std::string_view message, float fraction)
 {
 	assert(Thread::isMainThread());
 
-	if (delivering) {
-		// Don't allow recursive calls, this would hang while trying to
-		// acquire the mutex below. But also when we would change
-		// this to a recursive-mutex, this could result in an infinite
-		// loop.
-		// One example of a recursive invocation is when something goes
-		// wrong in the Tcl proc attached to message_callback (e.g. the
-		// font used to display the message could not be loaded).
-		std::cerr << "Recursive cliComm message: " << message << '\n';
+	auto deliver = [&](std::string_view msg) {
+		if (delivering) {
+			// Don't allow recursive calls, this would hang while trying to
+			// acquire the mutex below. But also when we would change
+			// this to a recursive-mutex, this could result in an infinite
+			// loop.
+			// One example of a recursive invocation is when something goes
+			// wrong in the Tcl proc attached to message_callback (e.g. the
+			// font used to display the message could not be loaded).
+			std::cerr << "Recursive cliComm message: " << msg << '\n';
+			return;
+		}
+		ScopedAssign sa(delivering, true);
+
+		std::scoped_lock lock(mutex);
+		if (!listeners.empty()) {
+			for (const auto& l : listeners) {
+				l->log(level, msg, fraction);
+			}
+		} else {
+			// don't let the message get lost
+			std::cerr << msg;
+			if (level == LogLevel::PROGRESS && fraction >= 0.0f) {
+				std::cerr << "... " << int(100.0f * fraction) << '%';
+			}
+			std::cerr << '\n';
+		}
+	};
+
+	if ((level == LogLevel::WARNING) && (loadingScopes > 0)) {
+		bool isNew = shownWarnings.insert(std::string(message)).second;
+		if (!isNew) return;
+		deliver(strCat(message, "\n(This warning is not shown again "
+			"when loading during this session.)"));
 		return;
 	}
-	ScopedAssign sa(delivering, true);
-
-	std::scoped_lock lock(mutex);
-	if (!listeners.empty()) {
-		for (const auto& l : listeners) {
-			l->log(level, message, fraction);
-		}
-	} else {
-		// don't let the message get lost
-		std::cerr << message;
-		if (level == LogLevel::PROGRESS && fraction >= 0.0f) {
-			std::cerr << "... " << int(100.0f * fraction) << '%';
-		}
-		std::cerr << '\n';
-	}
+	deliver(message);
 }
 
 void GlobalCliComm::update(UpdateType type, std::string_view name, std::string_view value)

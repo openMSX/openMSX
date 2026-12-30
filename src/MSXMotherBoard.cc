@@ -56,6 +56,7 @@
 #include <functional>
 #include <iostream>
 #include <memory>
+#include <optional>
 #include <ranges>
 
 namespace openmsx {
@@ -1360,6 +1361,20 @@ void MSXMotherBoard::serialize(Archive& ar, unsigned version)
 	//    sharedStuffMap, msxCliComm, msxEventDistributor,
 	//    msxCommandController, slotManager, eventDelay,
 	//    debugger, msxMixer, panasonicMemory, ledStatus
+
+	// Loading a machine instantiates all its parts, which may give warnings
+	// that were already shown before, e.g. when the same savestate is loaded
+	// over and over, or for each snapshot of a replay. While loading,
+	// GlobalCliComm shows each warning only once per session.
+	// (A conditional expression with std::make_optional() and std::nullopt
+	// doesn't compile with MSVC 14.44: it wants to copy the optional.)
+	auto loadingScope = [&]() -> std::optional<GlobalCliComm::LoadingScope> {
+		if constexpr (Archive::IS_LOADER) {
+			return std::make_optional<GlobalCliComm::LoadingScope>(reactor.getGlobalCliComm());
+		} else {
+			return std::nullopt;
+		}
+	}();
 
 	// Scheduler must come early so that devices can query current time
 	ar.serialize("scheduler", *scheduler);
