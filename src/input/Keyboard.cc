@@ -684,7 +684,8 @@ static constexpr auto sviDefaultKeyMapping = std::to_array<DefaultKeyMapping>({
 	{MsxKeyName::NUMPAD_PLUS,     {SDLK_KP_PLUS}},
 	{MsxKeyName::NUMPAD_SLASH,    {SDLK_KP_DIVIDE}},
 	{MsxKeyName::NUMPAD_MINUS,    {SDLK_KP_MINUS}},
-	{MsxKeyName::NUMPAD_COMMA,    {SDLK_KP_COMMA, SDLK_KP_ENTER}},
+	{MsxKeyName::NUMPAD_COMMA,    {SDLK_KP_COMMA}},
+	{MsxKeyName::NUMPAD_ENTER,    {SDLK_KP_ENTER}},
 	{MsxKeyName::NUMPAD_PERIOD,   {SDLK_KP_PERIOD}},
 });
 static constexpr auto segaDefaultKeyMapping = std::to_array<DefaultKeyMapping>({
