@@ -161,8 +161,6 @@ void PluggableFactory::createAll(PluggingController& controller,
 #endif
 
 	// Printers
-	controller.registerPluggable(std::make_unique<ImagePrinterMSX>(
-		motherBoard));
 	controller.registerPluggable(std::make_unique<ImagePrinterEpson>(
 		motherBoard));
 	controller.registerPluggable(std::make_unique<MSXPlotter>(

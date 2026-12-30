@@ -126,29 +126,6 @@ private:
 	const bool graphicsHiLo;
 };
 
-// emulated MSX printer
-class ImagePrinterMSX final : public ImagePrinter
-{
-public:
-	explicit ImagePrinterMSX(MSXMotherBoard& motherBoard);
-
-	// Pluggable
-	[[nodiscard]] zstring_view getName() const override;
-	[[nodiscard]] zstring_view getDescription() const override;
-
-	template<typename Archive>
-	void serialize(Archive& ar, unsigned version);
-
-private:
-	[[nodiscard]] unsigned parseNumber(unsigned sizeStart, unsigned sizeChars);
-
-	[[nodiscard]] std::pair<unsigned, unsigned> getNumberOfDots() override;
-	void resetSettings() override;
-	[[nodiscard]] unsigned calcEscSequenceLength(uint8_t character) override;
-	void processEscSequence() override;
-	void processCharacter(uint8_t data) override;
-};
-
 // emulated Epson printer
 class ImagePrinterEpson final : public ImagePrinter
 {
