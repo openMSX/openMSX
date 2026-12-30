@@ -1,7 +1,9 @@
 """The keyboard_info files (share/keyboard_info/keyboard_info.<type>): the
 unicodemap and character set of a keyboard type, and the names of the keys in
-the key matrix (used by e.g. the msx_key_position command). Subcommands:
-geninfo and checkinfo.
+the key matrix (used by e.g. the msx_key_position command). A cell of the
+table can have more than one name, for a key that is on the keyboard more than
+once (e.g. a keypad key that is wired to a key of the main keyboard): the first
+one is the name of the key itself. Subcommands: geninfo and checkinfo.
 
 geninfo starts from the keyboard_info file of the closest existing keyboard
 (--base): that one gives the layout of the table, the names of the special
@@ -18,16 +20,18 @@ the character set. Only the names of the character keys of the key matrix
   the Sega keyboard, the cursor keys of the SVI; not a dead key, and not a
   name that another key gets), or else BLANK if the key types something with
   SHIFT. The kept names are reported: check them.
+The other names of a cell (after the first one) are kept.
 
 checkinfo checks the existing files:
-- the names of the character keys: they must be what geninfo makes of them,
+- the names of the character keys: they must be what geninfo makes of them
+  (the first name of a cell),
 - with --scans: the names of the keys that don't type a character, against
   what the BIOS of the scanned machines does at that position (the codes in
   matrices.py: key_codes and modifier_names; a key that types a text must be
   a function key, F1-F5). This is a sanity
   check: when it reports something, look at the key cap (e.g. on a photo).
 - that the unicodemap and the character set exist, and that no name occurs
-  twice (except BLANK).
+  twice (except BLANK), also not as the other name of a cell.
 """
 import glob
 import os
@@ -111,7 +115,8 @@ def derive_names(m, cs, positions):
 ROW_RE = re.compile(r'^row\s+(\d+)\s*\|(.*)\|\s*$')
 
 def read_table(lines):
-    """The rows of the key table: [(row, [name of bit 0, ..., bit 7])]."""
+    """The rows of the key table: [(row, [cell of bit 0, ..., bit 7])], a cell
+    with its names separated by spaces."""
     rows = []
     for l in lines:
         m = ROW_RE.match(l)
@@ -197,13 +202,13 @@ def generate(share, m, bpath, matrix, csname):
             if pos not in positions:
                 continue
             n = names.get(pos, '')
-            b = cells[bit]
+            b, *others = cells[bit].split() or ['']
             if (n in ('', 'BLANK') and b and b != 'BLANK' and not b.startswith('DEADKEY')
                     and b not in names.values()):
                 # the key types nothing without modifiers: keep the name
-                kept.append('%X%d %s' % (r, bit, cells[bit]))
+                kept.append('%X%d %s' % (r, bit, b))
             else:
-                cells[bit] = n
+                cells[bit] = ' '.join([x for x in [n] + others if x])
     return lines, rows, cs, unnamed, kept
 
 def cmd_geninfo(args):
@@ -282,13 +287,14 @@ def check_info(share, path, scans):
     if not info.get('charset') or not charset_path(share, info['charset']):
         problems.append('character set %s not found' % info.get('charset'))
     lines = open(path, encoding='utf-8').read().splitlines()
-    names = {(r, b): n for r, cells in read_table(lines) for b, n in enumerate(cells) if n}
+    all_names = {(r, b): c.split() for r, cells in read_table(lines) for b, c in enumerate(cells) if c}
+    names = {p: ns[0] for p, ns in all_names.items()}  # the first name of each cell
     known = openmsx_key_names()
     if known is not None:
-        for n in sorted(set(names.values()) - known):
+        for n in sorted({x for ns in all_names.values() for x in ns} - known):
             problems.append('%s is not an MSX key name of openMSX (src/input/MsxKeyName.cc)' % n)
-    for n in sorted(set(names.values()) - {'BLANK'}):
-        where = [p for p, x in names.items() if x == n]
+    for n in sorted({x for ns in all_names.values() for x in ns} - {'BLANK'}):
+        where = [p for p, ns in all_names.items() for x in ns if x == n]
         if len(where) > 1:
             problems.append('%s occurs %d times: %s' % (n, len(where),
                             ', '.join('%X%d' % p for p in sorted(where))))
@@ -305,9 +311,10 @@ def check_info(share, path, scans):
             _, rows, _, _, _ = generate(share, m, path, matrix, info['charset'])
             for r, cells in rows:
                 for b in range(8):
-                    if cells[b] != names.get((r, b), ''):
+                    first = (cells[b].split() or [''])[0]
+                    if first != names.get((r, b), ''):
                         problems.append('%X%d is named %s, geninfo makes it %s' % (
-                            r, b, names.get((r, b), '(nothing)'), cells[b] or '(nothing)'))
+                            r, b, names.get((r, b), '(nothing)'), first or '(nothing)'))
     return problems
 
 def cmd_checkinfo(args):

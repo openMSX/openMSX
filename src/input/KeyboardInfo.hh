@@ -8,7 +8,9 @@
 
 #include "stl.hh"
 
+#include <array>
 #include <cassert>
+#include <span>
 #include <string_view>
 #include <optional>
 #include <vector>
@@ -26,8 +28,9 @@ public:
 	}
 	/** The keys of this keyboard. */
 	[[nodiscard]] std::vector<MsxKeyName> getMsxKeyNames() const;
-	/** The key at 'pos', if there is one. */
-	[[nodiscard]] std::optional<MsxKeyName> getMsxKeyName(KeyMatrixPosition pos) const;
+	/** The keys at 'pos', in the order of the keyboard_info file: usually
+	  * one or none, more when keys are wired to the same position. */
+	[[nodiscard]] std::span<const MsxKeyName> getMsxKeyNames(KeyMatrixPosition pos) const;
 
 	[[nodiscard]] const UnicodeKeymap& getUnicodeKeymap() const {
 		assert(unicodeKeymap);
@@ -56,6 +59,8 @@ private:
 
 private:
 	array_with_enum_index<MsxKeyName, KeyMatrixPosition> keyPositions; // invalid if not on this keyboard
+	// per matrix position (getRowCol()): the names of its cell
+	std::array<std::vector<MsxKeyName>, KeyMatrixPosition::NUM_ROWCOL> keyNamesAt;
 
 	std::optional<UnicodeKeymap> unicodeKeymap; // optional because of delayed initialization
 	std::optional<MsxChar2Unicode> msxChars; // optional because of delayed initialization

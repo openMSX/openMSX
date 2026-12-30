@@ -217,6 +217,11 @@ or DEADKEY<n>. A key that types nothing without modifiers keeps the name in
 `NAMES` in `kbdlib/keyinfo.py`: check them. To regenerate an existing file
 (e.g. after changing the unicodemap), give that file as `--base`.
 
+A matrix position with more than one key (e.g. a keypad key that is wired to
+a key of the main keyboard) gets more than one name in its cell, separated by
+spaces: first the name of the key of the main keyboard, then the other names
+(e.g. `1 NUMPAD_1`). Add these by hand: geninfo keeps them.
+
 Put the name of the keyboard_info file (here `my_numpad`) in `keyboard_type`
 in the machine config, and do step 4 again with it.
 

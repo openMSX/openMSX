@@ -2044,8 +2044,9 @@ void ImGuiSettings::paintKeyboardMapping(MSXMotherBoard& motherBoard, const Joys
 			matrixRow = std::clamp(matrixRow, 0, int(KeyMatrixPosition::NUM_ROWS) - 1);
 			matrixBit = std::clamp(matrixBit, 0, int(KeyMatrixPosition::NUM_COLS) - 1);
 			KeyMatrixPosition pos(narrow<uint8_t>(matrixRow), narrow<uint8_t>(matrixBit));
-			if (auto keyName = info.getMsxKeyName(pos)) {
-				ImGui::TextUnformatted(strCat("On this machine: ", toString(*keyName)));
+			if (auto keyNames = info.getMsxKeyNames(pos); !keyNames.empty()) {
+				ImGui::TextUnformatted(strCat("On this machine: ", join(std::views::transform(keyNames,
+					[](MsxKeyName keyName) { return toString(keyName); }), ' ')));
 			} else {
 				ImGui::TextDisabledUnformatted("On this machine: no key"sv);
 			}

@@ -66,23 +66,27 @@ void KeyboardInfo::parseKeyboardInfoFile(std::string_view file)
 				throw MSXException("Invalid msx-keyboard-matrix-row line: ", origLine);
 			}
 
+			// A cell has zero or more names: more than one for a matrix
+			// position that has more than one key (e.g. a keypad key that
+			// is wired to a key of the main keyboard).
 			for (int column = 7; column >= 0; --column) {
-				auto name = getToken(line);
-				if (name == separator) continue;
-
-				auto sep2 = getToken(line);
-				if (sep2 != separator) {
-					throw MSXException("Invalid msx-keyboard-matrix-row line: ", origLine);
+				KeyMatrixPosition pos(*row, column);
+				while (true) {
+					auto name = getToken(line);
+					if (name == separator) break;
+					if (name.empty()) {
+						throw MSXException("Invalid msx-keyboard-matrix-row line: ", origLine);
+					}
+					auto keyName = parseMsxKeyName(name);
+					if (!keyName) {
+						throw MSXException("Unknown MSX key name in keyboard_info file: ", name);
+					}
+					if (keyPositions[*keyName].isValid()) {
+						throw MSXException("Duplicate MSX key name in keyboard_info file: ", name);
+					}
+					keyPositions[*keyName] = pos;
+					keyNamesAt[pos.getRowCol()].push_back(*keyName);
 				}
-
-				auto keyName = parseMsxKeyName(name);
-				if (!keyName) {
-					throw MSXException("Unknown MSX key name in keyboard_info file: ", name);
-				}
-				if (keyPositions[*keyName].isValid()) {
-					throw MSXException("Duplicate MSX key name in keyboard_info file: ", name);
-				}
-				keyPositions[*keyName] = KeyMatrixPosition(*row, column);
 			}
 
 		} else {
@@ -100,12 +104,10 @@ std::vector<MsxKeyName> KeyboardInfo::getMsxKeyNames() const
 	return result;
 }
 
-std::optional<MsxKeyName> KeyboardInfo::getMsxKeyName(KeyMatrixPosition pos) const
+std::span<const MsxKeyName> KeyboardInfo::getMsxKeyNames(KeyMatrixPosition pos) const
 {
-	for (auto [i, keyPos] : enumerate(keyPositions)) {
-		if (keyPos == pos) return static_cast<MsxKeyName>(i);
-	}
-	return {};
+	if (!pos.isValid()) return {};
+	return keyNamesAt[pos.getRowCol()];
 }
 
 } // namespace openmsx
