@@ -8,8 +8,7 @@
 #include "MSXException.hh"
 
 #include "StringOp.hh"
-#include "ranges.hh"
-#include "stl.hh"
+#include "enumerate.hh"
 
 namespace openmsx {
 
@@ -76,28 +75,29 @@ void KeyboardInfo::parseKeyboardInfoFile(std::string_view file)
 					throw MSXException("Invalid msx-keyboard-matrix-row line: ", origLine);
 				}
 
-				msxKeyNames.emplace_back(std::string(name), KeyMatrixPosition(*row, column));
+				auto keyName = parseMsxKeyName(name);
+				if (!keyName) {
+					throw MSXException("Unknown MSX key name in keyboard_info file: ", name);
+				}
+				if (keyPositions[*keyName].isValid()) {
+					throw MSXException("Duplicate MSX key name in keyboard_info file: ", name);
+				}
+				keyPositions[*keyName] = KeyMatrixPosition(*row, column);
 			}
 
 		} else {
 			throw MSXException("Unrecognized directive in keyboard_info file: ", origLine);
 		}
 	}
-
-	std::ranges::sort(msxKeyNames, StringOp::caseless{}, &MsxKeyName::name);
 }
 
-KeyMatrixPosition KeyboardInfo::getMsxKeyPosition(std::string_view msxKeyName) const
+std::vector<MsxKeyName> KeyboardInfo::getMsxKeyNames() const
 {
-	if (auto k = binary_find(msxKeyNames, msxKeyName, StringOp::caseless{}, &MsxKeyName::name)) {
-		return k->key;
+	std::vector<MsxKeyName> result;
+	for (auto [i, pos] : enumerate(keyPositions)) {
+		if (pos.isValid()) result.push_back(static_cast<MsxKeyName>(i));
 	}
-	return {}; // not found -> return invalid position
-}
-
-std::vector<std::string_view> KeyboardInfo::getMsxKeyNames() const
-{
-	return to_vector<std::string_view>(std::views::transform(msxKeyNames, &MsxKeyName::name));
+	return result;
 }
 
 } // namespace openmsx

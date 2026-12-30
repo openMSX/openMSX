@@ -2049,16 +2049,20 @@ void Keyboard::KeyPositionCmd::execute(std::span<const TclObject> tokens, TclObj
 	const auto& keyboardInfo = OUTER(Keyboard, keyPositionCmd).keyboardInfo;
 
 	if (tokens.size() == 1) {
-		result.addListElements(keyboardInfo.getMsxKeyNames());
+		result.addListElements(std::views::transform(keyboardInfo.getMsxKeyNames(),
+			[](MsxKeyName keyName) { return toString(keyName); }));
 	} else {
 		auto name = tokens[1].getString();
-		if (auto pos = keyboardInfo.getMsxKeyPosition(name);
-		    pos.isValid()) {
-			result.addListElement(pos.getRow());
-			result.addListElement(pos.getColumn());
-		} else {
-			throw CommandException("No MSX-key with name: ", name);
+		auto keyName = parseMsxKeyName(name);
+		if (!keyName) {
+			throw CommandException("Unknown MSX key name: ", name);
 		}
+		auto pos = keyboardInfo.getMsxKeyPosition(*keyName);
+		if (!pos.isValid()) {
+			throw CommandException("This machine has no key with name: ", name);
+		}
+		result.addListElement(pos.getRow());
+		result.addListElement(pos.getColumn());
 	}
 }
 
@@ -2075,7 +2079,8 @@ std::string Keyboard::KeyPositionCmd::help(std::span<const TclObject> /*tokens*/
 void Keyboard::KeyPositionCmd::tabCompletion(std::vector<std::string>& tokens) const
 {
 	const auto& keyboardInfo = OUTER(Keyboard, keyPositionCmd).keyboardInfo;
-	completeString(tokens, keyboardInfo.getMsxKeyNames(), false);
+	completeString(tokens, std::views::transform(keyboardInfo.getMsxKeyNames(),
+		[](MsxKeyName keyName) { return toString(keyName); }), false);
 }
 
 

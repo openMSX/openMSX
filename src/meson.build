@@ -240,6 +240,7 @@ sources = files(
     'input/MSXEventDistributor.cc',
     'input/MagicKey.cc',
     'input/Mouse.cc',
+    'input/MsxKeyName.cc',
     'input/NinjaTap.cc',
     'input/Paddle.cc',
     'input/RecordedCommand.cc',
