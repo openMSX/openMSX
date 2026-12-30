@@ -241,16 +241,9 @@ void Y8960Cartridge::loadOpllVoices()
 			load(config);
 		}
 	} catch (MSXException& e) {
-		// Only warn once per session. But the GUI tests the extensions
-		// on a machine that doesn't show messages, that one doesn't count.
-		static bool alreadyWarned = false;
-		auto& cliComm = getCliComm();
-		if (!alreadyWarned && !cliComm.getSuppressMessages()) {
-			alreadyWarned = true;
-			cliComm.printWarning(
-				e.getMessage(), "\nMost of the OPLL's instruments will sound "
-				"different from those of the real cartridge.");
-		}
+		getCliComm().printWarning(
+			e.getMessage(), "\nMost of the OPLL's instruments will sound "
+			"different from those of the real cartridge.");
 	}
 }
 

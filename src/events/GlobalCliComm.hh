@@ -4,12 +4,14 @@
 #include "CliComm.hh"
 
 #include "hash_map.hh"
+#include "hash_set.hh"
 #include "stl.hh"
 #include "xxhash.hh"
 
 #include <array>
 #include <memory>
 #include <mutex>
+#include <string>
 #include <vector>
 
 namespace openmsx {
@@ -33,6 +35,23 @@ public:
 	// connections are not yet processed (but they keep pending).
 	void setAllowExternalCommands();
 
+	/** While at least one object of this class exists, GlobalCliComm adds
+	  * a note to warnings that they won't be shown again in such a scope,
+	  * and drops the ones that it already passed on with that note earlier
+	  * in this session.
+	  */
+	class LoadingScope {
+	public:
+		explicit LoadingScope(GlobalCliComm& cliComm_);
+		LoadingScope(const LoadingScope&) = delete;
+		LoadingScope(LoadingScope&&) = delete;
+		LoadingScope& operator=(const LoadingScope&) = delete;
+		LoadingScope& operator=(LoadingScope&&) = delete;
+		~LoadingScope();
+	private:
+		GlobalCliComm& cliComm;
+	};
+
 	// CliComm
 	void log(LogLevel level, std::string_view message, float fraction) override;
 	void update(UpdateType type, std::string_view name,
@@ -46,6 +65,12 @@ private:
 
 private:
 	array_with_enum_index<CliComm::UpdateType, hash_map<std::string, std::string, XXHasher>> prevValues;
+
+	// The texts of the warnings that were passed on in a LoadingScope (with
+	// the note that they won't be shown again in such a scope).
+	hash_set<std::string, std::identity, XXHasher> shownWarnings;
+	// The number of LoadingScope objects that exist.
+	int loadingScopes = 0;
 
 	std::vector<std::unique_ptr<CliListener>> listeners; // unordered
 	std::mutex mutex; // lock access to listeners member

@@ -1,5 +1,6 @@
 #include "RomBlocks.hh"
 
+#include "FileOperations.hh"
 #include "MSXCliComm.hh"
 #include "SRAM.hh"
 
@@ -12,9 +13,6 @@
 
 namespace openmsx {
 
-// minimal attempt to avoid seeing this warning too often
-static Sha1Sum alreadyWarnedForSha1Sum;
-
 template<unsigned BANK_SIZE>
 RomBlocks<BANK_SIZE>::RomBlocks(
 		const DeviceConfig& config, Rom&& rom_,
@@ -26,15 +24,15 @@ RomBlocks<BANK_SIZE>::RomBlocks(
 {
 	static_assert(std::has_single_bit(BANK_SIZE), "BANK_SIZE must be a power of two");
 	auto extendedSize = (rom.size() + BANK_SIZE - 1) & ~(BANK_SIZE - 1);
-	if (extendedSize != rom.size() && alreadyWarnedForSha1Sum != rom.getOriginalSHA1()) {
+	if (extendedSize != rom.size()) {
 		config.getCliComm().printWarning(
-			"(uncompressed) ROM image filesize was not a multiple "
-			"of ", BANK_SIZE / 1024, "kB (which is required for mapper type ",
+			"(uncompressed) ROM image filesize of ",
+			FileOperations::getFilename(rom.getFilename()),
+			" was not a multiple of ", BANK_SIZE / 1024, "kB (which is required for mapper type ",
 			config.findChild("mappertype")->getData(), "), so we "
 			"padded it to be correct. But if the ROM you are "
 			"running was just dumped, the dump is probably not "
 			"complete/correct!");
-		alreadyWarnedForSha1Sum = rom.getOriginalSHA1();
 	}
 	rom.addPadding(extendedSize);
 	nrBlocks = narrow<decltype(nrBlocks)>(rom.size() / BANK_SIZE);
