@@ -15,6 +15,7 @@
 #include "FileOperations.hh"
 #include "GlobalSettings.hh"
 #include "HardwareConfig.hh"
+#include "MSXCliComm.hh"
 #include "MSXCommandController.hh"
 #include "MSXMotherBoard.hh"
 #include "Reactor.hh"
@@ -462,6 +463,9 @@ void ImGuiMachine::loadPreviewSetup()
 			previewSetup.motherBoard.reset();
 			previewSetup.lastExceptionMessage.clear();
 			auto newBoard = manager.getReactor().createEmptyMotherBoard();
+			// Only for showing a preview, the setup isn't loaded: don't
+			// show the messages of instantiating its parts.
+			newBoard->getMSXCliComm().setSuppressMessages(true);
 			XmlInputArchive in(previewSetup.fullName);
 			in.serialize("machine", *newBoard);
 			previewSetup.motherBoard = newBoard;

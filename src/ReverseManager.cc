@@ -569,8 +569,13 @@ void ReverseManager::saveReplay(
 	// so that on load we can go back there
 	replay.currentTime = getCurrentTime();
 
-	// restore first snapshot to be able to serialize it to a file
+	// Restore the snapshots to be able to serialize them to a file. This
+	// instantiates their parts again; suppress the messages of that (like
+	// in goTo()): they were already shown when the machine was created.
+	// These machines only exist for saving, they're deleted at the end of
+	// this function, so the suppression isn't undone.
 	auto initialBoard = reactor.createEmptyMotherBoard();
+	initialBoard->getMSXCliComm().setSuppressMessages(true);
 	MemInputArchive in(begin(chunks)->second.savestate,
 			   begin(chunks)->second.deltaBlocks);
 	in.serialize("machine", *initialBoard);
@@ -599,6 +604,7 @@ void ReverseManager::saveReplay(
 				if (it != lastAddedIt) {
 					// this is a new one, add it to the list of snapshots
 					Reactor::Board board = reactor.createEmptyMotherBoard();
+					board->getMSXCliComm().setSuppressMessages(true);
 					MemInputArchive in2(it->second.savestate,
 							    it->second.deltaBlocks);
 					in2.serialize("machine", *board);
