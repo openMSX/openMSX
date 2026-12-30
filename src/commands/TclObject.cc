@@ -39,6 +39,17 @@ void TclObject::addListElement(Tcl_Obj* element)
 	}
 }
 
+void TclObject::addListElements(const TclObject& list)
+{
+	// Keep the source alive separately, also when appending a list to itself.
+	TclObject listCopy = list;
+	unshare(obj);
+	Tcl_Interp* interp = nullptr; // see comment in addListElement
+	if (Tcl_ListObjAppendList(interp, obj, listCopy.obj) != TCL_OK) {
+		throwException(interp);
+	}
+}
+
 void TclObject::addListElementsImpl(std::initializer_list<Tcl_Obj*> l)
 {
 	addListElementsImpl(int(l.size()), l.begin());

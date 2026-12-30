@@ -19,6 +19,7 @@
 #include <ranges>
 #include <span>
 #include <string_view>
+#include <type_traits>
 
 struct Tcl_Obj;
 
@@ -136,12 +137,15 @@ public:
 
 	// add elements to a Tcl list
 	template<typename T> void addListElement(const T& t) { addListElement(newObj(t)); }
+	void addListElements(const TclObject& list);
 
 	template<std::input_iterator Iterator, std::sentinel_for<Iterator> Sentinel>
 	void addListElements(Iterator first, Sentinel last) {
 		addListElementsImpl(first, last);
 	}
-	template<std::ranges::input_range Range> void addListElements(Range&& range) {
+	template<std::ranges::input_range Range>
+		requires (!std::same_as<std::remove_cvref_t<Range>, TclObject>)
+	void addListElements(Range&& range) {
 		addListElements(std::ranges::begin(range), std::ranges::end(range));
 	}
 	template<typename... Args> void addListElement(Args&&... args) {
