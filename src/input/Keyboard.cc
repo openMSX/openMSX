@@ -1044,6 +1044,7 @@ void Keyboard::syncHostKeyMatrix(EmuTime time)
 	msxModifiers = 0xff;
 	msxKeyEventQueue.clear();
 	lastUnicodeForScancode.clear();
+	charInfoOfHeldHostKeys.clear();
 }
 
 uint8_t Keyboard::getLockMods() const
@@ -1630,6 +1631,25 @@ void Keyboard::processCmd(Interpreter& interp, std::span<const TclObject> tokens
 	keysChanged = true;
 }
 
+/* Returns the non-lock modifiers that must be pressed in the MSX for this
+ * character. pressUnicodeByUser() releases the other non-lock modifiers,
+ * unless the user holds them (CTRL, GRAPH, CODE).
+ */
+uint8_t Keyboard::getNeededModifiers(
+	UnicodeKeymap::KeyInfo keyInfo, unsigned unicode) const
+{
+	auto needed = uint8_t(keyInfo.modMask & ~modifierIsLock);
+	if (('A' <= unicode && unicode <= 'Z') || ('a' <= unicode && unicode <= 'z')) {
+		// For a-z and A-Z, SHIFT is as the user holds it, this to cater
+		// for difference in behaviour between host and emulated machine
+		// with respect to how the combination of CAPSLOCK and SHIFT is
+		// interpreted for these characters.
+		needed &= ~KeyInfo::SHIFT_MASK;
+		if (!(msxModifiers & KeyInfo::SHIFT_MASK)) needed |= KeyInfo::SHIFT_MASK;
+	}
+	return needed;
+}
+
 /*
  * This routine processes unicode characters. It maps a unicode character
  * to the correct key-combination on the MSX.
@@ -1656,13 +1676,27 @@ void Keyboard::processCmd(Interpreter& interp, std::span<const TclObject> tokens
  * SHIFT+A-Z behaviour is the same on all host and MSX keyboards. It is
  * approximately the only part of keyboards that is de-facto standardized :-)
  *
- * For the other modifiers (CTRL, CODE and GRAPH), the routine must be able to
- * PRESS them when required but there is no need to RELEASE them during
- * character press. On the contrary; the host keys that map to CODE and GRAPH
- * do not work as modifiers on the host itself, so if the routine would release
- * them, it would give wrong result.
- * For example, 'ALT-A' on Host will lead to unicode character 'a', just like
- * only pressing the 'A' key. The MSX however must know about the difference.
+ * For the other modifiers (CTRL, CODE and GRAPH), the routine PRESSES them
+ * when the character needs them, and RELEASES them when it doesn't, except
+ * when the user holds them. The host keys that map to CODE and GRAPH do not
+ * work as modifiers on the host itself: 'ALT-A' on the host leads to unicode
+ * character 'a', just like only pressing the 'A' key. The MSX however must
+ * know about the difference, so these stay pressed while the user holds them.
+ *
+ * When typing fast, the next character key is often pressed before the
+ * previous one is released. The MSX has only one set of modifier keys for all
+ * held keys, so when the characters of two held keys need different
+ * modifiers, they can't both be right: the MSX would see characters that were
+ * never typed. Therefore charInfoOfHeldHostKeys remembers which character
+ * keys are held, and which modifiers their characters need. With that:
+ * - When a key is pressed, the held keys whose character needs other
+ *   modifiers are first released in the MSX. The MSX has already seen those
+ *   characters, so nothing is lost, and the modifiers can then be set exactly
+ *   for the new character. Their host keys are still held, see
+ *   CharInfoOfHeldHostKey::releasedInMsx.
+ * - When a key is released, the modifiers are restored to what the user
+ *   holds, plus the ones that the characters of the other held keys still
+ *   need.
  *
  * As a reminder: here is the build-up of row 6 of the MSX key matrix
  *              7    6     5     4    3      2     1    0
@@ -1697,38 +1731,62 @@ bool Keyboard::pressUnicodeByUser(
 			// Always ignore CAPSLOCK mask (assume that user will
 			// use real CAPS lock to switch/ between hiragana and
 			// katakana on japanese model)
+			auto needed = getNeededModifiers(keyInfo, unicode);
+			// A character key that is still held on the host, but whose
+			// character needs other modifiers (e.g. when typing fast): the
+			// MSX has already seen it, so release it now. Otherwise it
+			// would get the modifiers of this character, or the other way
+			// around.
+			for (auto& h : charInfoOfHeldHostKeys) {
+				if (!h.releasedInMsx && (h.neededModifiers != needed)) {
+					releaseKeyMatrixEvent(time, h.pos);
+					h.releasedInMsx = true;
+				}
+			}
 			pressKeyMatrixEvent(time, keyInfo.pos);
 
-			uint8_t modMask = keyInfo.modMask & ~modifierIsLock;
-			if (('A' <= unicode && unicode <= 'Z') || ('a' <= unicode && unicode <= 'z')) {
-				// For a-z and A-Z, leave SHIFT unchanged, this to cater
-				// for difference in behaviour between host and emulated
-				// machine with respect to how the combination of CAPSLOCK
-				// and SHIFT is interpreted for these characters.
-				modMask &= ~KeyInfo::SHIFT_MASK;
-			} else {
-				// Release SHIFT if our character does not require it.
-				if (~modMask & KeyInfo::SHIFT_MASK) {
-					releaseKeyMatrixEvent(time, modifierPos[KeyInfo::Modifier::SHIFT]);
-				}
-			}
-			// Press required modifiers for our character.
-			// Note that these modifiers are only pressed, never released.
+			// Press the modifiers this character needs, and release the
+			// other ones. For SHIFT that's all: the user's SHIFT is already
+			// part of the character (on the host it decides which character
+			// is typed, and for a-z and A-Z getNeededModifiers() takes it as
+			// the user holds it). CTRL, GRAPH and CODE don't change the host
+			// character (ALT+A still gives 'a'), so when the user holds
+			// them, they stay pressed.
+			auto userHolds = [&](uint8_t bit) { return !(msxModifiers & bit); };
 			for (auto [i, mp] : enumerate(modifierPos)) {
-				if ((modMask >> i) & 1) {
+				auto bit = uint8_t(1 << i);
+				if (modifierIsLock & bit) continue;
+				if (needed & bit) {
 					pressKeyMatrixEvent(time, mp);
+				} else if ((bit == KeyInfo::SHIFT_MASK) || !userHolds(bit)) {
+					releaseKeyMatrixEvent(time, mp);
 				}
 			}
+			charInfoOfHeldHostKeys.push_back({unicode, keyInfo.pos, needed, false});
 		}
 	} else {
+		auto it = std::ranges::find(charInfoOfHeldHostKeys, unicode, &CharInfoOfHeldHostKey::unicode);
+		bool alreadyReleased = (it != charInfoOfHeldHostKeys.end()) && it->releasedInMsx;
+		if (it != charInfoOfHeldHostKeys.end()) charInfoOfHeldHostKeys.erase(it);
+		if (alreadyReleased) {
+			// The MSX key was released when another key was pressed, and
+			// the modifiers now belong to the character of that key, so
+			// this host release must not change anything.
+			return false;
+		}
 		releaseKeyMatrixEvent(time, keyInfo.pos);
 
-		// Restore non-lock modifier keys.
+		// Restore non-lock modifier keys: do not simply unpress graph,
+		// ctrl, code and shift, but restore them to the values currently
+		// pressed by the user, plus the ones that the characters of the
+		// still held keys need.
+		uint8_t stillNeeded = 0;
+		for (const auto& h : charInfoOfHeldHostKeys) {
+			if (!h.releasedInMsx) stillNeeded |= h.neededModifiers;
+		}
 		for (auto [i, mp] : enumerate(modifierPos)) {
 			if (!((modifierIsLock >> i) & 1)) {
-				// Do not simply unpress graph, ctrl, code and shift but
-				// restore them to the values currently pressed by the user.
-				if ((msxModifiers >> i) & 1) {
+				if (((msxModifiers >> i) & 1) && !((stillNeeded >> i) & 1)) {
 					releaseKeyMatrixEvent(time, mp);
 				} else {
 					pressKeyMatrixEvent(time, mp);
@@ -2637,6 +2695,8 @@ void Keyboard::serialize(Archive& ar, unsigned version)
 	if constexpr (Archive::IS_LOADER) {
 		// force recalculation of keyMatrix
 		keysChanged = true;
+		// (not serialized, like hostKeyMatrix)
+		charInfoOfHeldHostKeys.clear();
 	}
 }
 INSTANTIATE_SERIALIZE_METHODS(Keyboard);
