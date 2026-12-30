@@ -1,0 +1,34 @@
+UnicodeMap: int
+
+MSX-Video-Characterset: MSXVID.TXT
+
+# The keyboard of the Frael Bruc 100 has the international layout, and to the
+# right of it duplicates of many keys, some on their own matrix position, the
+# others wired to the main key with the same character (so those keys also have
+# the name of the keypad key, e.g. 1 NUMPAD_1):
+# - on their own position (row 9 and 10): the keypad '+', '-', '*', '/', '<'
+#   and '>', '(' and ')' above the keypad, '$', '"' and '?' above the editing
+#   keys, and the editing keys CUT LINE, <- WORD, WORD -> and END LINE (the
+#   BIOS gives the codes of CTRL+E, CTRL+B, CTRL+F and CTRL+N for them),
+# - wired to a main key: the keypad digits, '.' and ENTER, and the '=' and ','
+#   above the keypad.
+# The key with HOLD on its key cap is at the position of the MSX STOP key: it
+# pauses (like STOP on other MSX computers). The key with STOP on its key cap
+# breaks (the BIOS gives the code of CTRL+C for it). The diagonal cursor keys
+# press two cursor keys, so they have no name. (The manuals have no key matrix:
+# the positions come from what the BIOS does with them.)
+
+# MSX key names in the keyboard matrix
+#------+- bit 7 -------------+- bit 6 --------------+- bit 5 -------------+- bit 4 ------+- bit 3 --------------+- bit 2 ---------+- bit 1 ------+- bit 0 ---------+
+row  0 | 7 NUMPAD_7          | 6 NUMPAD_6           | 5 NUMPAD_5          | 4 NUMPAD_4   | 3 NUMPAD_3           | 2 NUMPAD_2      | 1 NUMPAD_1   | 0 NUMPAD_0      |
+row  1 | SEMICOLON           | RIGHT_SQUARE_BRACKET | LEFT_SQUARE_BRACKET | BACKSLASH    | EQUALS               | MINUS           | 9 NUMPAD_9   | 8 NUMPAD_8      |
+row  2 | B                   | A                    | DEADKEY1            | SLASH        | PERIOD NUMPAD_PERIOD | COMMA           | BACKQUOTE    | QUOTE           |
+row  3 | J                   | I                    | H                   | G            | F                    | E               | D            | C               |
+row  4 | R                   | Q                    | P                   | O            | N                    | M               | L            | K               |
+row  5 | Z                   | Y                    | X                   | W            | V                    | U               | T            | S               |
+row  6 | F3                  | F2                   | F1                  | CODE         | CAPSLOCK             | GRAPH           | CTRL         | SHIFT           |
+row  7 | RETURN NUMPAD_ENTER | SELECT               | BACKSPACE           | HOLD         | TAB                  | ESCAPE          | F5           | F4              |
+row  8 | RIGHT               | DOWN                 | UP                  | LEFT         | DELETE               | INSERT          | HOME         | SPACE           |
+row  9 | WORD_RIGHT          | WORD_LEFT            | CUT_LINE            | STOP         | NUMPAD_SLASH         | NUMPAD_ASTERISK | NUMPAD_MINUS | NUMPAD_PLUS     |
+row 10 | LEFT_PAREN          | RIGHT_PAREN          | LESS                | GREATER      | QUESTION             | DOUBLE_QUOTE    | DOLLAR       | END_LINE        |
+#------+---------------------+----------------------+---------------------+--------------+----------------------+-----------------+--------------+-----------------+

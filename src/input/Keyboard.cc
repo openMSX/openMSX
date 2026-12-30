@@ -637,7 +637,11 @@ static constexpr auto msxDefaultKeyMapping = std::to_array<DefaultKeyMapping>({
 	{MsxKeyName::NUMPAD_PLUS,     {SDLK_KP_PLUS}},
 	{MsxKeyName::NUMPAD_SLASH,    {SDLK_KP_DIVIDE}},
 	{MsxKeyName::NUMPAD_MINUS,    {SDLK_KP_MINUS}},
+	// The host keypad Enter presses the keypad comma (MSX keypads have no
+	// Enter key), or the keypad Enter of the Frael Bruc 100 (that has no
+	// keypad comma). A keyboard with both keys would get both pressed.
 	{MsxKeyName::NUMPAD_COMMA,    {SDLK_KP_COMMA, SDLK_KP_ENTER}},
+	{MsxKeyName::NUMPAD_ENTER,    {SDLK_KP_ENTER}},
 	{MsxKeyName::NUMPAD_PERIOD,   {SDLK_KP_PERIOD}},
 	{MsxKeyName::NUMPAD_EQUALS,   {SDLK_KP_EQUALS}},
 	{MsxKeyName::CANCEL,          {SDLK_LGUI}},

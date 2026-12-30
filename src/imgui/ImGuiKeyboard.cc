@@ -54,7 +54,7 @@ static constexpr std::array msxKeys = {
 	Key{"F4",     {168,  0}, {52,32}, KeyMatrixPosition{0x70}},
 	Key{"F5",     {224,  0}, {52,32}, KeyMatrixPosition{0x71}},
 	Key{"Select", {300,  0}, {52,32}, KeyMatrixPosition{0x76}},
-	Key{"Stop",   {356,  0}, {52,32}, KeyMatrixPosition{0x74}},
+	Key{"Stop",   {356,  0}, {52,32}, MsxKeyName::STOP}, // (on the Frael Bruc 100 not at 7,4)
 	Key{"Home",   {432,  0}, {52,32}, KeyMatrixPosition{0x81}},
 	Key{"Ins",    {488,  0}, {52,32}, KeyMatrixPosition{0x82}},
 	Key{"Del",    {544,  0}, {52,32}, KeyMatrixPosition{0x83}},
