@@ -102,6 +102,7 @@ static constexpr auto msxKeyNameInfo = std::to_array<MsxKeyNameInfo>({
 	{MsxKeyName::NUMPAD_9,              "NUMPAD_9"},
 	{MsxKeyName::NUMPAD_ASTERISK,       "NUMPAD_ASTERISK"},
 	{MsxKeyName::NUMPAD_COMMA,          "NUMPAD_COMMA"},
+	{MsxKeyName::NUMPAD_ENTER,          "NUMPAD_ENTER"},
 	{MsxKeyName::NUMPAD_MINUS,          "NUMPAD_MINUS"},
 	{MsxKeyName::NUMPAD_PERIOD,         "NUMPAD_PERIOD"},
 	{MsxKeyName::NUMPAD_PLUS,           "NUMPAD_PLUS"},

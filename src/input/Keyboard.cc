@@ -1820,32 +1820,38 @@ bool Keyboard::processKeyEvent(EmuTime time, bool down, const KeyEvent& keyEvent
 	}
 }
 
+// The keys of the host keypad that type a character, with the name of the
+// MSX keypad key with that character.
+static constexpr auto keypadKeyNames = std::to_array<std::pair<SDL_Keycode, MsxKeyName>>({
+	{SDLK_KP_0, MsxKeyName::NUMPAD_0}, {SDLK_KP_1, MsxKeyName::NUMPAD_1}, {SDLK_KP_2, MsxKeyName::NUMPAD_2},
+	{SDLK_KP_3, MsxKeyName::NUMPAD_3}, {SDLK_KP_4, MsxKeyName::NUMPAD_4}, {SDLK_KP_5, MsxKeyName::NUMPAD_5},
+	{SDLK_KP_6, MsxKeyName::NUMPAD_6}, {SDLK_KP_7, MsxKeyName::NUMPAD_7}, {SDLK_KP_8, MsxKeyName::NUMPAD_8},
+	{SDLK_KP_9, MsxKeyName::NUMPAD_9}, {SDLK_KP_PERIOD, MsxKeyName::NUMPAD_PERIOD},
+	{SDLK_KP_DIVIDE, MsxKeyName::NUMPAD_SLASH}, {SDLK_KP_MULTIPLY, MsxKeyName::NUMPAD_ASTERISK},
+	{SDLK_KP_MINUS, MsxKeyName::NUMPAD_MINUS}, {SDLK_KP_PLUS, MsxKeyName::NUMPAD_PLUS},
+});
+
 /*
  * The character that a host key press types on the MSX, with the MSX key
  * combination for it. Or 0 when the key is mapped by its keycode instead: in
  * KEY and POSITIONAL mode, for a key without a character (or one this MSX
- * can't type), and for the numeric keypad (except in CHARACTER mode on an MSX
- * without keypad). Or IGNORED_KEY for a dead key: it
- * types its character together with the next key.
+ * can't type), and for a key of the numeric keypad that this MSX has. Or
+ * IGNORED_KEY for a dead key: it types its character together with the next
+ * key.
  */
 std::pair<unsigned, KeyInfo> Keyboard::getCharacter(const KeyEvent& keyEvent) const
 {
+	if (keyboardSettings.getMappingMode() == one_of(KeyboardSettings::MappingMode::KEY,
+	                                                KeyboardSettings::MappingMode::POSITIONAL)) {
+		return {0, {}};
+	}
+	// The host keypad presses the key of the MSX keypad with the same name
+	// (see the key mapping), also in CHARACTER mode: its characters are also
+	// typed by other keys (e.g. the digits of the main keyboard). But a key
+	// of the keypad that this MSX doesn't have types its character.
 	auto keyCode = keyEvent.getKeyCode();
-	bool isOnKeypad =
-		(SDLK_KP_1 <= keyCode && keyCode <= SDLK_KP_0) || // note order is 1-9,0
-		(keyCode == one_of(SDLK_KP_PERIOD, SDLK_KP_DIVIDE, SDLK_KP_MULTIPLY,
-		                   SDLK_KP_MINUS,  SDLK_KP_PLUS));
-	auto mode = keyboardSettings.getMappingMode();
-	// The host keypad presses the keys of the MSX keypad (see the key
-	// mapping), also in CHARACTER mode: its characters are also typed by
-	// other keys (e.g. the digits of the main keyboard). But in CHARACTER
-	// mode on an MSX without keypad it types its character.
-	bool keypadByKeyCode = isOnKeypad &&
-		((mode != KeyboardSettings::MappingMode::CHARACTER) || hasKeypad());
-	if (keypadByKeyCode ||
-	    mode == one_of(KeyboardSettings::MappingMode::KEY,
-	                   KeyboardSettings::MappingMode::POSITIONAL)) {
-		// The keypad (see above), or KEY/POSITIONAL mapping mode.
+	if (auto it = std::ranges::find(keypadKeyNames, keyCode, &std::pair<SDL_Keycode, MsxKeyName>::first);
+	    (it != keypadKeyNames.end()) && keyboardInfo.getMsxKeyPosition(it->second).isValid()) {
 		return {0, {}};
 	}
 	if (keyEvent.isDeadKey()) {
