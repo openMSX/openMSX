@@ -1,7 +1,6 @@
 #include "Printer.hh"
 
 #include "Paper.hh"
-#include "MSXCharacterSets.hh"
 
 #include "IntegerSetting.hh"
 #include "MSXCliComm.hh"
@@ -9,7 +8,6 @@
 #include "MSXMotherBoard.hh"
 #include "serialize.hh"
 
-#include "Math.hh"
 #include "xrange.hh"
 
 #include <algorithm>
@@ -53,14 +51,13 @@ void PrinterCore::unplugHelper(EmuTime /*time*/)
 
 // class ImagePrinter
 
-ImagePrinter::ImagePrinter(MSXMotherBoard& motherBoard_, bool graphicsHiLo_)
+ImagePrinter::ImagePrinter(MSXMotherBoard& motherBoard_)
 	: motherBoard(motherBoard_)
 	, dpiSetting(motherBoard.getSharedStuff<IntegerSetting>(
 		"print-resolution",
 		motherBoard.getCommandController(), "print-resolution",
 		"resolution of the output image of emulated dot matrix printer in DPI",
 		300, 72, 1200))
-	, graphicsHiLo(graphicsHiLo_)
 {
 }
 
@@ -135,7 +132,7 @@ void ImagePrinter::printGraphicByte(uint8_t data)
 	double destHeight = pixelSizeY * 9.0;
 
 	// Print Data to high 8 bits
-	unsigned charBits = (graphicsHiLo ? Math::reverseByte(data) : data) << 1;
+	unsigned charBits = data << 1;
 
 	printAreaTop    = std::min(printAreaTop, destY);
 	printAreaBottom = std::max(printAreaBottom, destY + destHeight);
@@ -529,7 +526,7 @@ static constexpr std::array<uint8_t, 12 * 256> EpsonFontRom = {
 };
 
 ImagePrinterEpson::ImagePrinterEpson(MSXMotherBoard& motherBoard_)
-	: ImagePrinter(motherBoard_, false)
+	: ImagePrinter(motherBoard_)
 {
 	resetEmulatedPrinter();
 }

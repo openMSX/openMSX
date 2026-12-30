@@ -30,7 +30,7 @@ public:
 	void forceFormFeed() override;
 
 protected:
-	ImagePrinter(MSXMotherBoard& motherBoard, bool graphicsHiLo);
+	explicit ImagePrinter(MSXMotherBoard& motherBoard);
 	~ImagePrinter() override;
 
 	void resetEmulatedPrinter();
@@ -62,7 +62,6 @@ protected:
 	double pixelSizeX;
 	double pixelSizeY;
 	int  eightBit = 0;
-	unsigned perforationSkip = 0;
 	unsigned leftBorder;
 	unsigned rightBorder;
 	unsigned fontWidth;
@@ -97,7 +96,6 @@ protected:
 		bool useRam;
 	} fontInfo;
 
-	bool letterQuality = false;
 	bool bold = false;
 	bool proportional = false;
 	bool italic = false;
@@ -109,7 +107,6 @@ protected:
 	bool escSequence = false;
 	bool alternateChar = false;
 	bool detectPaperOut = false;
-	bool japanese = false;
 	bool normalAfterLine = false;
 	bool ninePinGraphics = false;
 	bool leftToRight = false;
@@ -122,8 +119,6 @@ private:
 	std::unique_ptr<Paper> paper;
 
 	std::shared_ptr<IntegerSetting> dpiSetting;
-
-	const bool graphicsHiLo;
 };
 
 // emulated Epson printer
