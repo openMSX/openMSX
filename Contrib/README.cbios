@@ -1,9 +1,9 @@
-C-BIOS 0.36
+C-BIOS 0.39
 ===========
 
 This software is a substitute BIOS which is can be used for running MSX
-emulators. It runs cartridge images ("ROMs"), and on the machines with a disk
-drive it boots MSX-DOS 1 from disk.
+emulators. It has BASIC, runs cartridge images ("ROMs"), and on the machines
+with a disk drive it has Disk BASIC and boots MSX-DOS from disk.
 Before you use it, you should read and accept the license (see below).
 
 On the C-BIOS web site, you can download newer versions, download the source
@@ -274,6 +274,38 @@ ver 0.36  2026-12-24(CET) "Turbo 2 Music"
             chip of an MSX2 and newer, and with one drive it asks for the
             right disk
           * More BIOS fixes; see CHANGELOG.md for the full list
+ver 0.37  2026-12-27(CET) "Ok"
+          * BASIC, in every machine: C-BIOS BASIC 1.0 on MSX1, 2.0 on MSX2,
+            3.0 on MSX2+ and 4.0 on MSX turbo R. Without a cartridge the
+            machine starts it
+          * Disk BASIC on every machine with a disk drive. The disk ROM works
+            beside other makers' disk interfaces, and the machine beside
+            their disk ROMs
+          * MSX-DOS 2 with Disk BASIC 2 on the turbo R, and on MSX2 and MSX2+
+            with the C-BIOS_MSX-DOS2 openMSX extension. The files of the
+            MSX-DOS disk are not included; free ones for MSX-DOS 1 and 2:
+            https://github.com/andete/zerobas-dos
+          * FM music from BASIC with CALL MUSIC, on MSX2+ and turbo R, and
+            with the C-BIOS_MSX-MUSIC openMSX extension
+          * CALL PCMPLAY and PCMREC on the turbo R
+          * CALL KANJI with a kanji text screen on MSX2+ and turbo R, also
+            outside Japan
+          * MSX turbo R machines for Europe and Brazil and an international
+            one
+          * Two disk drives in the MSX2 machines and in the
+            C-BIOS_Disk_2drives openMSX extension
+          * More BIOS fixes; see CHANGELOG.md for the full list
+ver 0.38  2026-12-28(CET) "#7"
+          * Disk BASIC refuses disk files above number 6. In 0.37 they
+            could damage the disk in drive B:
+          * make.bat builds the MSX-DOS 2 ROM
+ver 0.39  2026-12-31(CET) "Bugbusters"
+          * Other MSX machines can load tapes written by C-BIOS
+          * Data of drive A: could be written to drive B:, and KILL
+            could delete the wrong file. Both are repaired
+          * The CAPS, GRAPH, CODE, KANA and accent keys work
+          * C-BIOS goes straight from the logo to BASIC
+          * Many more fixes; see CHANGELOG.md for the full list
 
 Special Thanks
 --------------

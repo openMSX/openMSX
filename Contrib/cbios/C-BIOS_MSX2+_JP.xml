@@ -26,7 +26,7 @@
       <ROM id="C-BIOS Main ROM JP">
         <mem base="0x0000" size="0x8000"/>
         <rom>
-          <sha1>f10b15da5a7058ec011a4ba7d5ad3ee72ddcb5cb</sha1>
+          <sha1>68df7cf5a55ffe4379480fdcc3f30df1ecce04f9</sha1>
           <filename>cbios_main_msx2+_jp.rom</filename>
         </rom>
       </ROM>
@@ -34,7 +34,7 @@
       <ROM id="C-BIOS Logo ROM">
         <mem base="0x8000" size="0x4000"/>
         <rom>
-          <sha1>d3f3c6d7ba9a2439811cd543bb36ce6614e93a5a</sha1>
+          <sha1>2b397c04c920fb9208e9584a0419adc89e95c9eb</sha1>
           <filename>cbios_logo_msx2+.rom</filename>
         </rom>
       </ROM>
@@ -50,8 +50,15 @@
         <ROM id="C-BIOS Sub ROM">
           <mem base="0x0000" size="0x4000"/>
           <rom>
-            <sha1>9762fd4bf61c5a8350a4582c5809938e2e9b9e0b</sha1>
+            <sha1>64aa94bbbd2df90abd51ba702c47b2d372fc6bc0</sha1>
             <filename>cbios_sub_msx2+.rom</filename>
+          </rom>
+        </ROM>
+        <ROM id="C-BIOS Kanji Driver">
+          <mem base="0x4000" size="0x8000"/>
+          <rom>
+            <sha1>23e129b738080b1c4cdadf37c1f7f9957132495c</sha1>
+            <filename>cbios_kanji_driver.rom</filename>
           </rom>
         </ROM>
       </secondary>
@@ -61,7 +68,7 @@
           <mem base="0x4000" size="0x4000"/>
           <io base="0x7C" num="2" type="O"/>
           <rom>
-            <sha1>05fbcfda1c86e58e575f31a2a99633d8101c5592</sha1>
+            <sha1>1aaa5602e56689775559a548781f846f7386bd38</sha1>
             <filename>cbios_music.rom</filename>
           </rom>
           <sound>
@@ -74,6 +81,7 @@
         <MemoryMapper id="Main RAM">
           <mem base="0x0000" size="0x10000"/>
           <size>512</size>
+          <initialContent encoding="hex">00FF</initialContent>
         </MemoryMapper>
       </secondary>
 
@@ -99,7 +107,7 @@
     </VDP>
 
     <PSG id="PSG">
-      <type>YM2149</type>
+      <type>AY8910</type> <!-- as in the T9769: a tone register reads back 4 bits high -->
       <keyboardlayout>50on</keyboardlayout>
       <io base="0xA0" num="4" type="IO"/>
       <sound>

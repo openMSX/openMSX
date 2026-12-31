@@ -1,0 +1,30 @@
+<?xml version="1.0" ?>
+<!DOCTYPE msxconfig SYSTEM 'msxconfig2.dtd'>
+<msxconfig>
+
+  <info>
+    <name>C-BIOS Disk, 2 drives</name>
+    <manufacturer>C-BIOS</manufacturer>
+    <code>Disk</code>
+    <release_year>2026</release_year>
+    <description>A disk drive cartridge with two drives and C-BIOS's disk ROM, for machines without a disk drive.</description>
+    <type>external disk drive</type>
+  </info>
+
+  <devices>
+    <primary slot="any">
+      <secondary slot="any">
+        <WD2793 id="C-BIOS Disk, 2 drives">
+          <mem base="0x4000" size="0x8000"/>
+          <connectionstyle>National</connectionstyle>
+          <drives>2</drives>
+          <rom>
+            <sha1>5a4fcc882651c040372c264338df13f96d948828</sha1>
+            <filename>cbios_disk.rom</filename>
+          </rom>
+        </WD2793>
+      </secondary>
+    </primary>
+  </devices>
+
+</msxconfig>

@@ -6,7 +6,7 @@
     <manufacturer>C-BIOS</manufacturer>
     <code>MSX turbo R JP</code>
     <release_year>2026</release_year>
-    <description>An MSX turbo R machine with a disk drive, using C-BIOS, with MSX-MUSIC, MSX-MIDI, a Japanese keyboard layout and 60Hz interrupt frequency.</description>
+    <description>An MSX turbo R machine with a disk drive and MSX-DOS 2, using C-BIOS, with MSX-MUSIC, MSX-MIDI, a Japanese keyboard layout and 60Hz interrupt frequency.</description>
     <type>MSXturboR</type>
     <region>jp</region>
   </info>
@@ -18,7 +18,7 @@
 
   <PanasonicRom id="C-BIOS turbo R ROM">
     <rom>
-      <sha1>8fa439fec4cdff9132a68b15e9e753ff7c94438e</sha1>
+      <sha1>39001c69b1290a19aa9cfe55d0b17c705b2b0a93</sha1>
       <filename>cbios_msxtr_jp.rom</filename>
     </rom>
   </PanasonicRom>
@@ -42,7 +42,7 @@
         <ROM id="C-BIOS Logo ROM">
           <mem base="0x8000" size="0x4000"/>
           <rom>
-            <sha1>d3f3c6d7ba9a2439811cd543bb36ce6614e93a5a</sha1>
+            <sha1>2b397c04c920fb9208e9584a0419adc89e95c9eb</sha1>
             <filename>cbios_logo_msx2+.rom</filename>
           </rom>
         </ROM>
@@ -55,7 +55,7 @@
           <mem base="0x4000" size="0x4000"/>
           <io base="0x7C" num="2" type="O"/>
           <rom>
-            <sha1>0e49dc031b79538673d884d3d66009058dfc1711</sha1>
+            <sha1>071472bf9cf37fccd10ad7c32131da3744a7a930</sha1>
             <filename>cbios_music_msxtr.rom</filename>
           </rom>
           <sound>
@@ -78,6 +78,7 @@
         <PanasonicRAM id="Main RAM">
           <mem base="0x0000" size="0x10000"/>
           <size>512</size>
+          <initialContent encoding="hex">FF00FF0000FF00FF</initialContent>
         </PanasonicRAM>
       </secondary>
 
@@ -90,21 +91,38 @@
             <lastblock>57</lastblock>
           </rom>
         </ROM>
+        <ROM id="C-BIOS Kanji Driver">
+          <mem base="0x4000" size="0x8000"/>
+          <mappertype>DRAM</mappertype>
+          <rom>
+            <firstblock>58</firstblock>
+            <lastblock>61</lastblock>
+          </rom>
+        </ROM>
       </secondary>
 
       <secondary slot="2">
+        <ROM id="C-BIOS MSX-DOS 2">
+          <mem base="0x4000" size="0x4000"/>
+          <rom>
+            <sha1>0de926e6f6ecbcdd5d9b5bf9055d56b44e8fb2a4</sha1>
+            <filename>cbios_dos2.rom</filename>
+          </rom>
+          <mappertype>MSXDOS2</mappertype>
+        </ROM>
+      </secondary>
+
+      <secondary slot="3">
         <WD2793 id="C-BIOS Disk">
           <mem base="0x4000" size="0x8000"/>
           <connectionstyle>National</connectionstyle>
           <drives>1</drives>
           <rom>
-            <sha1>6ad0146c1db1d0c7ce8e1963ea0ba77681c30177</sha1>
+            <sha1>5a4fcc882651c040372c264338df13f96d948828</sha1>
             <filename>cbios_disk.rom</filename>
           </rom>
         </WD2793>
       </secondary>
-
-      <secondary slot="3"/>
 
     </primary>
 
@@ -128,7 +146,7 @@
     </VDP>
 
     <PSG id="PSG">
-      <type>YM2149</type>
+      <type>AY8910</type> <!-- as in the T9769: a tone register reads back 4 bits high -->
       <keyboardlayout>JIS</keyboardlayout>
       <io base="0xA0" num="4" type="IO"/>
       <sound>

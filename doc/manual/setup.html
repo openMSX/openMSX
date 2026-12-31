@@ -199,9 +199,10 @@ or download it directly from the
 
 <p>
 C-BIOS can be used to run most MSX1, MSX2 and MSX2+ cartridge-based games.
-It does not include MSX-BASIC, so software that comes on tape or needs
-(Disk) BASIC will not run on openMSX C-BIOS machines.
-The machines with a disk drive (see below) do boot MSX-DOS 1 from a disk.
+Since C-BIOS 0.37, it also includes its own implementation of BASIC, so you can
+run BASIC programs and software that comes on tape. The machines with a disk drive
+(see below) have Disk BASIC and boot MSX-DOS from a disk. The MSX-DOS system files
+are not included.
 </p>
 
 <p>
@@ -222,12 +223,14 @@ drive, which has <code>_DISK</code> at the end of its name, for example
 <code>C-BIOS_MSX2+_DISK</code>.
 Since C-BIOS 0.34, its disk ROM is also available as the extension
 <code>C-BIOS_Disk</code>, a disk drive cartridge that can be inserted in any
-machine without a disk drive of its own. It gives MSX-DOS 1, and Disk BASIC
-on a machine with MSX-BASIC.
-Since C-BIOS 0.36, there is also an experimental MSX turbo R machine,
-<code>C-BIOS_MSXturboR_JP</code>, which is Japanese and has a disk drive, and
-the extension <code>C-BIOS_MSX-MUSIC</code>, an FM music cartridge with 8 kB
-SRAM for machines without MSX-MUSIC.
+machine. <code>C-BIOS_Disk_2drives</code> is the same with two drives. They give
+MSX-DOS 1 and Disk BASIC.
+Since C-BIOS 0.36, there is also the extension <code>C-BIOS_MSX-MUSIC</code>, an
+FM music cartridge with 8 kB SRAM for machines without MSX-MUSIC.
+There are also MSX turbo R machines, with a disk drive and MSX-DOS 2:
+<code>C-BIOS_MSXturboR</code> and its localized versions.
+The extension <code>C-BIOS_MSX-DOS2</code> gives MSX-DOS 2 to an MSX2 or MSX2+
+machine with a disk drive and at least 128 kB RAM.
 </p>
 
 <p>

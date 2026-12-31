@@ -1,0 +1,29 @@
+<?xml version="1.0" ?>
+<!DOCTYPE msxconfig SYSTEM 'msxconfig2.dtd'>
+<msxconfig>
+
+  <info>
+    <name>C-BIOS MSX-DOS 2</name>
+    <manufacturer>C-BIOS</manufacturer>
+    <code>MSX-DOS 2</code>
+    <release_year>2026</release_year>
+    <description>MSX-DOS 2 as a cartridge, for a machine with a disk drive and 128 KB of RAM or more.</description>
+    <type>OS ROM</type>
+  </info>
+
+  <devices>
+    <primary slot="any">
+      <secondary slot="any">
+        <ROM id="C-BIOS MSX-DOS 2">
+          <mem base="0x4000" size="0x4000"/>
+          <rom>
+            <sha1>0de926e6f6ecbcdd5d9b5bf9055d56b44e8fb2a4</sha1>
+            <filename>cbios_dos2.rom</filename>
+          </rom>
+          <mappertype>MSXDOS2</mappertype>
+        </ROM>
+      </secondary>
+    </primary>
+  </devices>
+
+</msxconfig>
