@@ -170,7 +170,7 @@ gl::Texture createHexDigitsTexture()
 
 	// and upload as a texture
 	gl::Texture tex(gl::Null{});
-	updateTexture(tex, {totalWidth, charHeight}, pixels);
+	tex.upload({totalWidth, charHeight}, pixels);
 	return tex;
 }
 

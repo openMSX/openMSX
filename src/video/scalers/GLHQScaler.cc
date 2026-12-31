@@ -32,16 +32,7 @@ GLHQScaler::GLHQScaler(GLScaler& fallback_, unsigned maxWidth_, unsigned maxHeig
 
 	// GL_LUMINANCE_ALPHA is no longer supported in newer openGL versions
 	auto format = (OPENGL_VERSION >= OPENGL_3_3) ? GL_RG : GL_LUMINANCE_ALPHA;
-	edgeTexture.bind();
-	glTexImage2D(GL_TEXTURE_2D,    // target
-	             0,                // level
-	             format,           // internal format
-	             maxWidth,         // width
-	             maxHeight,        // height
-	             0,                // border
-	             format,           // format
-	             GL_UNSIGNED_BYTE, // type
-	             nullptr);         // data
+	edgeTexture.resize({narrow<int>(maxWidth), narrow<int>(maxHeight)}, format);
 #if OPENGL_VERSION >= OPENGL_3_3
 	GLint swizzleMask[] = {GL_RED, GL_RED, GL_RED, GL_ONE};
 	glTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_RGBA, swizzleMask);
@@ -56,35 +47,21 @@ GLHQScaler::GLHQScaler(GLScaler& fallback_, unsigned maxWidth_, unsigned maxHeig
 		int n = i + 2;
 		offsetsName[10] = narrow<char>('0' + n);
 		auto offsets = File(context.resolve(offsetsName)).mmap<const uint8_t>();
-		offsetTexture[i].bind();
-		glTexImage2D(GL_TEXTURE_2D,       // target
-		             0,                   // level
-		             GL_RGBA,             // internal format
-		             n * 64,              // width
-		             n * 64,              // height
-		             0,                   // border
-		             GL_RGBA,             // format
-		             GL_UNSIGNED_BYTE,    // type
-		             offsets.data());     // data
+		offsetTexture[i].upload(
+			{n * 64, n * 64},
+			std::span<const uint8_t>(offsets.data(), offsets.size()), GL_RGBA);
 
 		weightsName[10] = narrow<char>('0' + n);
 		auto weights = File(context.resolve(weightsName)).mmap<const uint8_t>();
-		weightTexture[i].bind();
-		glTexImage2D(GL_TEXTURE_2D,       // target
-		             0,                   // level
-		             GL_RGB,              // internal format
-		             n * 64,              // width
-		             n * 64,              // height
-		             0,                   // border
-		             GL_RGB,              // format
-		             GL_UNSIGNED_BYTE,    // type
-		             weights.data());     // data
+		weightTexture[i].upload(
+			{n * 64, n * 64},
+			std::span<const uint8_t>(weights.data(), weights.size()), GL_RGB);
 	}
 	glPixelStorei(GL_UNPACK_ALIGNMENT, 4); // restore to default
 }
 
 void GLHQScaler::scaleImage(
-	gl::ColorTexture& src, gl::ColorTexture* superImpose,
+	gl::Texture& src, gl::Texture* superImpose,
 	unsigned srcStartY, unsigned srcEndY, unsigned srcWidth,
 	unsigned dstStartY, unsigned dstEndY, unsigned dstWidth,
 	unsigned logSrcHeight)
@@ -155,16 +132,12 @@ void GLHQScaler::uploadBlock(
 	edgeBuffer.unmap();
 
 	auto format = (OPENGL_VERSION >= OPENGL_3_3) ? GL_RG : GL_LUMINANCE_ALPHA;
-	edgeTexture.bind();
-	glTexSubImage2D(GL_TEXTURE_2D,            // target
-			0,                        // level
-			0,                        // offset x
-			narrow<GLint>(srcStartY), // offset y
-			narrow<GLint>(lineWidth), // width
-			narrow<GLint>(numLines),  // height
-			format,                   // format
-			GL_UNSIGNED_BYTE,         // type
-			mapped.data());           // data
+	auto mappedBytes = std::span<const uint8_t>(
+		reinterpret_cast<const uint8_t*>(mapped.data()), mapped.size_bytes());
+	edgeTexture.uploadRect(
+		{0, narrow<int>(srcStartY)},
+		{narrow<int>(lineWidth), narrow<int>(numLines)},
+		mappedBytes, format);
 	edgeBuffer.unbind();
 }
 

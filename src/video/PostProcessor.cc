@@ -271,18 +271,9 @@ void PostProcessor::paint(OutputSurface& /*output*/)
 	glViewport(0, 0, size.x, size.y);
 	glBindTexture(GL_TEXTURE_2D, 0);
 	auto& renderedFrame = renderedFrames[frameCounter & 1];
-	if (renderedFrame.size != size) {
-		renderedFrame.tex.bind();
+	if (renderedFrame.tex.size() != size) {
 		renderedFrame.tex.setInterpolation(true);
-		glTexImage2D(GL_TEXTURE_2D,     // target
-			     0,                 // level
-			     GL_RGB,            // internal format
-			     size.x,            // width
-			     size.y,            // height
-			     0,                 // border
-			     GL_RGB,            // format
-			     GL_UNSIGNED_BYTE,  // type
-			     nullptr);          // data
+		renderedFrame.tex.resize(size, GL_RGB);
 		renderedFrame.fbo = FrameBufferObject(renderedFrame.tex);
 	}
 	renderedFrame.fbo.push();
@@ -498,22 +489,9 @@ void PostProcessor::uploadFrame()
 	if (superImposeVideoFrame) {
 		int w = narrow<GLsizei>(superImposeVideoFrame->getWidth());
 		int h = narrow<GLsizei>(superImposeVideoFrame->getHeight());
-		if (superImposeTex.getWidth()  != w ||
-		    superImposeTex.getHeight() != h) {
-			superImposeTex.resize(w, h);
-			superImposeTex.setInterpolation(true);
-		}
-		superImposeTex.bind();
-		glTexSubImage2D(
-			GL_TEXTURE_2D,     // target
-			0,                 // level
-			0,                 // offset x
-			0,                 // offset y
-			w,                 // width
-			h,                 // height
-			GL_RGBA,           // format
-			GL_UNSIGNED_BYTE,  // type
-			superImposeVideoFrame->getLineDirect(0).data()); // data
+		auto pixels = superImposeVideoFrame->getLineDirect(0);
+		superImposeTex.upload(
+			{w, h}, std::span<const uint32_t>(pixels.data(), size_t(w) * size_t(h)));
 	}
 }
 
@@ -524,8 +502,9 @@ void PostProcessor::uploadBlock(
 	auto it = std::ranges::find(textures, lineWidth, &TextureData::width);
 	if (it == end(textures)) {
 		TextureData textureData;
-		textureData.tex.resize(narrow<GLsizei>(lineWidth),
-		                       narrow<GLsizei>(height * 2)); // *2 for interlace   TODO only when canDoInterlace
+		textureData.tex.resize({
+			narrow<GLsizei>(lineWidth),
+			narrow<GLsizei>(height * 2)}); // *2 for interlace   TODO only when canDoInterlace
 		textures.push_back(std::move(textureData));
 		it = end(textures) - 1;
 	}
@@ -554,16 +533,10 @@ void PostProcessor::uploadBlock(
 		srcStartY--;
 	}
 #endif
-	glTexSubImage2D(
-		GL_TEXTURE_2D,            // target
-		0,                        // level
-		0,                        // offset x
-		narrow<GLint>(srcStartY), // offset y
-		narrow<GLint>(lineWidth), // width
-		narrow<GLint>(numLines),  // height
-		GL_RGBA,                  // format
-		GL_UNSIGNED_BYTE,         // type
-		mapped.data());           // data
+	tex.uploadRect(
+		{0, narrow<int>(srcStartY)},
+		{narrow<int>(lineWidth), narrow<int>(numLines)},
+		std::span<const uint32_t>(mapped.data(), mapped.size()));
 	pbo.unbind();
 
 	// possibly upload scaler specific data
@@ -619,33 +592,13 @@ void PostProcessor::preCalcNoise(float factor)
 
 	// GL_LUMINANCE is no longer supported in newer openGL versions
 	auto format = (OPENGL_VERSION >= OPENGL_3_3) ? GL_RED : GL_LUMINANCE;
-	noiseTextureA.bind();
-	glTexImage2D(
-		GL_TEXTURE_2D,    // target
-		0,                // level
-		format,           // internal format
-		256,              // width
-		256,              // height
-		0,                // border
-		format,           // format
-		GL_UNSIGNED_BYTE, // type
-		buf1.data());     // data
+	noiseTextureA.upload({256, 256}, buf1, format);
 #if OPENGL_VERSION >= OPENGL_3_3
 	GLint swizzleMask1[] = {GL_RED, GL_RED, GL_RED, GL_ONE};
 	glTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_RGBA, swizzleMask1);
 #endif
 
-	noiseTextureB.bind();
-	glTexImage2D(
-		GL_TEXTURE_2D,    // target
-		0,                // level
-		format,           // internal format
-		256,              // width
-		256,              // height
-		0,                // border
-		format,           // format
-		GL_UNSIGNED_BYTE, // type
-		buf2.data());     // data
+	noiseTextureB.upload({256, 256}, buf2, format);
 #if OPENGL_VERSION >= OPENGL_3_3
 	GLint swizzleMask2[] = {GL_RED, GL_RED, GL_RED, GL_ONE};
 	glTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_RGBA, swizzleMask2);

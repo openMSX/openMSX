@@ -377,7 +377,7 @@ gl::Texture& PlotterPaper::updateTexture(gl::ivec2 targetSize)
 	auto clampedTargetSize = min(targetSize, gl::ivec2(1024)); // ensure below 2048 x 2028
 	auto factor = max_component(trunc(fullSize / clampedTargetSize));
 	auto newTexSize = max(fullSize / factor, gl::ivec2(1));
-	bool sizeChanged = newTexSize != texSize;
+	bool sizeChanged = newTexSize != texture.size();
 
 	if (texture.get() && !sizeChanged && damage.empty()) {
 		return texture; // already up to date
@@ -435,19 +435,17 @@ gl::Texture& PlotterPaper::updateTexture(gl::ivec2 targetSize)
 	if (!texture.get()) {
 		texture.allocate();
 		texture.setInterpolation(true);
-	} else {
-		texture.bind();
 	}
 	if (sizeChanged) {
-		glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, newTexSize.x, newTexSize.y, 0, GL_RGB,
-		             GL_UNSIGNED_BYTE, &rgb.getLine(0)[0].x);
-	} else {
-		glTexSubImage2D(GL_TEXTURE_2D, 0, dstTl.x, dstTl.y, dstSize.x, dstSize.y, GL_RGB,
-		                 GL_UNSIGNED_BYTE, &rgb.getLine(0)[0].x);
+		texture.resize(newTexSize, GL_RGB);
 	}
+	static_assert(sizeof(RgbPixel) == 3);
+	auto* data = reinterpret_cast<const uint8_t*>(&rgb.getLine(0)[0]);
+	auto pixels = std::span<const uint8_t>(
+		data, size_t(dstSize.x) * size_t(dstSize.y) * sizeof(RgbPixel));
+	texture.uploadRect(dstTl, dstSize, pixels, GL_RGB);
 
 	damage.clear();
-	texSize = newTexSize;
 	return texture;
 }
 

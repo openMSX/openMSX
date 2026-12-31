@@ -216,7 +216,7 @@ void ImGuiV9990Sprites::paint(MSXMotherBoard* motherBoard)
 					}
 				}
 			}
-			updateTexture(patternTex, {texW, texH}, pixels);
+			patternTex.upload({texW, texH}, pixels);
 
 			ImGui::SetNextItemWidth(ImGui::GetFontSize() * 7.0f);
 			ImGui::Combo("Palette", &patternPalette, v9990_gui::paletteStr);
@@ -279,7 +279,7 @@ void ImGuiV9990Sprites::paint(MSXMotherBoard* motherBoard)
 					}
 				}
 			}
-			updateTexture(attribTex, {texW, texH}, pixels);
+			attribTex.upload({texW, texH}, pixels);
 
 			auto sprChars = gl::vec2{float(COLUMNS), float(ROWS)};
 			auto fullSize = sprChars * zoomSprSize;
@@ -354,7 +354,7 @@ void ImGuiV9990Sprites::paint(MSXMotherBoard* motherBoard)
 					if (enableLimitPerLine && (count == limit)) break;
 				}
 			}
-			updateTexture(renderTex, {width, visibleLines}, screen, true); // with wrapping
+			renderTex.upload({width, visibleLines}, screen, true); // with wrapping
 
 			// bounding boxes, split when wrapping at y=256, clipped to the screen.
 			// 'boxes' includes disabled sprites (they still show a box when hovered);

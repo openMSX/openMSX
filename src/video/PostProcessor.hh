@@ -182,7 +182,6 @@ private:
 	std::unique_ptr<GLScaler> currScaler;
 
 	struct StoredFrame {
-		gl::ivec2 size; // (re)allocate when window size changes
 		gl::Texture tex;
 		gl::FrameBufferObject fbo;
 	};
@@ -194,13 +193,13 @@ private:
 	float noiseX = 0.0f, noiseY = 0.0f;
 
 	struct TextureData {
-		gl::ColorTexture tex;
+		gl::Texture tex;
 		[[nodiscard]] unsigned width() const { return tex.getWidth(); }
 	};
 	std::vector<TextureData> textures;
 	gl::PixelBuffer<unsigned> pbo;
 
-	gl::ColorTexture superImposeTex;
+	gl::Texture superImposeTex{true};
 
 	struct Region {
 		Region(unsigned srcStartY_, unsigned srcEndY_,

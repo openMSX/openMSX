@@ -6,6 +6,7 @@
 #include "InitException.hh"
 
 #include "Version.hh"
+#include "unreachable.hh"
 
 #include <bit>
 #include <cstdio>
@@ -58,6 +59,10 @@ void Texture::reset()
 		glDeleteTextures(1, &textureId);
 		textureId = 0;
 	}
+	textureSize = {0, 0};
+#ifndef NDEBUG
+	internalFormat = 0;
+#endif
 }
 
 void Texture::setInterpolation(bool interpolation)
@@ -77,28 +82,157 @@ void Texture::setWrapMode(bool wrap)
 }
 
 
-// class ColorTexture
-
-ColorTexture::ColorTexture(GLsizei width_, GLsizei height_)
+static size_t getNumComponents(GLenum format)
 {
-	resize(width_, height_);
+	switch (format) {
+	case GL_RED:
+	case GL_ALPHA:
+	case GL_LUMINANCE:
+		return 1;
+	case GL_RG:
+	case GL_LUMINANCE_ALPHA:
+		return 2;
+	case GL_RGB:
+		return 3;
+	case GL_RGBA:
+		return 4;
+	default:
+		UNREACHABLE;
+	}
 }
 
-void ColorTexture::resize(GLsizei width_, GLsizei height_)
+static size_t getNumPixels(GLsizei width, GLsizei height)
 {
-	width = width_;
-	height = height_;
+	assert((width >= 0) && (height >= 0));
+	return size_t(width) * size_t(height);
+}
+
+void Texture::checkFormat(GLenum format)
+{
+#ifndef NDEBUG
+	if (internalFormat == 0) {
+		internalFormat = format;
+	} else {
+		assert(internalFormat == format);
+	}
+#else
+	(void)format;
+#endif
+}
+
+Texture::Texture(ivec2 size, GLenum format)
+{
+	resize(size, format);
+}
+
+void Texture::resize(ivec2 size, GLenum format)
+{
+	(void)getNumPixels(size.x, size.y);
+	(void)getNumComponents(format);
+	checkFormat(format);
+	if (!textureId) {
+		allocate();
+		setInterpolation(false);
+		setWrapMode(false);
+	}
+	textureSize = size;
 	bind();
 	glTexImage2D(
 		GL_TEXTURE_2D,    // target
 		0,                // level
-		GL_RGBA,          // internal format
-		width,            // width
-		height,           // height
+		GLint(format),    // internal format
+		size.x,           // width
+		size.y,           // height
 		0,                // border
-		GL_RGBA,          // format
+		format,           // format
 		GL_UNSIGNED_BYTE, // type
 		nullptr);         // data
+}
+
+void Texture::upload(
+	ivec2 size, std::span<const uint32_t> pixels, bool wrap)
+{
+	assert(pixels.size() >= getNumPixels(size.x, size.y));
+	upload(size, GL_RGBA, pixels.data(), wrap);
+}
+
+void Texture::upload(
+	ivec2 size, std::span<const uint8_t> pixels,
+	GLenum format, bool wrap)
+{
+	assert(pixels.size() >=
+	       getNumPixels(size.x, size.y) * getNumComponents(format));
+	upload(size, format, pixels.data(), wrap);
+}
+
+void Texture::upload(
+	ivec2 size, GLenum format, const void* pixels, bool wrap)
+{
+	bool redefine = !textureId || (textureSize != size) ||
+	                (size.x == 0) || (size.y == 0);
+	if (redefine) {
+		checkFormat(format);
+		if (!textureId) {
+			allocate();
+			setInterpolation(false);
+			setWrapMode(wrap);
+		}
+		bind();
+		glTexImage2D(
+			GL_TEXTURE_2D,    // target
+			0,                // level
+			GLint(format),    // internal format
+			size.x,           // width
+			size.y,           // height
+			0,                // border
+			format,           // format
+			GL_UNSIGNED_BYTE, // type
+			pixels);          // data
+		textureSize = size;
+	} else {
+		uploadRect({0, 0}, size, format, pixels);
+	}
+}
+
+void Texture::uploadRect(
+	ivec2 pos, ivec2 size,
+	std::span<const uint32_t> pixels)
+{
+	assert(pixels.size() >= getNumPixels(size.x, size.y));
+	uploadRect(pos, size, GL_RGBA, pixels.data());
+}
+
+void Texture::uploadRect(
+	ivec2 pos, ivec2 size,
+	std::span<const uint8_t> pixels, GLenum format)
+{
+	assert(pixels.size() >=
+	       getNumPixels(size.x, size.y) * getNumComponents(format));
+	uploadRect(pos, size, format, pixels.data());
+}
+
+void Texture::uploadRect(
+	ivec2 pos, ivec2 size,
+	GLenum format, const void* pixels)
+{
+	checkFormat(format);
+	assert((pos.x >= 0) && (pos.y >= 0) && (size.x >= 0) && (size.y >= 0));
+	assert((pos.x <= textureSize.x) && (pos.y <= textureSize.y) &&
+	       (size.x <= textureSize.x - pos.x) &&
+	       (size.y <= textureSize.y - pos.y));
+	if ((size.x == 0) || (size.y == 0)) return;
+	assert(textureId);
+	bind();
+	glTexSubImage2D(
+		GL_TEXTURE_2D,    // target
+		0,                // level
+		pos.x,            // x offset
+		pos.y,            // y offset
+		size.x,           // width
+		size.y,           // height
+		format,           // format
+		GL_UNSIGNED_BYTE, // type
+		pixels);          // data
 }
 
 

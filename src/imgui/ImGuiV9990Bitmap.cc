@@ -264,7 +264,7 @@ void ImGuiV9990Bitmap::paintSingle(
 			                      width, x, y).color;
 		}
 	}
-	updateTexture(bitmapTex, {width, height}, pixels);
+	bitmapTex.upload({width, height}, pixels);
 
 	auto zm = gl::vec2(float(zx), float(zy));
 	auto msxSize = gl::vec2(float(width), float(height));
@@ -348,7 +348,7 @@ void ImGuiV9990Bitmap::paintP1(
 				out[2 * x + 1] = palette16[value & 0x0f];
 			}
 		}
-		updateTexture(tex, {LAYER_WIDTH, LAYER_LINES}, pixels);
+		tex.upload({LAYER_WIDTH, LAYER_LINES}, pixels);
 	};
 	uploadLayer(0, bitmapTex);
 	uploadLayer(1, bitmapTexB);

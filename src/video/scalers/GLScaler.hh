@@ -40,7 +40,7 @@ public:
 	  *        to superImpose-Y-coordinates.
 	  */
 	virtual void scaleImage(
-		gl::ColorTexture& src, gl::ColorTexture* superImpose,
+		gl::Texture& src, gl::Texture* superImpose,
 		unsigned srcStartY, unsigned srcEndY, unsigned srcWidth,
 		unsigned dstStartY, unsigned dstEndY, unsigned dstWidth,
 		unsigned logSrcHeight) = 0;
@@ -74,7 +74,7 @@ protected:
 	  *   subpixels will be centered: for example in 4x zoom the source
 	  *   coordinates will be 0.125, 0.375, 0.625, 0.875.
 	  */
-	void execute(const gl::ColorTexture& src, const gl::ColorTexture* superImpose,
+	void execute(const gl::Texture& src, const gl::Texture* superImpose,
 	             unsigned srcStartY, unsigned srcEndY, unsigned srcWidth,
 	             unsigned dstStartY, unsigned dstEndY, unsigned dstWidth,
 	             unsigned logSrcHeight,

@@ -280,7 +280,7 @@ void ImGuiSMSVDPSprites::paint(MSXMotherBoard* motherBoard)
 				if (size == 8) renderPatternsSms8 (vram, unsigned(patBase), palette, pen0, pixels);
 				else           renderPatternsSms16(vram, unsigned(patBase), palette, pen0, pixels);
 			}
-			updateTexture(patternTex, patternTexSize, pixels);
+			patternTex.upload(patternTexSize, pixels);
 		}
 		// One zoom (Settings) for all sections, like the MSX VDP sprite viewer.
 		int zm = 2 * (1 + zoom);
@@ -663,7 +663,7 @@ void ImGuiSMSVDPSprites::paint(MSXMotherBoard* motherBoard)
 				clippedBoxes.push_back(SpriteBox{x, y, w, h, sprite, vramX, vramY, pattern});
 			}
 
-			updateTexture(renderTex, {256, lines}, screen, true); // with wrapping
+			renderTex.upload({256, lines}, screen, true); // with wrapping
 
 			auto fullSize = float(zm) * gl::vec2(256, float(lines));
 			im::Child("##screen", {0.0f, childHeightWithScrollbar(fullSize.y)}, 0, ImGuiWindowFlags_HorizontalScrollbar, [&]{

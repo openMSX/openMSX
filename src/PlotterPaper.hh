@@ -75,7 +75,6 @@ private:
 	Canvas<gl::vec3> paper;
 
 	gl::Texture texture{gl::Null{}};
-	gl::ivec2 texSize;
 	BoundingBox damage;
 
 	bool anythingPlotted = false; // Used to avoid saving blank file when nothing was plotted

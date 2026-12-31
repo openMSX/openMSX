@@ -129,7 +129,7 @@ void ImGuiV9990Tiles::paint(MSXMotherBoard* motherBoard)
 
 		MemBuffer<uint32_t> pixels(patTexWidth * patTexHeight);
 		auto uploadPatterns = [&](gl::Texture& tex) {
-			updateTexture(tex, {patTexWidth, patTexHeight}, pixels);
+			tex.upload({patTexWidth, patTexHeight}, pixels);
 		};
 		if (isP1) {
 			for (int layer : {0, 1}) {

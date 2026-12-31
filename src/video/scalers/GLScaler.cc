@@ -47,7 +47,7 @@ void GLScaler::setup(bool superImpose)
 }
 
 void GLScaler::execute(
-	const ColorTexture& src, const ColorTexture* superImpose,
+	const Texture& src, const Texture* superImpose,
 	unsigned srcStartY, unsigned srcEndY, unsigned srcWidth,
 	unsigned dstStartY, unsigned dstEndY, unsigned dstWidth,
 	unsigned logSrcHeight, bool textureFromZero)

@@ -220,10 +220,10 @@ void ImGuiSpriteViewer::paint(MSXMotherBoard* motherBoard)
 			} else {
 				renderSpritePatterns16(pat, pixels);
 			}
-			updateTexture(patternTex, {256, 64}, pixels);
+			patternTex.upload({256, 64}, pixels);
 		} else {
 			pixels[0] = getColor(imColor::GRAY);
-			updateTexture(patternTex, {1, 1}, pixels);
+			patternTex.upload({1, 1}, pixels);
 		}
 
 		// create grid texture
@@ -511,7 +511,7 @@ void ImGuiSpriteViewer::paint(MSXMotherBoard* motherBoard)
 					}
 				}
 			}
-			updateTexture(renderTex, {256, lines}, screen, true); // with wrapping
+			renderTex.upload({256, lines}, screen, true); // with wrapping
 
 			static_vector<SpriteBox, 2 * 32> clippedBoxes;
 			for (int sprite : xrange(spriteCnt)) {

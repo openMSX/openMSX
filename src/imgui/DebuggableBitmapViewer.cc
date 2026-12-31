@@ -738,7 +738,7 @@ void DebuggableBitmapViewer::drawImage(Debuggable& debuggable, unsigned memSize,
 	pixelBuf.resize(size_t(imageSize.x) * size_t(imageSize.y));
 	BitmapDecoder::decode(layout, palette, dataBuf, pixelBuf);
 
-	updateTexture(imageTex, imageSize, pixelBuf);
+	imageTex.upload(imageSize, pixelBuf);
 
 	int z = zoom + 1;
 	bool showPixelGrid = pixelGrid && (z > 1);

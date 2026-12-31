@@ -398,7 +398,7 @@ void ImGuiSMSVDPTiles::paint(MSXMotherBoard* motherBoard)
 		PatternParams params{mode, fgCol, bgCol, overrideColorTable,
 		                     uint8_t(overrideColorValue), graphic2Banks};
 		renderPatterns(params, palette, vram, tables, pixels);
-		updateTexture(patternTex, patternTexSize, pixels);
+		patternTex.upload(patternTexSize, pixels);
 
 		// create grid texture
 		auto charWidth = (mode == TEXT) ? 6 : 8;

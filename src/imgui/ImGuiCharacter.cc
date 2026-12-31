@@ -237,7 +237,7 @@ void ImGuiCharacter::paint(MSXMotherBoard* motherBoard)
 		}();
 		std::array<uint32_t, 256 * 256> pixels; // max size for SCR2
 		renderPatterns(mode, palette, fgCol, bgCol, fgBlink, bgBlink, patTable, colTable, lines, pixels);
-		updateTexture(patternTex, patternTexSize, pixels);
+		patternTex.upload(patternTexSize, pixels);
 
 		// create grid texture
 		auto charWidth = mode == one_of(TEXT40, TEXT80) ? 6 : 8;

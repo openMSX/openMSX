@@ -322,7 +322,7 @@ void ImGuiRasterViewer::paintDisplay(MSXMotherBoard& motherBoard)
 		if (borderWidth == 320) any320 = true;
 		std::ranges::replace(allLineWidths, 1, borderWidth);
 
-		updateTexture(viewTex, {VISIBLE_PIXELS_PER_LINE, numVisibleLines}, pixelBuffer, true); // with wrapping
+		viewTex.upload({VISIBLE_PIXELS_PER_LINE, numVisibleLines}, pixelBuffer, true); // with wrapping
 
 		auto* drawList = ImGui::GetWindowDrawList();
 		auto colorForLine = [&](int line) {

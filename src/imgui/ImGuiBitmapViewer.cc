@@ -303,7 +303,7 @@ void ImGuiBitmapViewer::paint(MSXMotherBoard* motherBoard)
 		MemBuffer<uint32_t> pixels(512 * 256 * 4); // max size: screen 6/7, show all pages
 		renderBitmap(vram.getData(), palette, mode, height, page,
 				pixels.data());
-		updateTexture(bitmapTex, {width, height}, pixels);
+		bitmapTex.upload({width, height}, pixels);
 		int zx = (1 + bitmapZoom) * divX;
 		int zy = (1 + bitmapZoom) * 2;
 		auto zm = gl::vec2(float(zx), float(zy));

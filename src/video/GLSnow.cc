@@ -24,12 +24,10 @@ GLSnow::GLSnow(Display& display_)
 	std::array<uint8_t, 128 * 128> buf;
 	std::ranges::generate(buf, [&] { return distribution(generator); });
 #if OPENGL_VERSION < OPENGL_3_3
-	glTexImage2D(GL_TEXTURE_2D, 0, GL_LUMINANCE, 128, 128, 0,
-	             GL_LUMINANCE, GL_UNSIGNED_BYTE, buf.data());
+	noiseTexture.upload({128, 128}, buf, GL_LUMINANCE);
 #else
 	// GL_LUMINANCE no longer supported in newer versions
-	glTexImage2D(GL_TEXTURE_2D, 0, GL_RED, 128, 128, 0,
-	             GL_RED, GL_UNSIGNED_BYTE, buf.data());
+	noiseTexture.upload({128, 128}, buf, GL_RED);
 	GLint swizzleMask[] = {GL_RED, GL_RED, GL_RED, GL_ONE};
 	glTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_RGBA, swizzleMask);
 #endif

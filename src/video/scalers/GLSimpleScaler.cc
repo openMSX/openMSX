@@ -21,7 +21,7 @@ GLSimpleScaler::GLSimpleScaler(
 }
 
 void GLSimpleScaler::scaleImage(
-	gl::ColorTexture& src, gl::ColorTexture* superImpose,
+	gl::Texture& src, gl::Texture* superImpose,
 	unsigned srcStartY, unsigned srcEndY, unsigned srcWidth,
 	unsigned dstStartY, unsigned dstEndY, unsigned dstWidth,
 	unsigned logSrcHeight)

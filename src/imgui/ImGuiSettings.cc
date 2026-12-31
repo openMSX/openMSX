@@ -1086,13 +1086,13 @@ static void draw(gl::vec2 scrnPos, const HoverResult& hovered, int hoveredRow, f
 	auto fbSize = logicalSize * fbScale;
 
 	struct ShapeLayerRT {
-		gl::ColorTexture tex{0, 0}; // start empty, resized on demand
+		gl::Texture tex{gl::ivec2{0, 0}}; // start empty, resized on demand
 		gl::FrameBufferObject fbo;
 
 		void ensure(gl::ivec2 newSize) {
 			if (tex.size() == newSize) return;
 
-			tex.resize(newSize.x, newSize.y);
+			tex.resize(newSize);
 			tex.setInterpolation(true);
 			fbo = gl::FrameBufferObject(tex);
 		}

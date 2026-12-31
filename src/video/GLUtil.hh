@@ -18,6 +18,7 @@
 #include <cstdint>
 #include <span>
 #include <string_view>
+#include <utility>
 
 // arbitrary but distinct values, (roughly) ordered according to version number
 #define OPENGL_ES_2_0 1
@@ -34,94 +35,91 @@ void checkGLError(std::string_view prefix);
 struct Null {};
 
 
-/** Most basic/generic texture: only contains a texture ID.
-  * Current implementation always assumes 2D textures.
-  */
+/** OpenGL 2D texture with tracked dimensions. */
 class Texture
 {
 public:
 	Texture(const Texture&) = delete;
 	Texture& operator=(const Texture&) = delete;
 
-	/** Allocate a openGL texture name and enable/disable interpolation. */
+	/** Allocate an openGL texture name and set its sampling parameters. */
 	explicit Texture(bool interpolation = false, bool wrap = false);
-
 	/** Create null-handle (not yet allocate an openGL handle). */
 	explicit Texture(Null) : textureId(0) {}
-
 	/** Release openGL texture name. */
 	~Texture() { reset(); }
 
-	/** Move constructor and assignment. */
 	Texture(Texture&& other) noexcept
 		: textureId(other.textureId)
+		, textureSize(other.textureSize)
+#ifndef NDEBUG
+		, internalFormat(other.internalFormat)
+#endif
 	{
 		other.textureId = 0; // 0 is not a valid openGL texture name
+		other.textureSize = {0, 0};
+#ifndef NDEBUG
+		other.internalFormat = 0;
+#endif
 	}
 	Texture& operator=(Texture&& other) noexcept {
 		std::swap(textureId, other.textureId);
+		std::swap(textureSize, other.textureSize);
+#ifndef NDEBUG
+		std::swap(internalFormat, other.internalFormat);
+#endif
 		return *this;
 	}
 
+	/** Allocate texture storage with undefined initial content. */
+	Texture(ivec2 size, GLenum format = GL_RGBA);
+
 	/** Allocate an openGL texture name. */
 	void allocate();
-
-	/** Release openGL texture name. */
+	/** Release the openGL texture name and reset its cached size. */
 	void reset();
-
 	/** Returns the underlying openGL handler id.
 	  * 0 iff no openGL texture is allocated.
 	  */
 	[[nodiscard]] GLuint get() const { return textureId; }
-
-	/** Return as a 'void*' (needed for 'Dear ImGui').
-	  */
+	/** Return as a 'void*' (needed for 'Dear ImGui'). */
 	[[nodiscard]] unsigned long long getImGui() const {
 		assert(textureId);
 		return uintptr_t(textureId);
 	}
-
-	/** Makes this texture the active GL texture.
-	  * The other methods of this class and its subclasses will implicitly
-	  * bind the texture, so you only need this method to explicitly bind
-	  * this texture for use in GL function calls outside of this class.
-	  */
-	void bind() const {
-		glBindTexture(GL_TEXTURE_2D, textureId);
-	}
-
-	/** Enable/disable bilinear interpolation for this texture. IOW selects
-	 * between GL_NEAREST or GL_LINEAR filtering.
-	  */
+	/** Make this texture active for subsequent texture operations. */
+	void bind() const { glBindTexture(GL_TEXTURE_2D, textureId); }
+	/** Enable/disable bilinear interpolation. */
 	void setInterpolation(bool interpolation);
-
 	void setWrapMode(bool wrap);
 
-protected:
-	GLuint textureId;
+	void resize(ivec2 size, GLenum format = GL_RGBA);
+	/** Upload a complete RGBA image, reusing storage when dimensions match. */
+	void upload(ivec2 size, std::span<const uint32_t> pixels, bool wrap = false);
+	/** Upload a complete image of unsigned-byte pixels in the given format. */
+	void upload(ivec2 size, std::span<const uint8_t> pixels, GLenum format,
+	            bool wrap = false);
+	/** Update a rectangle in existing texture storage; this never allocates. */
+	void uploadRect(ivec2 pos, ivec2 size, std::span<const uint32_t> pixels);
+	void uploadRect(ivec2 pos, ivec2 size, std::span<const uint8_t> pixels,
+	                GLenum format);
 
-	friend class FrameBufferObject;
-};
-
-class ColorTexture : public Texture
-{
-public:
-	/** Default constructor, zero-sized texture. */
-	ColorTexture() = default;
-
-	/** Create color texture with given size.
-	  * Initial content is undefined.
-	  */
-	ColorTexture(GLsizei width, GLsizei height);
-	void resize(GLsizei width, GLsizei height);
-
-	[[nodiscard]] GLsizei getWidth () const { return width;  }
-	[[nodiscard]] GLsizei getHeight() const { return height; }
-	[[nodiscard]] gl::ivec2 size() const { return {width, height}; }
+	[[nodiscard]] GLsizei getWidth () const { return textureSize.x; }
+	[[nodiscard]] GLsizei getHeight() const { return textureSize.y; }
+	[[nodiscard]] gl::ivec2 size() const { return textureSize; }
 
 private:
-	GLsizei width = 0;
-	GLsizei height = 0;
+	void checkFormat(GLenum format);
+	void upload(ivec2 size, GLenum format, const void* pixels, bool wrap);
+	void uploadRect(ivec2 pos, ivec2 size, GLenum format, const void* pixels);
+
+	GLuint textureId;
+	gl::ivec2 textureSize{0, 0};
+#ifndef NDEBUG
+	GLenum internalFormat = 0;
+#endif
+
+	friend class FrameBufferObject;
 };
 
 class FrameBufferObject

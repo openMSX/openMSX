@@ -55,8 +55,12 @@ static gl::Texture loadTexture(
 	SDL_BlitSurface(surface.get(), &area, image2.get(), &area);
 
 	gl::Texture texture(true); // enable interpolation
-	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, size.x, size.y, 0,
-	             GL_RGBA, GL_UNSIGNED_BYTE, image2->pixels);
+	texture.upload(
+		size,
+		std::span<const uint8_t>(
+			static_cast<const uint8_t*>(image2->pixels),
+			size_t(size.x) * size_t(size.y) * 4),
+		GL_RGBA);
 	return texture;
 }
 
