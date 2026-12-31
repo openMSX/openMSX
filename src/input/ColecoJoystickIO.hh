@@ -1,8 +1,6 @@
 #ifndef COLECOJOYSTICKIO_HH
 #define COLECOJOYSTICKIO_HH
 
-#include "Keyboard.hh"
-
 #include "MSXDevice.hh"
 
 #include <array>
@@ -34,9 +32,8 @@ private:
 private:
 	byte joyMode;
 	std::array<JoystickPortIf*, 2> ports;
-	Keyboard keyboard;
 };
-SERIALIZE_CLASS_VERSION(ColecoJoystickIO, 2);
+SERIALIZE_CLASS_VERSION(ColecoJoystickIO, 3);
 
 } // namespace openmsx
 

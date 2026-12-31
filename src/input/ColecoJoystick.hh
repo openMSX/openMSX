@@ -37,7 +37,10 @@ public:
 	               uint8_t id);
 	~ColecoJoystick() override;
 
+	/** The mapping of a host joystick (also a preset in the GUI). */
 	[[nodiscard]] static TclObject getDefaultConfig(JoystickId joyId, const JoystickManager& joystickManager);
+	/** The host keys of controller 1 or 2 (also a preset in the GUI). */
+	[[nodiscard]] static TclObject getHostKeyConfig(uint8_t id);
 
 	static constexpr unsigned NUM_BUTTONS = 18;
 	// keys in the Tcl config dict, in the order of the 'status' bits
@@ -47,7 +50,7 @@ public:
 	};
 
 	/** Keypad state, active low: bit 0-9 = keys '0'-'9', bit 10 = '*',
-	  * bit 11 = '#' (same layout as rows 2/3 of the 'cvjoy' key matrix).
+	  * bit 11 = '#'.
 	  */
 	[[nodiscard]] unsigned getKeypad() const { return (status >> 6) & 0xFFF; }
 
@@ -55,6 +58,10 @@ public:
 	void serialize(Archive& ar, unsigned version);
 
 private:
+	/** The default value of the setting: the host keys of this controller,
+	  * plus the host joystick with the same number.
+	  */
+	[[nodiscard]] TclObject getInitialConfig() const;
 	void checkJoystickConfig(const TclObject& newValue);
 
 	// Pluggable

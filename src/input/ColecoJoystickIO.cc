@@ -2,8 +2,8 @@
 
 #include "ColecoJoystick.hh"
 #include "JoystickPort.hh"
+#include "MSXCliComm.hh"
 #include "MSXMotherBoard.hh"
-#include "Reactor.hh"
 #include "serialize.hh"
 
 #include "Math.hh"
@@ -15,15 +15,6 @@ namespace openmsx {
 
 ColecoJoystickIO::ColecoJoystickIO(const DeviceConfig& config)
 	: MSXDevice(config)
-	, keyboard(
-		config.getMotherBoard(),
-		config.getMotherBoard().getScheduler(),
-		config.getMotherBoard().getCommandController(),
-		config.getMotherBoard().getReactor().getEventDistributor(),
-		config.getMotherBoard().getMSXEventDistributor(),
-		config.getMotherBoard().getStateChangeDistributor(),
-		Keyboard::Matrix::CVJOY,
-		config)
 {
 	MSXMotherBoard& motherBoard = getMotherBoard();
 	auto time = getCurrentTime();
@@ -61,25 +52,20 @@ byte ColecoJoystickIO::peekIO(uint16_t port, EmuTime time) const
 
 byte ColecoJoystickIO::portValue(int joyPort, byte joyStatus) const
 {
-	auto keys = keyboard.getKeys();
-
 	if (joyMode == 0) {
-		// Combine keypad rows of the key matrix and the keypad of a
-		// plugged-in ColecoVision controller, convert to high-active and
-		// drop unused bits.
+		// The keypad of a plugged-in ColecoVision controller, converted to
+		// high-active, without the unused bits.
 		// Note: The keypad can only return one button press, but I don't know
 		//       what happens if you press two buttons at once.
-		unsigned keypad = keys[joyPort * 2 + 2] | (keys[joyPort * 2 + 3] << 8);
-		if (const auto* cj = getColecoJoystick(joyPort)) {
-			keypad &= cj->getKeypad();
-		}
+		const auto* cj = getColecoJoystick(joyPort);
+		unsigned keypad = cj ? cj->getKeypad() : 0xFFF;
 		unsigned keypadStatus = ~keypad & 0xFFF;
 		static constexpr std::array<byte, 13> keyEnc = {
 			0xF, 0xA, 0xD, 0x7, 0xC, 0x2, 0x3, 0xE, 0x5, 0x1, 0xB, 0x9, 0x6
 		};
 		return keyEnc[Math::findFirstSet(keypadStatus)]
 		     | 0x30 // not connected
-		     | ((joyStatus << 1) & (keys[joyPort] >> 1) & 0x40); // trigger B
+		     | ((joyStatus << 1) & 0x40); // trigger B
 	} else {
 		// Map MSX joystick direction bits to Coleco bits.
 		byte value =
@@ -92,8 +78,7 @@ byte ColecoJoystickIO::portValue(int joyPort, byte joyStatus) const
 			;
 			// Note: ColEm puts 0 in bit 7.
 			//       I don't know why this is different from bit 4 and 5.
-		// Combine with row 0/1 of keyboard matrix.
-		return value & (keys[joyPort] | ~0x4F);
+		return value;
 	}
 }
 
@@ -107,8 +92,16 @@ void ColecoJoystickIO::serialize(Archive& ar, unsigned version)
 {
 	ar.template serializeBase<MSXDevice>(*this);
 	ar.serialize("joyMode", joyMode);
-	if (ar.versionAtLeast(version, 2)) {
-		ar.serialize("keyboard", keyboard);
+	if (ar.versionBelow(version, 3)) {
+		// Version 2->3: the key matrix with the host keys of the
+		// controllers is gone, the ColecoVision controllers have them.
+		getCliComm().printWarning(
+			"Loading a ColecoVision savestate of an older "
+			"openMSX version. The host keys of the controllers "
+			"now come from the ColecoVision controllers: if MSX "
+			"joysticks are plugged in, plug in colecojoystick1 "
+			"and colecojoystick2 to use the host keys. Key "
+			"presses in a replay of it are lost.");
 	}
 }
 INSTANTIATE_SERIALIZE_METHODS(ColecoJoystickIO);

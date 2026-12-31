@@ -89,7 +89,6 @@ using KeyInfo = UnicodeKeymap::KeyInfo;
 static constexpr array_with_enum_index<Keyboard::Matrix, std::string_view> defaultKeymapForMatrix = {
 	"int", // Matrix::MSX
 	"svi", // Matrix::SVI
-	"cvjoy", // Matrix::CVJOY
 	"sega_int", // Matrix::SEGA
 };
 
@@ -177,8 +176,6 @@ static constexpr array_with_enum_index<Keyboard::Matrix, ModifierArray> modifier
 		KeyMatrixPosition(6, 2), // LGRAPH
 		KeyMatrixPosition(8, 3), // CAPS
 		KeyMatrixPosition(6, 3), // RGRAPH
-	},
-	ModifierArray{ // Matrix::CVJOY
 	},
 	ModifierArray{ // Matrix::SEGA
 		KeyMatrixPosition(13, 3), // SHIFT
@@ -522,77 +519,6 @@ static constexpr auto getSVIMapping()
 	return mapping;
 }
 
-static constexpr auto getCvJoyMapping()
-{
-	// ColecoVision Joystick "Matrix"
-	//
-	// The hardware consists of 2 controllers that each have 2 triggers
-	// and a 12-key keypad. They're not actually connected in a matrix,
-	// but a ghosting-free matrix is the easiest way to model it in openMSX.
-	//
-	// row/bit  7     6     5     4     3     2     1     0
-	//       +-----+-----+-----+-----+-----+-----+-----+-----+
-	//   0   |TRIGB|TRIGA|     |     |LEFT |DOWN |RIGHT| UP  |  controller 1
-	//   1   |TRIGB|TRIGA|     |     |LEFT |DOWN |RIGHT| UP  |  controller 2
-	//   2   |  7  |  6  |  5  |  4  |  3  |  2  |  1  |  0  |  controller 1
-	//   3   |     |     |     |     |  #  |  *  |  9  |  8  |  controller 1
-	//   4   |  7  |  6  |  5  |  4  |  3  |  2  |  1  |  0  |  controller 2
-	//   5   |     |     |     |     |  #  |  *  |  9  |  8  |  controller 2
-	//       +-----+-----+-----+-----+-----+-----+-----+-----+
-	using M = MsxKeyScanMapping;
-	using P = KeyMatrixPosition;
-	using K = std::array<SDL_Keycode, 3>;
-	using S = std::array<SDL_Scancode, 3>;
-	std::array mapping = {
-		M{P{0x00}, K{SDLK_UP},      S{SDL_SCANCODE_UP}},
-		M{P{0x01}, K{SDLK_RIGHT},   S{SDL_SCANCODE_RIGHT}},
-		M{P{0x02}, K{SDLK_DOWN},    S{SDL_SCANCODE_DOWN}},
-		M{P{0x03}, K{SDLK_LEFT},    S{SDL_SCANCODE_LEFT}},
-		M{P{0x06}, K{SDLK_SPACE,        SDLK_RCTRL},
-		           S{SDL_SCANCODE_SPACE, SDL_SCANCODE_RCTRL}},
-		M{P{0x07}, K{SDLK_RSHIFT,         SDLK_RALT,         SDLK_LALT},
-		           S{SDL_SCANCODE_RSHIFT, SDL_SCANCODE_RALT, SDL_SCANCODE_LALT}},
-
-		M{P{0x10}, K{SDLK_W},       S{SDL_SCANCODE_W}},
-		M{P{0x11}, K{SDLK_D},       S{SDL_SCANCODE_D}},
-		M{P{0x12}, K{SDLK_S},       S{SDL_SCANCODE_S}},
-		M{P{0x13}, K{SDLK_A},       S{SDL_SCANCODE_A}},
-		M{P{0x16}, K{SDLK_LCTRL},   S{SDL_SCANCODE_LCTRL}},
-		M{P{0x17}, K{SDLK_LSHIFT},  S{SDL_SCANCODE_LSHIFT}},
-
-		M{P{0x20}, K{SDLK_0, SDLK_KP_0},       S{SDL_SCANCODE_0}},
-		M{P{0x21}, K{SDLK_1, SDLK_KP_1},       S{SDL_SCANCODE_1}},
-		M{P{0x22}, K{SDLK_2, SDLK_KP_2},       S{SDL_SCANCODE_2}},
-		M{P{0x23}, K{SDLK_3, SDLK_KP_3},       S{SDL_SCANCODE_3}},
-		M{P{0x24}, K{SDLK_4, SDLK_KP_4},       S{SDL_SCANCODE_4}},
-		M{P{0x25}, K{SDLK_5, SDLK_KP_5},       S{SDL_SCANCODE_5}},
-		M{P{0x26}, K{SDLK_6, SDLK_KP_6}, S{SDL_SCANCODE_6}},
-		M{P{0x27}, K{SDLK_7, SDLK_KP_7}, S{SDL_SCANCODE_7}},
-
-		M{P{0x30}, K{SDLK_8, SDLK_KP_8}, S{SDL_SCANCODE_8}},
-		M{P{0x31}, K{SDLK_9, SDLK_KP_9}, S{SDL_SCANCODE_9}},
-		M{P{0x32}, K{SDLK_MINUS,         SDLK_KP_MULTIPLY,         SDLK_KP_MINUS},
-		           S{SDL_SCANCODE_MINUS, SDL_SCANCODE_KP_MULTIPLY, SDL_SCANCODE_KP_MINUS}}, // *
-		M{P{0x33}, K{SDLK_EQUALS,         SDLK_KP_DIVIDE,         SDLK_KP_PLUS},
-		           S{SDL_SCANCODE_EQUALS, SDL_SCANCODE_KP_DIVIDE, SDL_SCANCODE_KP_PLUS}},// #
-
-		M{P{0x40}, K{SDLK_U},       S{SDL_SCANCODE_U}}, // 0
-		M{P{0x41}, K{SDLK_V},       S{SDL_SCANCODE_V}}, // 1
-		M{P{0x42}, K{SDLK_B},       S{SDL_SCANCODE_B}}, // 2
-		M{P{0x43}, K{SDLK_N},       S{SDL_SCANCODE_N}}, // 3
-		M{P{0x44}, K{SDLK_F},       S{SDL_SCANCODE_F}}, // 4
-		M{P{0x45}, K{SDLK_G},       S{SDL_SCANCODE_G}}, // 5
-		M{P{0x46}, K{SDLK_H},       S{SDL_SCANCODE_H}}, // 6
-		M{P{0x47}, K{SDLK_R},       S{SDL_SCANCODE_R}}, // 7
-
-		M{P{0x50}, K{SDLK_T},       S{SDL_SCANCODE_T}}, // 8
-		M{P{0x51}, K{SDLK_Y},       S{SDL_SCANCODE_Y}}, // 9
-		M{P{0x52}, K{SDLK_J},       S{SDL_SCANCODE_J}}, // *
-		M{P{0x53}, K{SDLK_M},       S{SDL_SCANCODE_M}}, // #
-	};
-	return mapping;
-}
-
 static constexpr auto getSegaMapping()
 {
 	// Sega SC-3000 / SK-1100 Keyboard Matrix
@@ -727,9 +653,6 @@ static constexpr auto msxCombinedShiftFlag   = extractCombinedShiftFlag([] { ret
 static constexpr auto sviKeyCodeMapping      = extractKeyCodeMapping   ([] { return getSVIMapping(); });
 static constexpr auto sviScanCodeMapping     = extractScanCodeMapping  ([] { return getSVIMapping(); });
 static constexpr auto sviCombinedShiftFlag   = extractCombinedShiftFlag([] { return getSVIMapping(); });
-static constexpr auto cvJoyKeyCodeMapping    = extractKeyCodeMapping   ([] { return getCvJoyMapping(); });
-static constexpr auto cvJoyScanCodeMapping   = extractScanCodeMapping  ([] { return getCvJoyMapping(); });
-static constexpr auto cvJoyCombinedShiftFlag = extractCombinedShiftFlag([] { return getCvJoyMapping(); });
 static constexpr auto segaKeyCodeMapping     = extractKeyCodeMapping   ([] { return getSegaMapping(); });
 static constexpr auto segaScanCodeMapping    = extractScanCodeMapping  ([] { return getSegaMapping(); });
 static constexpr auto segaCombinedShiftFlag  = extractCombinedShiftFlag([] { return getSegaMapping(); });
@@ -737,19 +660,16 @@ static constexpr auto segaCombinedShiftFlag  = extractCombinedShiftFlag([] { ret
 static constexpr array_with_enum_index<Keyboard::Matrix, std::span<const KeyCodeMsxMapping>> defaultKeyCodeMappings = {
 	msxKeyCodeMapping,
 	sviKeyCodeMapping,
-	cvJoyKeyCodeMapping,
 	segaKeyCodeMapping,
 };
 static constexpr array_with_enum_index<Keyboard::Matrix, std::span<const ScanCodeMsxMapping>> defaultScanCodeMappings = {
 	msxScanCodeMapping,
 	sviScanCodeMapping,
-	cvJoyScanCodeMapping,
 	segaScanCodeMapping,
 };
 static constexpr array_with_enum_index<Keyboard::Matrix, bool> defaultCombinedShiftFlags = {
 	msxCombinedShiftFlag,
 	sviCombinedShiftFlag,
-	cvJoyCombinedShiftFlag,
 	segaCombinedShiftFlag,
 };
 

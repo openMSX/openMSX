@@ -1,7 +1,8 @@
 # if this machine has a cassetteport, then automatically plug
 # in the cassetteplayer
-# always plug in the msxjoysticks, so by default they can be used (with the
-# mapping that was set up)
+# always plug in the msxjoysticks (on a ColecoVision: the ColecoVision
+# controllers), so by default they can be used (with the mapping that was set
+# up)
 
 proc get_pluggable_for_connector {connector} {
 	set t [plug $connector]
@@ -40,11 +41,17 @@ proc do_autoplug {} {
 		}
 
 		# joystick ports
+		set joystick msxjoystick
+		catch {
+			if {[machine_info type] eq "Coleco"} {
+				set joystick colecojoystick
+			}
+		}
 		if {"joyporta" in $connectors} {
-			plug_if_empty joyporta msxjoystick1
+			plug_if_empty joyporta ${joystick}1
 		}
 		if {"joyportb" in $connectors} {
-			plug_if_empty joyportb msxjoystick2
+			plug_if_empty joyportb ${joystick}2
 		}
 	}
 	after boot [namespace code do_autoplug]

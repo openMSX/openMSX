@@ -365,7 +365,7 @@ void ImGuiSettings::showMenu(MSXMotherBoard* motherBoard)
 					ComboBox("Keyboard mapping mode", *mappingModeSetting, kbdModeToolTips);
 				}
 			}
-			ImGui::MenuItem("Configure MSX joysticks", nullptr, &showConfigureJoystick);
+			ImGui::MenuItem("Configure emulated controllers", nullptr, &showConfigureJoystick);
 			auto& grabInputSetting = reactor.getInputEventGenerator().getGrabInput();
 			bool grabInput = grabInputSetting.getBoolean();
 			if (auto shortCut = getShortCutForCommand(hotKey, "toggle grabinput");
@@ -1248,44 +1248,6 @@ static void draw(gl::vec2 scrnPos, const HoverResult& hovered, int hoveredRow)
 	}
 }
 
-// Keyboard preset: the same keys as player 1 or 2 in the 'cvjoy' key matrix
-// of the ColecoVision machines (see Keyboard.cc and the user manual).
-[[nodiscard]] static TclObject keyboardBindings(unsigned player)
-{
-	if (player == 1) {
-		TclObject result(TclObject::MakeDictTag{},
-			"UP",    makeTclList("keyb Up"),
-			"DOWN",  makeTclList("keyb Down"),
-			"LEFT",  makeTclList("keyb Left"),
-			"RIGHT", makeTclList("keyb Right"),
-			"L",     makeTclList("keyb Space", "keyb Right Ctrl"),
-			// LALT/RALT: SDL's own names for these keys differ per platform (e.g. "Left Option")
-			"R",     makeTclList("keyb LALT", "keyb RALT", "keyb Right Shift"),
-			"*",     makeTclList("keyb -", "keyb Keypad *", "keyb Keypad -"),
-			"#",     makeTclList("keyb =", "keyb Keypad /", "keyb Keypad +"));
-		for (auto i : xrange(10)) {
-			result.addDictKeyValue(tmpStrCat(i),
-				makeTclList(tmpStrCat("keyb ", i), tmpStrCat("keyb Keypad ", i)));
-		}
-		return result;
-	} else {
-		TclObject result(TclObject::MakeDictTag{},
-			"UP",    makeTclList("keyb W"),
-			"DOWN",  makeTclList("keyb S"),
-			"LEFT",  makeTclList("keyb A"),
-			"RIGHT", makeTclList("keyb D"),
-			"L",     makeTclList("keyb Left Ctrl"),
-			"R",     makeTclList("keyb Left Shift"),
-			"*",     makeTclList("keyb J"),
-			"#",     makeTclList("keyb M"));
-		static constexpr std::string_view digitKeys = "UVBNFGHRTY"; // keys for '0'..'9'
-		for (auto [i, c] : enumerate(digitKeys)) {
-			result.addDictKeyValue(tmpStrCat(i), makeTclList(tmpStrCat("keyb ", c)));
-		}
-		return result;
-	}
-}
-
 } // namespace colecojoystick
 
 // The controllers in the joystick config window, 2 of each type: 'joystick'
@@ -1348,9 +1310,9 @@ void ImGuiSettings::paintJoystick(MSXMotherBoard& motherBoard, JoystickManager& 
 		// room for the bindings table plus the (upright) controller next to it
 		ImGui::SetNextWindowSizeConstraints(gl::vec2{470, 420}, gl::vec2{FLT_MAX, FLT_MAX});
 	}
-	im::Window("Configure MSX joysticks", &showConfigureJoystick, [&]{
+	im::Window("Configure emulated controllers", &showConfigureJoystick, [&]{
 		ImGui::SetNextItemWidth(13.0f * ImGui::GetFontSize());
-		bool justChanged = im::Combo("Select joystick", joystickToGuiString(joystick).c_str(), [&]{
+		bool justChanged = im::Combo("Select controller", joystickToGuiString(joystick).c_str(), [&]{
 			for (const auto& j : xrange(NUM_CONTROLLERS)) {
 				if (!isAvailable(j, motherBoard)) continue;
 				if (ImGui::Selectable(joystickToGuiString(j).c_str())) {
@@ -1530,7 +1492,7 @@ void ImGuiSettings::paintJoystick(MSXMotherBoard& motherBoard, JoystickManager& 
 			im::Menu("Keyboard", [&]{
 				addOrSet([&] {
 					if (controllerType(joystick) == ControllerType::COLECO) {
-						return colecojoystick::keyboardBindings(controllerId(joystick));
+						return ColecoJoystick::getHostKeyConfig(narrow<uint8_t>(controllerId(joystick)));
 					}
 					return TclObject(TclObject::MakeDictTag{},
 						"UP",    makeTclList("keyb Up"),

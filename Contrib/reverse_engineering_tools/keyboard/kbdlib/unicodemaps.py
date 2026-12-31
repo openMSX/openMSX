@@ -345,7 +345,7 @@ def cmd_bestmap(args):
             counts, _ = compare(scan, m, cs)
             results.append((counts['wrong'] + counts['missing'] + counts['ghost'],
                             -counts['ok'], name, counts))
-        # (a unicodemap with only a few characters, like cvjoy, has few
+        # (a unicodemap with only a few characters has few
         # differences too: only consider those that recognise at least 80%
         # as many characters as the best one)
         best_ok = max(-r[1] for r in results)
