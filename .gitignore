@@ -12,6 +12,7 @@ core
 .project
 *.VC.db
 *.VC.VC.opendb
+.idea/
 .vscode/
 .vs/
 *.vcxproj.user
