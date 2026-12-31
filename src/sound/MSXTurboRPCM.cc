@@ -71,13 +71,15 @@ void MSXTurboRPCM::writeIO(uint16_t port, byte value, EmuTime time)
 	case 0:
 		// While playing: sample value
 		//       recording: compare value
-		// Resets counter
-		reference.advance(time);
+		// Resets counter, but only while playing: when recording, the
+		// turbo R BIOS writes 8 compare values per sample and needs the
+		// counter to run on.
+		if (!(status & 0x08)) reference.advance(time); // SEL
 		DValue = value;
 		if (status & 0x02) { // not muted
 			assert(reference.getTime() <= time);
 			auto time2 = (status & 0x01) // BUFF
-			           ? reference.getFastAdd(1) // value only updates on the next clock
+			           ? reference + (reference.getTicksTill(time) + 1) // value only updates on the next clock
 			           : time;
 			assert(time <= time2);
 			dac.writeDAC(DValue, time2);

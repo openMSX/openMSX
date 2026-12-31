@@ -89,6 +89,7 @@ public:
 
 private:
 	// SoundDevice
+	[[nodiscard]] std::string getChannelDisplayName(unsigned channel) const override;
 	[[nodiscard]] float getAmplificationFactorImpl() const override;
 	void generateChannels(std::span<float*> bufs, unsigned num) override;
 

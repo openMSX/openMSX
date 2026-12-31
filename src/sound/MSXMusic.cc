@@ -1,23 +1,19 @@
 #include "MSXMusic.hh"
 
 #include "CacheLine.hh"
-#include "MSXException.hh"
 #include "serialize.hh"
 
-#include <bit>
+#include <utility>
 
 namespace openmsx {
 
 // class MSXMusicBase
 
-MSXMusicBase::MSXMusicBase(DeviceConfig& config)
+MSXMusicBase::MSXMusicBase(DeviceConfig& config, Rom::SizeCheck romSize)
 	: MSXDevice(config)
-	, rom(getName() + " ROM", "rom", config)
+	, rom(getName() + " ROM", "rom", config, std::move(romSize))
 	, ym2413(getName(), config)
 {
-	if (!std::has_single_bit(rom.size())) {
-		throw MSXException("MSX-Music ROM-size must be a non-zero power of two");
-	}
 	MSXMusicBase::reset(getCurrentTime());
 }
 

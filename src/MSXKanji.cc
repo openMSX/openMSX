@@ -4,14 +4,14 @@
 #include "TclObject.hh"
 #include "serialize.hh"
 
-#include "one_of.hh"
-
 namespace openmsx {
 
 MSXKanji::MSXKanji(DeviceConfig& config)
 	: MSXDevice(config)
-	, rom(getName(), "Kanji ROM", config)
 	, highAddressMask(config.getChildData("type", {}) == "hangul" ? 0x7F : 0x3F)
+	, rom(getName(), "Kanji ROM", config,
+	      (highAddressMask == 0x7F) ? Rom::SizeCheck().is(0x40000) // hangul
+	                                : Rom::SizeCheck().oneOf(0x20000, 0x40000))
 {
 	auto level2ViaStr = config.getChildData("level_2_via", "read"); // default 'read' for bw compat
 	if (level2ViaStr == "read") {
@@ -28,14 +28,6 @@ MSXKanji::MSXKanji(DeviceConfig& config)
 		portMask = 1; // implemented by redirecting level2 ports to level1
 	} else {
 		throw MSXException("MSXKanji: invalid value for 'level_2_via'");
-	}
-
-	auto size = rom.size();
-	if (size != one_of(0x20000u, 0x40000u)) {
-		throw MSXException("MSXKanji: wrong kanji ROM, it should be either 128kB or 256kB.");
-	}
-	if ((highAddressMask == 0x7F) && (size != 0x40000)) {
-		throw MSXException("MSXKanji: for hangul type, the font ROM must be 256kB.");
 	}
 
 	reset(EmuTime::dummy());

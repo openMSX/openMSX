@@ -7,8 +7,8 @@ namespace openmsx {
 
 MSXBunsetsu::MSXBunsetsu(DeviceConfig& config)
 	: MSXDevice(config)
-	, bunsetsuRom(getName() + "_1", "rom", config, "bunsetsu")
-	, jisyoRom   (getName() + "_2", "rom", config, "jisyo")
+	, bunsetsuRom(getName() + "_1", "rom", config, "bunsetsu", Rom::SizeCheck().is(0x8000))
+	, jisyoRom   (getName() + "_2", "rom", config, "jisyo",    Rom::SizeCheck().is(0x20000))
 {
 	reset(EmuTime::dummy());
 }

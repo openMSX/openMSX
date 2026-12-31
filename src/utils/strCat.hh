@@ -696,6 +696,12 @@ template<size_t N, HexCase Case, std::integral T>
 	return t;
 }
 
+template<HexCase Case, std::integral T>
+[[nodiscard]] inline auto makeConcatUnit(const ConcatHexIntegral<Case, T>& t)
+{
+	return t;
+}
+
 template<size_t N, std::integral T>
 [[nodiscard]] inline auto makeConcatUnit(const ConcatFixedWidthBinIntegral<N, T>& t)
 {

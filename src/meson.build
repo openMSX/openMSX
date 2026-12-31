@@ -408,6 +408,7 @@ sources = files(
     'sound/MSXYamahaSFG.cc',
     'sound/Mixer.cc',
     'sound/MidiConvert.cc',
+    'sound/MidiOutSynth.cc',
     'sound/MidiRecorder.cc',
     'sound/MidiTap.cc',
     'sound/NullSoundDriver.cc',
@@ -573,6 +574,7 @@ test_sources = files(
     'unittest/TclArgParser.cc',
     'unittest/TclObject_test.cc',
     'unittest/TigerTree_test.cc',
+    'unittest/TsxParser_test.cc',
     'unittest/UnapiNetWire_test.cc',
     'unittest/VectorPathDsl_test.cc',
     'unittest/WavData_test.cc',
@@ -598,6 +600,7 @@ test_sources = files(
 
 incdirs = include_directories(
     '.',
+    '3rdparty/TinySoundFont',
     'cassette',
     'commands',
     'config',

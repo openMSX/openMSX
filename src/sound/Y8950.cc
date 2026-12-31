@@ -793,6 +793,19 @@ int Y8950::Slot::calc_slot_rhythm(int lfo_am, unsigned pgout)
 	return dB2LinTab[waveTables[wave][pgout & PG_MASK] + egOut];
 }
 
+std::string Y8950::getChannelDisplayName(unsigned channel) const
+{
+	assert(channel < (9 + 5));
+	if (channel < 9) {
+		return strCat(channel + 1);
+	} else {
+		static constexpr std::array<std::string_view, 5> names = {
+			"BD"sv, "SD"sv, "TOM"sv, "TC"sv, "HH"sv
+		};
+		return std::string(names[channel - 9]);
+	}
+}
+
 float Y8950::getAmplificationFactorImpl() const
 {
 	return 1.0f / (1 << DB2LIN_AMP_BITS);
@@ -913,13 +926,13 @@ void Y8950::generateChannels(std::span<float*> bufs, unsigned num)
 			bufs[10][sample] += (ch[7].slot[CAR].isActive())
 				? narrow_cast<float>(2 * ch[7].slot[CAR].calc_slot_rhythm(lfo_am, sdPhase))
 				: 0.0f;
-			bufs[11][sample] += (ch[8].slot[CAR].isActive())
+			bufs[12][sample] += (ch[8].slot[CAR].isActive())
 				? narrow_cast<float>(2 * ch[8].slot[CAR].calc_slot_rhythm(lfo_am, cymPhase))
 				: 0.0f;
-			bufs[12][sample] += (ch[7].slot[MOD].isActive())
+			bufs[13][sample] += (ch[7].slot[MOD].isActive())
 				? narrow_cast<float>(2 * ch[7].slot[MOD].calc_slot_rhythm(lfo_am, hhPhase))
 				: 0.0f;
-			bufs[13][sample] += (ch[8].slot[MOD].isActive())
+			bufs[11][sample] += (ch[8].slot[MOD].isActive())
 				? narrow_cast<float>(2 * ch[8].slot[MOD].calc_slot_tom(lfo_pm, lfo_am))
 				: 0.0f;
 		} else {

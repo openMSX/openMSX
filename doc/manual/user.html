@@ -2321,6 +2321,101 @@ forum thread</a> which describes how to connect openMSX to Timidity via
 <code>/dev/midi</code>.
 </p>
 
+<h4><a id="midi-out-synth">Built-in MIDI synthesizer</a></h4>
+
+<p>
+If you don't have a (soft) synthesizer on your host, you can use the
+<code>midi-out-synth</code> MIDI device. This is a General MIDI synthesizer
+inside openMSX, which plays the MIDI notes with the sounds of a SoundFont
+(<code>.sf2</code> file). You can plug it in the same way as the host MIDI
+devices, e.g. via the <span class="menu-reference">Main menu bar &rarr;
+Connectors</span> menu, or with the console command <code><a class="external"
+href="commands.html#plugunplug">plug</a> MSX-MIDI-out midi-out-synth</code>.
+</p>
+
+<p>
+The synthesizer needs a SoundFont: the file in the <code><a class="external"
+href="commands.html#midi-out-synth-soundfont">midi-out-synth-soundfont</a></code>
+setting. When openMSX starts a machine, it looks for a SoundFont and uses it as
+the default value of this setting. It looks in this order:
+</p>
+<ol>
+<li>the first <code>.sf2</code> file (in alphabetical order) in the
+<code>soundfonts</code> sub directory of your user directory, which is the same
+directory that has the <code>systemroms</code> sub directory (see the <a
+class="external" href="setup.html#romlocation">Setup Guide</a>), or of the
+installation directory of openMSX, and</li>
+<li>the default SoundFont of your Linux or BSD system, e.g.
+<code>/usr/share/sounds/sf2/default-GM.sf2</code> on Debian and Ubuntu,
+<code>/usr/share/soundfonts/default.sf2</code> on Fedora or
+<code>/usr/share/soundfonts/FluidR3_GM.sf2</code> on Arch Linux.</li>
+</ol>
+<p>
+So, if you installed one of the SoundFont packages below, or if you put a
+SoundFont in the <code>soundfonts</code> sub directory, you can just plug in
+the synthesizer. Note that openMSX only looks when it starts the machine: if you
+add a SoundFont to the <code>soundfonts</code> sub directory while openMSX is
+running, restart openMSX. To see which SoundFont is used, type <code>set
+midi-out-synth-soundfont</code> in the console. To use another one, set it, for
+example: <code>set midi-out-synth-soundfont ~/sf2/GeneralUser-GS.sf2</code>. To
+go back to the SoundFont that openMSX found itself, type <code>unset
+midi-out-synth-soundfont</code>.
+</p>
+
+<p>
+The synthesizer is a sound device in openMSX, called <code>MIDI-synth</code>.
+This means that it has volume and balance settings like the emulated sound
+chips (see <a class="internal" href="#audiosettings">Audio Settings</a>), that
+it is silent when the emulation is paused and that its sound is included when
+you <a class="internal" href="#soundlogger">record audio to file</a>.
+</p>
+
+<p>
+openMSX does not come with a SoundFont, so you will have to get one yourself.
+Most MSX MIDI software was made for General MIDI (GM) or for the Roland MT-32.
+For GM software, use a GM SoundFont, preferably one that is also compatible
+with Roland GS, which adds variations of the GM sounds. Some good free
+SoundFonts with a clear license are:
+</p>
+<ul>
+<li>Fluid (R3) (GM, 148 MB, MIT license): on Linux and BSD, you can simply
+install the package of your distribution, e.g. <code>fluid-soundfont-gm</code>
+on Debian, Ubuntu and Fedora, <code>soundfont-fluid</code> on Arch Linux or
+<code>audio/fluid-soundfont</code> on FreeBSD. You will then find the file
+<code>FluidR3_GM.sf2</code> in <code>/usr/share/sounds/sf2</code> or
+<code>/usr/share/soundfonts</code>. Note that the <code>FluidR3_GS.sf2</code>
+file in the same folder only contains the extra GS sounds, so you can't use it
+on its own,</li>
+<li>MuseScore General (GM and GS, 208 MB, MIT license), which is based on Fluid
+(R3) and is a good choice on Windows and macOS: download
+<code>MuseScore_General.sf2</code> from the <a class="external"
+href="https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/">MuseScore
+download area</a> and put it in the <code>soundfonts</code> sub directory of
+your user directory,</li>
+<li>GeneralUser GS (GM and GS, about 30 MB, free to use) by S. Christian
+Collins, which you can download from <a class="external"
+href="https://schristiancollins.com/generaluser.php">his website</a>, and</li>
+<li>TimGM6mb (GM, 6 MB, GPL version 2), available as the Debian and Ubuntu
+package <code>timgm6mb-soundfont</code>. It's small, but it doesn't sound as
+good as the others.</li>
+</ul>
+
+<p>
+For MT-32 software, a SoundFont with MT-32 sounds will sound a lot closer to
+the real thing. However, some MT-32 software sends its own instrument sounds to
+the MT-32 (using SysEx messages). The built-in synthesizer ignores those, so
+for such software you'll still need <a class="external"
+href="https://sourceforge.net/projects/munt/">Munt</a>.
+</p>
+
+<p>
+The synthesizer is based on <a class="external"
+href="https://github.com/schellingb/TinySoundFont">TinySoundFont</a>. Note that
+it only reads <code>.sf2</code> files, not the compressed <code>.sf3</code>
+ones, and that it doesn't do reverb, chorus and SoundFont modulators. So, some
+SoundFonts may sound a bit different than on other synthesizers.
+</p>
+
 <h4>MIDI In</h4>
 
 <p>

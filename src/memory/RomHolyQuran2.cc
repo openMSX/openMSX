@@ -9,7 +9,6 @@
 #include "RomHolyQuran2.hh"
 
 #include "MSXCPU.hh"
-#include "MSXException.hh"
 
 #include "enumerate.hh"
 #include "narrow.hh"
@@ -41,9 +40,7 @@ RomHolyQuran2::RomHolyQuran2(const DeviceConfig& config, Rom&& rom_)
 	: MSXRom(config, std::move(rom_))
 	, romBlocks(*this)
 {
-	if (rom.size() != 0x100000) { // 1MB
-		throw MSXException("Holy Quran ROM should be exactly 1MB in size");
-	}
+	rom.check(Rom::SizeCheck().is(0x100000)); // 1MB
 	reset(EmuTime::dummy());
 }
 

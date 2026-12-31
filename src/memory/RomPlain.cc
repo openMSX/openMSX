@@ -35,13 +35,9 @@ RomPlain::RomPlain(const DeviceConfig& config, Rom&& rom_, RomType type)
 		windowSize = mem->getAttributeValueAsInt("size", 0);
 	}
 
-	auto romSize_ = rom.size();
-	if ((romSize_ > 0x10000) || (romSize_ & 0x1FFF)) {
-		throw MSXException(rom.getName(),
-			": invalid rom size: must be smaller than or equal to 64kB "
-			"and must be a multiple of 8kB.");
-	}
-	auto romSize = narrow<unsigned>(romSize_);
+	// Rom8kBBlocks already padded the size to a multiple of 8kB.
+	rom.check(Rom::SizeCheck().max(0x10000));
+	auto romSize = narrow<unsigned>(rom.size());
 
 	using enum RomType;
 	const int start = [&] {

@@ -21,22 +21,15 @@
 #include "CanonWordProcessor.hh"
 
 #include "CacheLine.hh"
-#include "MSXException.hh"
 #include "serialize.hh"
 
 namespace openmsx {
 
 CanonWordProcessor::CanonWordProcessor(DeviceConfig& config)
 	: MSXDevice(config)
-	, programRom   (strCat(config.getAttributeValue("id"), "_program"),    "rom", config, "program")
-	, dictionaryRom(strCat(config.getAttributeValue("id"), "_dictionary"), "rom", config, "dictionary")
+	, programRom   (strCat(config.getAttributeValue("id"), "_program"),    "rom", config, "program",    Rom::SizeCheck().is(0x8000))
+	, dictionaryRom(strCat(config.getAttributeValue("id"), "_dictionary"), "rom", config, "dictionary", Rom::SizeCheck().is(3 * 0x20000))
 {
-	if (programRom.size() != 32*1024) {
-		throw MSXException("Program ROM must be 32kB.");
-	}
-	if (dictionaryRom.size() != 3*128*1024) {
-		throw MSXException("Dictionary ROM must be 3x 128kB.");
-	}
 	reset(EmuTime::dummy());
 }
 

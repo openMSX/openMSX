@@ -39,6 +39,7 @@
 
 #include "EmuTime.hh"
 #include "IRQHelper.hh"
+#include "serialize_meta.hh"
 
 #include <array>
 #include <cstdint>
@@ -148,6 +149,7 @@ private:
 	void chan7Calc();
 
 	void advanceEG();
+	void advanceTL();
 	void advance();
 
 	[[nodiscard]] bool checkMuteHelper();
@@ -180,7 +182,8 @@ private:
 
 	unsigned csm_req;        // CSM  KEY ON / KEY OFF sequence request
 
-	unsigned irq_enable;     // IRQ enable for timer B (bit 3) and timer A
+	unsigned irq_enable;     // last value written to register 0x14:
+	                         // IRQ enable for timer B (bit 3) and timer A
 	                         // (bit 2); bit 7 - CSM mode (keyon to all
 	                         // slots, every time timer A overflows)
 	uint8_t status;          // chip status (BUSY, IRQ Flags)
@@ -199,9 +202,13 @@ private:
 	uint8_t test;            // TEST register
 	uint8_t ct;              // output control pins (bit1-CT2, bit0-CT1)
 
-	std::array<uint8_t, 256> regs = {}; // only used for serialization ATM
+	std::array<uint8_t, 8> tlCounter = {}; // YM2164: per channel, samples since
+	                                       // the last step of the moving TLs
+
+	std::array<uint8_t, 256> regs = {}; // last written values
 	const Variant variant;   // Whether we're emulating YM2151 or YM2164
 };
+SERIALIZE_CLASS_VERSION(YM2151, 2);
 
 } // namespace openmsx
 

@@ -495,6 +495,7 @@ private:
 	inline void noteBlockRepeatEnd();
 
 	template<int EE = 0> inline II nop();
+	inline II nop_xix();
 	inline II ccf();
 	inline II cpl();
 	inline II daa();

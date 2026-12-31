@@ -134,6 +134,8 @@ private:
 	bool processKeyEvent(EmuTime time, bool down, const KeyEvent& keyEvent);
 	void updateKeyMatrix(EmuTime time, bool down, KeyMatrixPosition pos);
 	void processCmd(Interpreter& interp, std::span<const TclObject> tokens, bool up);
+	[[nodiscard]] uint8_t getNeededModifiers(
+		UnicodeKeymap::KeyInfo keyInfo, unsigned unicode) const;
 	bool pressUnicodeByUser(
 			EmuTime time, UnicodeKeymap::KeyInfo keyInfo, unsigned unicode,
 			bool down);
@@ -406,6 +408,33 @@ private:
 	mutable std::array<uint8_t, KeyMatrixPosition::NUM_ROWS> keyMatrix;
 
 	uint8_t msxModifiers = 0xff;
+
+	/** For each host key that is still held and typed a character (in
+	  * pressUnicodeByUser(), CHARACTER mode only): which character it
+	  * typed, how that was typed in the MSX, and whether that MSX key is
+	  * still pressed.
+	  */
+	struct CharInfoOfHeldHostKey {
+		/** The typed character, to find the entry back when the host key
+		  * is released. */
+		unsigned unicode;
+		/** The MSX key that was pressed for it. Stored, because it must be
+		  * released when another key is pressed, and then only the KeyInfo
+		  * of the character of that other key is known. */
+		KeyMatrixPosition pos;
+		/** The non-lock modifiers that the character needs: compared with
+		  * the ones of a newly pressed key, and kept pressed while the host
+		  * key is held. They follow from the character's mapping,
+		  * except SHIFT for a-z and A-Z, which is as the user held it when
+		  * the key was pressed (see getNeededModifiers()). That may have
+		  * changed since, so the set is stored rather than recomputed. */
+		uint8_t neededModifiers;
+		/** True iff its MSX key has already been released while the host
+		  * key is still held (because a key was pressed after it whose
+		  * character needs other modifiers). */
+		bool releasedInMsx;
+	};
+	std::vector<CharInfoOfHeldHostKey> charInfoOfHeldHostKeys;
 
 	/** True iff keyboard includes a numeric keypad. */
 	const bool hasKeypad;

@@ -179,9 +179,9 @@ void ImGuiMsxMusicViewer::paintRhythmChannel(ChipState& cs, HoverList& newHoverL
 	auto mask = [&]{
 		if      (ch == 0) return uint8_t(0x10); // bass
 		else if (ch == 1) return uint8_t(0x08); // snare
-		else if (ch == 2) return uint8_t(0x02); // cymbal
-		else if (ch == 3) return uint8_t(0x01); // hi-hat
-		else              return uint8_t(0x04); // tom
+		else if (ch == 2) return uint8_t(0x04); // tom
+		else if (ch == 3) return uint8_t(0x02); // cymbal
+		else              return uint8_t(0x01); // hi-hat
 	}();
 	bool key = (regs[0x0e] & mask) != 0;
 	auto& kh = cs.keyHistory[ch + 9];
@@ -191,9 +191,9 @@ void ImGuiMsxMusicViewer::paintRhythmChannel(ChipState& cs, HoverList& newHoverL
 		static constexpr std::array<std::string_view, 5> names = {
 			"Bass drum",
 			"Snare drum",
+			"Tom-tom",
 			"Top Cymbal",
 			"High hat",
-			"Tom-tom",
 		};
 		ImGui::TextUnformatted(names[ch]);
 	}
@@ -211,9 +211,9 @@ void ImGuiMsxMusicViewer::paintRhythmChannel(ChipState& cs, HoverList& newHoverL
 	auto volH = [&]{
 		if      (ch == 0) return Hover{0x36, 0x0f}; // bass
 		else if (ch == 1) return Hover{0x37, 0x0f}; // snare
-		else if (ch == 2) return Hover{0x38, 0x0f}; // cymbal
-		else if (ch == 3) return Hover{0x37, 0xf0}; // hi-hat
-		else              return Hover{0x38, 0xf0}; // tom
+		else if (ch == 2) return Hover{0x38, 0xf0}; // tom
+		else if (ch == 3) return Hover{0x38, 0x0f}; // cymbal
+		else              return Hover{0x37, 0xf0}; // hi-hat
 	}();
 	drawCell(cs, newHoverList, regs, volH, drawVolume);
 }

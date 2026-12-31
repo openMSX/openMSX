@@ -6,25 +6,31 @@
 
 namespace openmsx {
 
+// YM2151 (OPM) and YM2164 (OPP) timers, with a master clock of 3579545Hz.
+// According to the YM2151 application manual (section 2.1.7):
+//   timer A period = 64 * (1024 - NA) / clock
+//   timer B period = 1024 * (256 - NB) / clock
+// On the YM2164 timer B runs at half that speed:
+//   timer B period = 2048 * (256 - NB) / clock
 std::unique_ptr<EmuTimer> EmuTimer::createOPM_1(
 	Scheduler& scheduler, EmuTimerCallback& cb)
 {
 	return std::make_unique<EmuTimer>(
-		scheduler, cb, 1, 3579545, 64 * 2, 1024);
+		scheduler, cb, 1, 3579545, 64, 1024);
 }
 
 std::unique_ptr<EmuTimer> EmuTimer::createOPM_2(
 	Scheduler& scheduler, EmuTimerCallback& cb)
 {
 	return std::make_unique<EmuTimer>(
-		scheduler, cb, 2, 3579545, 64 * 2 * 16, 256);
+		scheduler, cb, 2, 3579545, 64 * 16, 256);
 }
 
 std::unique_ptr<EmuTimer> EmuTimer::createOPP_2(
 	Scheduler& scheduler, EmuTimerCallback& cb)
 {
 	return std::make_unique<EmuTimer>(
-		scheduler, cb, 2, 3579545, 64 * 2 * 32, 256);
+		scheduler, cb, 2, 3579545, 64 * 32, 256);
 }
 
 std::unique_ptr<EmuTimer> EmuTimer::createOPL3_1(

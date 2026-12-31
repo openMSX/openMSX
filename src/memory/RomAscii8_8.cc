@@ -30,6 +30,8 @@ RomAscii8_8::RomAscii8_8(const DeviceConfig& config,
 	                                      : narrow_cast<byte>(rom.size() / BANK_SIZE))
 	, sramPages((subType == one_of(SubType::KOEI_8, SubType::KOEI_32)) ? 0x34 : 0x30)
 {
+	rom.check(Rom::SizeCheck().powerOfTwo());
+
 	unsigned size = (subType == one_of(SubType::KOEI_32, SubType::ASCII8_32)) ? 0x8000  // 32kB
 	              : (subType == SubType::ASCII8_2) ? 0x0800  //  2kB
 	                                      : 0x2000; //  8kB
@@ -63,6 +65,19 @@ byte RomAscii8_8::readMem(uint16_t address, EmuTime time)
 	}
 }
 
+byte RomAscii8_8::peekMem(uint16_t address, EmuTime time) const
+{
+	auto bank = narrow<byte>(address / BANK_SIZE);
+	if ((1 << bank) & sramEnabled) {
+		// read from SRAM (possibly mirror)
+		auto addr = (sramBlock[bank] * BANK_SIZE)
+		          + (address & (sram->size() - 1) & BANK_MASK);
+		return (*sram)[addr];
+	} else {
+		return Rom8kBBlocks::peekMem(address, time);
+	}
+}
+
 const byte* RomAscii8_8::getReadCacheLine(uint16_t address) const
 {
 	auto bank = narrow<byte>(address / BANK_SIZE);
@@ -81,9 +96,9 @@ void RomAscii8_8::writeMem(uint16_t address, byte value, EmuTime /*time*/)
 	if ((0x6000 <= address) && (address < 0x8000)) {
 		// bank switching
 		byte region = ((address >> 11) & 3) + 2;
-		if (value & sramEnableBit) {
+		if ((value & sramEnableBit) && (((1 << region) & sramPages) != 0)) {
 			auto mask = narrow_cast<byte>((sram->size() + BANK_MASK) / BANK_SIZE - 1); // round up;
-			sramEnabled |= (1 << region) & sramPages;
+			sramEnabled |= (1 << region);
 			sramBlock[region] = value & mask;
 			setBank(region, &(*sram)[sramBlock[region] * BANK_SIZE], value);
 			invalidateDeviceRCache(0x2000 * region, 0x2000); // do not cache

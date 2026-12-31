@@ -37,13 +37,13 @@ private:
 		                      // Reading from the other port-set returns 0xFF.
 	};
 
+	const uint8_t highAddressMask; // must come before 'rom'
 	Rom rom;
 	uint32_t adr; // 17 bits   (6 row + 6 column + 5 counter), the 18th bit (level) is not included
 	              //  exception: for 'hangul', the address is 18 bit
 	              // Note: adr[1] only used in mode "Level2Via::Read", other modes share adr[0] for level1+2
 	uint8_t writeLevel; // '0' for level1, '1' for level2
 
-	uint8_t highAddressMask;
 	Level2Via level2Via;
 	uint8_t portMask; // '1' if only level1 is present (level2 mirrors level1)
 	                  // '3' is both level1 and level2 are present

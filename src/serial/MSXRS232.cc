@@ -4,12 +4,10 @@
 
 #include "BooleanSetting.hh"
 #include "CacheLine.hh"
-#include "MSXException.hh"
 #include "Ram.hh"
 #include "Rom.hh"
 #include "serialize.hh"
 
-#include "one_of.hh"
 #include "outer.hh"
 #include "unreachable.hh"
 
@@ -28,7 +26,8 @@ MSXRS232::MSXRS232(DeviceConfig& config)
 	, i8251(getScheduler(), interface, getCurrentTime())
 	, rom(config.findChild("rom")
 		? std::make_unique<Rom>(
-			MSXDevice::getName() + " ROM", "rom", config)
+			MSXDevice::getName() + " ROM", "rom", config,
+			Rom::SizeCheck().oneOf(0x2000, 0x4000))
 		: nullptr) // when the ROM is already mapped, you don't want to specify it again here
 	, ram(config.getChildDataAsBool("ram", false)
 		? std::make_unique<Ram>(
@@ -45,10 +44,6 @@ MSXRS232::MSXRS232(DeviceConfig& config)
 		"toshiba_rs232c_switch", "status of the RS-232C enable switch",
 		true) : nullptr)
 {
-	if (rom && (rom->size() != one_of(0x2000u, 0x4000u))) {
-		throw MSXException("RS232C only supports 8kB or 16kB ROMs.");
-	}
-
 	EmuDuration total = EmuDuration::hz(1.8432e6); // 1.8432MHz
 	EmuDuration hi    = EmuDuration::hz(3.6864e6); //   half clock period
 	EmuTime time = getCurrentTime();

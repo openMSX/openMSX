@@ -179,6 +179,21 @@ set master_volume 0                        ;# optional: mute openMSX, hear only 
 set live_midi_out_mode clean               ;# optional: cleaner output (see below)
 ```
 
+**Without an external synthesizer** you can use the built-in synthesizer
+`midi-out-synth`, which plays a SoundFont. It finds the default SoundFont of
+Linux and BSD systems, or a `.sf2` file in the `soundfonts` folder of your
+openMSX user directory (see "Built-in MIDI synthesizer" in the User's Manual
+for where to get one):
+
+```
+plug live-midi-out midi-out-synth
+set PSG_volume 0                           ;# optional: hear only the MIDI version
+```
+
+Do not use `master_volume` for that: the synthesizer is a sound device of
+openMSX, so `master_volume` also mutes it. Lower the volume of the sound chips
+instead.
+
 **On Windows** the MIDI ports are called `midi-out` (the MIDI mapper),
 `midi-out-0`, `midi-out-1`... in the order Windows lists them; the description
 of each one is the name of the device (with `_` instead of spaces). To hear it

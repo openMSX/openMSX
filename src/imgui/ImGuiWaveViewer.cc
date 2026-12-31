@@ -424,7 +424,7 @@ static void paintDevice(SoundDevice& device, std::span<const MSXMixer::SoundDevi
 		auto monoBuf = device.getLastBuffer(channel);
 
 		if (ImGui::TableNextColumn()) { // name
-			ImGui::StrCat(channel + 1);
+			ImGui::TextUnformatted(device.getChannelDisplayName(channel));
 		}
 		auto& muteSetting = *settings[channel].mute;
 		bool muted = muteSetting.getBoolean();

@@ -42,6 +42,9 @@ TEST_CASE("strCat")
 		CHECK(strCat(hex_string(Digits{5}, i)) == "1e240");
 		CHECK(strCat(hex_string<HexCase::upper>(Digits{5}, i)) == "1E240");
 		CHECK(strCat(hex_string(Digits{3}, i)) == "240");
+		CHECK(strCat(hex_string(i)) == "1e240");
+		CHECK(strCat(hex_string<HexCase::upper>(uint16_t(0xabcd))) == "ABCD");
+		CHECK(strCat(hex_string(uint8_t(0))) == "0");
 		CHECK(strCat(bin_string<16>(i)) == "1110001001000000");
 		CHECK(strCat(bin_string<8>(i)) == "01000000");
 		CHECK(strCat(bin_string(uint8_t(0))) == "0");

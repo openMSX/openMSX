@@ -4,11 +4,8 @@
 #include "WD2793.hh"
 
 #include "CacheLine.hh"
-#include "MSXException.hh"
 #include "Rom.hh"
 #include "serialize.hh"
-
-#include "one_of.hh"
 
 // This is derived by disassembly of the Yamaha FD-03 disk rom
 //   https://sourceforge.net/p/msxsyssrc/git/ci/master/tree/diskdrvs/fd-03/
@@ -48,9 +45,7 @@ static constexpr int INTR_REQUEST  = 0x80;
 YamahaFDC::YamahaFDC(DeviceConfig& config)
 	: WD2793BasedFDC(config, "", true, DiskDrive::TrackMode::YAMAHA_FD_03)
 {
-	if (rom->size() != one_of(0x4000u, 0x8000u)) {
-		throw MSXException("YamahaFDC ROM size must be 16kB or 32kB.");
-	}
+	rom->check(Rom::SizeCheck().oneOf(0x4000, 0x8000));
 	reset(getCurrentTime());
 }
 

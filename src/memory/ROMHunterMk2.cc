@@ -33,6 +33,7 @@ ROMHunterMk2::ROMHunterMk2(const DeviceConfig& config, Rom&& rom_)
 	: MSXRom(config, std::move(rom_))
 	, ram(config, getName() + " RAM", "ROM Hunter Mk 2 RAM", 0x40000)
 {
+	rom.check(Rom::SizeCheck().is(0x2000));
 	reset(getCurrentTime());
 }
 

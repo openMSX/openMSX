@@ -14,7 +14,7 @@ namespace openmsx {
 SunriseIDE::SunriseIDE(DeviceConfig& config)
 	: MSXDevice(config)
 	, romBlockDebug(*this)
-	, rom(getName() + " ROM", "rom", config)
+	, rom(getName() + " ROM", "rom", config, Rom::SizeCheck().min(0x4000))
 	, internalBank(subspan<0x4000>(rom)) // make valgrind happy
 {
 	device[0] = IDEDeviceFactory::create(

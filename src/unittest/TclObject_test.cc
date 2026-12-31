@@ -264,6 +264,22 @@ TEST_CASE("TclObject, addListElements")
 	std::array ints = {7, 6, 5};
 	std::array doubles = {1.2, 5.6};
 
+	SECTION("append list") {
+		TclObject t = makeTclList("one", 2);
+		TclObject other = makeTclList("three four", 4);
+		t.addListElements(other);
+		CHECK(t.getListLength(interp) == 4);
+		CHECK(t.getListIndex(interp, 0).getString() == "one");
+		CHECK(t.getListIndex(interp, 1).getString() == "2");
+		CHECK(t.getListIndex(interp, 2).getString() == "three four");
+		CHECK(t.getListIndex(interp, 3).getString() == "4");
+		CHECK(other.getListLength(interp) == 2);
+
+		t.addListElements(t);
+		CHECK(t.getListLength(interp) == 8);
+		CHECK(t.getListIndex(interp, 4).getString() == "one");
+		CHECK(t.getListIndex(interp, 6).getString() == "three four");
+	}
 	SECTION("no error") {
 		TclObject t;
 		CHECK(t.getListLength(interp) == 0);
@@ -290,6 +306,7 @@ TEST_CASE("TclObject, addListElements")
 		TclObject t("{foo"); // invalid list representation
 		CHECK_THROWS(t.addListElements(std::begin(doubles), std::end(doubles)));
 		CHECK_THROWS(t.addListElements(ints));
+		CHECK_THROWS(t.addListElements(TclObject("bar")));
 	}
 }
 

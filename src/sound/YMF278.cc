@@ -32,7 +32,6 @@
 #include "YMF278.hh"
 
 #include "DeviceConfig.hh"
-#include "MSXException.hh"
 #include "MSXMotherBoard.hh"
 #include "serialize.hh"
 
@@ -605,10 +604,10 @@ void YMF278::keyOnHelper(YMF278::Slot& slot) const
 void YMF278::writeReg(uint8_t reg, uint8_t data, EmuTime time)
 {
 	updateStream(time); // TODO optimize only for regs that directly influence sound
-	writeRegDirect(reg, data, time);
+	writeRegDirect(reg, data, time, true);
 }
 
-void YMF278::writeRegDirect(uint8_t reg, uint8_t data, EmuTime time)
+void YMF278::writeRegDirect(uint8_t reg, uint8_t data, EmuTime time, bool loadTone)
 {
 	// Handle slot registers specifically
 	if (reg >= 0x08 && reg <= 0xF7) {
@@ -617,25 +616,28 @@ void YMF278::writeRegDirect(uint8_t reg, uint8_t data, EmuTime time)
 		switch ((reg - 8) / 24) {
 		case 0: {
 			slot.wave = (slot.wave & 0x100) | data;
-			int waveTblHdr = (regs[2] >> 2) & 0x7;
-			int base = (slot.wave < 384 || !waveTblHdr) ?
-			           (slot.wave * 12) :
-			           (waveTblHdr * 0x80000 + ((slot.wave - 384) * 12));
-			std::array<uint8_t, 12> buf;
-			for (auto i : xrange(12)) {
-				// With R#2 bit 0 = 1 the header is not read
-				// correctly, see readSampleMem().
-				buf[i] = readSampleMem(base + i);
-			}
-			slot.bits = (buf[0] & 0xC0) >> 6;
-			slot.startAddr = buf[2] | (buf[1] << 8) | ((buf[0] & 0x3F) << 16);
-			slot.loopAddr = uint16_t(buf[4] | (buf[3] << 8));
-			slot.endAddr  = uint16_t(buf[6] | (buf[5] << 8));
-			for (auto i : xrange(7, 12)) {
-				// Verified on real YMF278:
-				// After tone loading, if you read these
-				// registers, their value actually has changed.
-				writeRegDirect(narrow<uint8_t>(8 + sNum + (i - 2) * 24), buf[i], time);
+			if (loadTone) {
+				// TODO: tone loading takes approximately 300 us on real hardware.
+				int waveTblHdr = (regs[2] >> 2) & 0x7;
+				int base = (slot.wave < 384 || !waveTblHdr) ?
+				           (slot.wave * 12) :
+				           (waveTblHdr * 0x80000 + ((slot.wave - 384) * 12));
+				std::array<uint8_t, 12> buf;
+				for (auto i : xrange(12)) {
+					// With R#2 bit 0 = 1 the header is not read
+					// correctly, see readSampleMem().
+					buf[i] = readSampleMem(base + i);
+				}
+				slot.bits = (buf[0] & 0xC0) >> 6;
+				slot.startAddr = buf[2] | (buf[1] << 8) | ((buf[0] & 0x3F) << 16);
+				slot.loopAddr = uint16_t(buf[4] | (buf[3] << 8));
+				slot.endAddr  = uint16_t(buf[6] | (buf[5] << 8));
+				for (auto i : xrange(7, 12)) {
+					// Verified on real YMF278:
+					// After tone loading, if you read these
+					// registers, their value actually has changed.
+					writeRegDirect(narrow<uint8_t>(8 + sNum + (i - 2) * 24), buf[i], time);
+				}
 			}
 			if (slot.keyon) {
 				keyOnHelper(slot);
@@ -826,16 +828,10 @@ YMF278::YMF278(const std::string& name_, size_t ramSize, DeviceConfig& config,
 	, motherBoard(config.getMotherBoard())
 	, debugRegisters(motherBoard, getName())
 	, debugMemory   (motherBoard, getName())
-	, rom(getName() + " ROM", "rom", config)
+	, rom(getName() + " ROM", "rom", config, Rom::SizeCheck().is(0x200000)) // usually called yrw801.rom
 	, ram(config, getName() + " RAM", "YMF278 sample RAM", ramSize)
 	, setupMemPtrs(std::move(setupMemPtrs_))
 {
-	if (rom.size() != 0x200000) { // 2MB
-		throw MSXException(
-			"Wrong ROM for OPL4 (YMF278B). The ROM (usually "
-			"called yrw801.rom) should have a size of exactly 2MB.");
-	}
-
 	memAdr = 0; // avoid UMR
 	std::ranges::fill(regs, 0);
 
@@ -862,12 +858,22 @@ void YMF278::reset(EmuTime time)
 	for (auto& op : slots) {
 		op.reset();
 	}
-	regs[2] = 0; // avoid UMR
-	for (int i = 0xf7; i >= 0; --i) { // reverse order to avoid UMR
+	regs[2] = 0x20; // avoid UMR
+	for (int i = 0xFF; i >= 0xFA; --i) {
+		writeRegDirect(narrow<uint8_t>(i), 0xFF, time);
+	}
+	writeRegDirect(0xF9, 0x00, time);
+	writeRegDirect(0xF8, 0x1B, time);
+	for (int i = 0xF7; i >= 0x08; --i) {
 		writeRegDirect(narrow<uint8_t>(i), 0, time);
 	}
-	regs[0xf8] = 0x1b; // FM mix-level, see also YMF262 reset
-	regs[0xf9] = 0x00; // Wave mix-level
+	writeRegDirect(0x07, 0xFF, time);
+	writeRegDirect(0x06, 0xFF, time);
+	writeRegDirect(0x05, 0x00, time);
+	writeRegDirect(0x04, 0x00, time);
+	writeRegDirect(0x03, 0x00, time);
+	writeRegDirect(0x01, 0xFF, time);
+	writeRegDirect(0x00, 0xFF, time);
 	memAdr = 0;
 	setMixLevel(0, time);
 

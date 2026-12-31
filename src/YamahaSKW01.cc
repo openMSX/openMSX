@@ -2,7 +2,6 @@
 
 #include "CacheLine.hh"
 #include "DummyPrinterPortDevice.hh"
-#include "MSXException.hh"
 #include "serialize.hh"
 
 #include "checked_cast.hh"
@@ -98,24 +97,14 @@ void YamahaSKW01PrinterPort::serialize(Archive& ar, unsigned /*version*/)
 
 YamahaSKW01::YamahaSKW01(DeviceConfig& config)
 	: MSXDevice(config)
-	, mainRom(MSXDevice::getName() + " main"     , "rom", config, "main")
+	, mainRom(MSXDevice::getName() + " main"     , "rom", config, "main", Rom::SizeCheck().oneOf(0x8000, 0xC000))
 	, fontRom(config.getXML()->findChildWithAttribute("rom", "id", "kanjifont") ?
-		 std::make_optional<Rom>(MSXDevice::getName() + " kanjifont", "rom", config, "kanjifont") : std::nullopt)
-	, dataRom(MSXDevice::getName() + " data"     , "rom", config, "data")
+		 std::make_optional<Rom>(MSXDevice::getName() + " kanjifont", "rom", config, "kanjifont", Rom::SizeCheck().is(0x20000)) : std::nullopt)
+	, dataRom(MSXDevice::getName() + " data"     , "rom", config, "data", Rom::SizeCheck().is(0x8000))
 	, sram(MSXDevice::getName() + " SRAM", 0x800, config)
 {
 	if (config.getChildDataAsBool("hasprinterport", true)) {
 		printerPort.emplace(getPluggingController(), getName() + " printerport");
-	}
-
-	if (mainRom.size() != one_of(32 * 1024u, 48 * 1024u)) {
-		throw MSXException("Main ROM must be exactly 32kB or 48kB in size.");
-	}
-	if (fontRom && fontRom->size() != 128 * 1024) {
-		throw MSXException("Font ROM must be exactly 128kB in size.");
-	}
-	if (dataRom.size() != 32 * 1024) {
-		throw MSXException("Data ROM must be exactly 32kB in size.");
 	}
 
 	reset(EmuTime::dummy());
