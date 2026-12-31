@@ -781,12 +781,12 @@ void EmulatedEsp32::tcpReaderThreadFunc(int connIdx)
 {
 	if (connIdx < 0 || connIdx >= MAX_CONNECTIONS) return;
 
-	Connection* conn = nullptr;
-	{
-		std::scoped_lock lock(connectionsMutex);
-		conn = connections[connIdx].get();
-		if (!conn) return;
-	}
+	// No lock on 'connectionsMutex' here: the slot is filled in before this
+	// thread is started, and freeConnection() joins this thread while its
+	// caller holds that lock. Waiting for it here is a deadlock when a
+	// connection is closed right after it was opened.
+	Connection* conn = connections[connIdx].get();
+	if (!conn) return;
 
 	// The sockets are non-blocking. recv()/accept() are gated behind
 	// select() so that a "would block" condition can never be mistaken for
