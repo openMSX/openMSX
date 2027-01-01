@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Al Alamiah 30-in-1 cartridge series
 //
 // Wouter's analysis on the schematic that we drew up with the PCB:

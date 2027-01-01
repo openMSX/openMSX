@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef OFFSCREENSURFACE_HH
 #define OFFSCREENSURFACE_HH
 

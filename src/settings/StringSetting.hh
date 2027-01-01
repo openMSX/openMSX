@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef STRINGSETTING_HH
 #define STRINGSETTING_HH
 

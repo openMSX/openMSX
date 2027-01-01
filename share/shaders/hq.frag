@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 uniform sampler2D edgeTex;
 uniform sampler2D colorTex;
 uniform sampler2D offsetTex;

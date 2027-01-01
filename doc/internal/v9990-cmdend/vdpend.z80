@@ -1,3 +1,4 @@
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; VDPEND: what a V9990's command registers hold after a command, in P1
 ; (R#6 = 05h). MSX-DOS .COM (VDPEND.COM, MSX-DOS 1 or 2, MSX1-safe);
 ; writes VDPEND.TXT on the current drive, as raw hex.

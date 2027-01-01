@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef READONLYSETTING_HH
 #define READONLYSETTING_HH
 

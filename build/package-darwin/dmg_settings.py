@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 # dmgbuild settings for the openMSX disk image, used by app.mk.
 # Usage: dmgbuild -s dmg_settings.py -D app=<openMSX.app> -D background=<png> \
 #            <volume name> <output.dmg>

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // For some documentation see:
 //   https://www.msx.org/wiki/Talent_TDC-600
 //   https://msxmakers.design.blog/proyectos/proyecto-tdc-600/tdc-600-como-funciona/

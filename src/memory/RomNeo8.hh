@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef ROMNEO8_HH
 #define ROMNEO8_HH
 

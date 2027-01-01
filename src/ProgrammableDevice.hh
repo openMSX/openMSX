@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef PROGRAMMABLEDEVICE_HH
 #define PROGRAMMABLEDEVICE_HH
 

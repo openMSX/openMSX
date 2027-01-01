@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef MSXS1990_HH
 #define MSXS1990_HH
 

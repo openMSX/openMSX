@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef TRACE_VALUE_HH
 #define TRACE_VALUE_HH
 

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Summarise a vdpvram result file: per screen and gap, the write moments whose
 majority outcome is not 'both written', as runs of 'first-last:class'.
 

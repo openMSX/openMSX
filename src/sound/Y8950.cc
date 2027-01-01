@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 /*
   * Based on:
   *    emu8950.c -- Y8950 emulator written by Mitsutaka Okazaki 2001

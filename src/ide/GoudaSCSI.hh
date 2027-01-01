@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef GOUDASCSI_HH
 #define GOUDASCSI_HH
 

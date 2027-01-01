@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 uniform sampler2D tex;
 uniform sampler2D videoTex;
 uniform vec4 cnsts;

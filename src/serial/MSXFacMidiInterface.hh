@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef MSXFACMIDIINTERFACE_HH
 #define MSXFACMIDIINTERFACE_HH
 

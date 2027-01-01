@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef IMGUI_PLUGGABLE_HH
 #define IMGUI_PLUGGABLE_HH
 

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Light guns, emulated with the host mouse.
 //
 // Games blank the screen, draw the targets in white and then poll the light

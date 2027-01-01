@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef EVENTLISTENER_HH
 #define EVENTLISTENER_HH
 

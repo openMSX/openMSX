@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef LEDSTATUS_HH
 #define LEDSTATUS_HH
 

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 /* Submitted By: Albert Beevendorp (bifimsx)
  *
  * Some Sony MSX machines have built-in firmware

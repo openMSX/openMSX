@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // This class implements a 8 bit unsigned DAC
 
 #ifndef DACSOUND8U_HH

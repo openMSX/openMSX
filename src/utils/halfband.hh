@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef HALFBAND_HH
 #define HALFBAND_HH
 

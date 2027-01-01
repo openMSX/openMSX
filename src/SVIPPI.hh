@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // This class implements the mapping of the PPI (8255) into the SVI machine.
 
 #ifndef SVIPPI_HH

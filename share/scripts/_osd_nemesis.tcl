@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 set_help_text toggle_nemesis_1_shield \
 {This command (de)activates some Nemesis 1 toys:
  - A shield around the players ship: enemy bullets will bounce off this shield.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef YAMAHASKW01_HH
 #define YAMAHASKW01_HH
 

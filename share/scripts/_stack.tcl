@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 set_help_text stack \
 {Show the <count> top most entries on the CPU stack.
 

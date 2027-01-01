@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef STATECHANGE_HH
 #define STATECHANGE_HH
 

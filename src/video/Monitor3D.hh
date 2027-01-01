@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef MONITOR3D_HH
 #define MONITOR3D_HH
 

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Make a TSX test tape: one BLOAD file (4096 bytes at C000h, pattern
 (i*7+i//256) & 255) in two KCS blocks (#4B). Usage:
     maketsx.py PILOT BIT0 BIT1 > OUT.tsx

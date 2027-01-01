@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef COMPLETION_CANDIDATE_HH
 #define COMPLETION_CANDIDATE_HH
 

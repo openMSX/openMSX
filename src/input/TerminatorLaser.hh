@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef TERMINATORLASER_HH
 #define TERMINATORLASER_HH
 

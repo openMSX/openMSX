@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Zemina 126-in-1 cartridge
 //
 // Information obtained by studying MESS sources:

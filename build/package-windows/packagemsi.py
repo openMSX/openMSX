@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 from harvest import generateWixFragment
 from packagewindows import (
 	PackageInfo, emptyOrCreateDirectory, generateInstallFiles

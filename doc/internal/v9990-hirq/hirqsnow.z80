@@ -1,3 +1,4 @@
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; HIRQSNOW: does the V9990's line interrupt (R#10/R#11) come on lines
 ; past the picture, in the bottom border and the vertical blank? And are
 ; palette writes made from it, in the blank, free of snow? MSX-DOS .COM

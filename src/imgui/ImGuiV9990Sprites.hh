@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef IMGUI_V9990_SPRITES_HH
 #define IMGUI_V9990_SPRITES_HH
 

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef SMALL_BUFFER_HH
 #define SMALL_BUFFER_HH
 

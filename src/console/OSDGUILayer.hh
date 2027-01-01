@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef OSDGUILAYER_HH
 #define OSDGUILAYER_HH
 

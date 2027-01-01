@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 # symboltracer: a profiler for the Probe/Trace viewer
 #
 # symboltracer uses the new Probe/Trace viewer as a profiler and symbol files

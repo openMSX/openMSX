@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #include "Y8950Periphery.hh"
 
 #include "MSXAudio.hh"

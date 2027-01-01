@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef TRACKBALL_HH
 #define TRACKBALL_HH
 

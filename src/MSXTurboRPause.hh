@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 /*
  * This class implements the 2 Turbo-R specific LEDS:
  *

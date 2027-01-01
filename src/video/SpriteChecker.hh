@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef SPRITECHECKER_HH
 #define SPRITECHECKER_HH
 

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #include "YM2608.hh"
 
 #include "DummyAY8910Periphery.hh"

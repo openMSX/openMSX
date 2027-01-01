@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Implementation inspired by:
 //   https://github.com/CedricGuillemet/ImHotKey
 

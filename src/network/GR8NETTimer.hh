@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef GR8NETTIMER_HH
 #define GR8NETTIMER_HH
 

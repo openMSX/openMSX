@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef MIDIINWINDOWS_HH
 #define MIDIINWINDOWS_HH
 

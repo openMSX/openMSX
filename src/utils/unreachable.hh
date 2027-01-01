@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef UNREACHABLE_HH
 #define UNREACHABLE_HH
 

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef FRAMESOURCE_HH
 #define FRAMESOURCE_HH
 

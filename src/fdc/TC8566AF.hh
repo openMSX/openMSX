@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef TC8566AF_HH
 #define TC8566AF_HH
 

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef POLLER_HH
 #define POLLER_HH
 

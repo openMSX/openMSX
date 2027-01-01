@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef V9990PIXELRENDERER_HH
 #define V9990PIXELRENDERER_HH
 

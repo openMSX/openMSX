@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 /**
  * The implementation of the tiger() function is based on the corresponding
  * function in the tigertree project:

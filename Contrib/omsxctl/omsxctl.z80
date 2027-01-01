@@ -1,3 +1,4 @@
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; MSX-DOS utility to execute openMSX commands from within the MSX.
 ;
 ; This can be used to e.g. integrate a MSX program in a build chain

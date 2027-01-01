@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Japanese MSX Write (1)
 // Identical to ASCII 16kB cartridges, but with 2 extra switch addresses:
 // 0x6FFF and 0x7FFF

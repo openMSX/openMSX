@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #include "RS232Net.hh"
 
 #include "RS232Connector.hh"

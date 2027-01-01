@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef SG1000PAUSE_HH
 #define SG1000PAUSE_HH
 

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef ROMBLOCKS_HH
 #define ROMBLOCKS_HH
 

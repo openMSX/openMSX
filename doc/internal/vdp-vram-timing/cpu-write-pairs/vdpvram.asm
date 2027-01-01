@@ -1,3 +1,4 @@
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; VDPVRAM (MSX2 and up, V9938/V9958): two VRAM writes in quick succession,
 ; at a known moment relative to HR, and what ends up in VRAM.
 ; Each trial (one frame), as in VDPEDGE:

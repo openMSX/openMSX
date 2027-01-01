@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Applies a unified diff to a directory tree.
 
 from io import open

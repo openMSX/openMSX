@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Some notes about static linking:
 # There are two ways of linking to static library: using the -l command line
 # option or specifying the full path to the library file as one of the inputs.

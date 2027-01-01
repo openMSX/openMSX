@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef STRCAT_HH
 #define STRCAT_HH
 

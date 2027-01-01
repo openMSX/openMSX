@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef Y8950KEYBOARDCONNECTOR_HH
 #define Y8950KEYBOARDCONNECTOR_HH
 

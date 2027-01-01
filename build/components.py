@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Defines the building blocks of openMSX and their dependencies.
 
 class Component(object):

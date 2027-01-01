@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 # List of Tcl-scripts that can be loaded on-demand. For each script you also
 # needs to provide a list of Tcl procs that it provides.
 #  (preferably keep this list sorted on script name)

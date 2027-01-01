@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #include "RomManbow2.hh"
 
 #include "AY8910.hh"

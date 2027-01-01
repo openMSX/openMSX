@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // KONAMI 8kB cartridges (without SCC)
 //
 // this type is used by Konami cartridges without SCC and some others

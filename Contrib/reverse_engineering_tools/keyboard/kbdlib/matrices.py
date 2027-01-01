@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 """The key matrices that openMSX emulates (MSX, SVI, Sega), and defaults for
 the BIOS/BASIC of the machines with that matrix.
 

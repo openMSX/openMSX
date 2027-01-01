@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef YM2148_HH
 #define YM2148_HH
 

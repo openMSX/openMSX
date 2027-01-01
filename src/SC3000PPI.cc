@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #include "SC3000PPI.hh"
 
 #include "CassettePort.hh"

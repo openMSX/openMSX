@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Fit the model of section 8.2 of ../2026-measurement-analysis.md to the
 vdpvram results (see README.md).
 

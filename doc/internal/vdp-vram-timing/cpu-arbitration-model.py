@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
 """A model of how the V9938 hands VRAM access slots to the CPU, and its fit.
 
 Usage:

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 set_help_text rom_info\
 {Prints information about the given ROM device, coming from the software
 database. If no argument is given, the first found (external) ROM device is

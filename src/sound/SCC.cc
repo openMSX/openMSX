@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 //-----------------------------------------------------------------------------
 //
 // On Mon, 24 Feb 2003, Jon De Schrijder wrote:

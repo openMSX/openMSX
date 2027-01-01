@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef MAPPED_FILE_HH
 #define MAPPED_FILE_HH
 

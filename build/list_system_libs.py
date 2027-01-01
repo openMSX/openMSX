@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Prints the Make names of those libraries that are present in the base OS.
 
 from libraries import librariesByName

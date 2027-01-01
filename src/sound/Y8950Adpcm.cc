@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // The actual sample playing part is duplicated for the 'emu' domain and the
 // 'audio' domain. The emu part is responsible for cycle accurate sample
 // read back (see peekReg() register 0x13 and 0x14) and for cycle accurate

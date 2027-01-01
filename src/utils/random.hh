@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef RANDOM_HH
 #define RANDOM_HH
 

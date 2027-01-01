@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef SERIALPORT_HH
 #define SERIALPORT_HH
 

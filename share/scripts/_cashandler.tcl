@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 namespace eval cashandler {
 
 set help_text_cas \

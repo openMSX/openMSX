@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef SDLKEY_HH
 #define SDLKEY_HH
 

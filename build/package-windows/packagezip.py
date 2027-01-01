@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 from packagewindows import PackageInfo, generateInstallFiles
 
 from os.path import abspath, basename, exists, join as joinpath, relpath

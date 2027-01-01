@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 from os import altsep, chmod, mkdir, remove, sep, stat, walk
 from os.path import dirname, exists, isdir, isfile, islink, join as joinpath
 from shutil import copyfile

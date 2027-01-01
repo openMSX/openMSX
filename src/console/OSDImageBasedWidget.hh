@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef OSDIMAGEBASEDWIDGET_HH
 #define OSDIMAGEBASEDWIDGET_HH
 

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef INTERPRETER_HH
 #define INTERPRETER_HH
 

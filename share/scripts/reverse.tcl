@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 namespace eval reverse {
 
 variable is_android [string match android "[openmsx_info platform]"]

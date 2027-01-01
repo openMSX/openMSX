@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef MAGICKEY_HH
 #define MAGICKEY_HH
 

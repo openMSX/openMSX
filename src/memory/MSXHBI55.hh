@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef MSXHBI55_HH
 #define MSXHBI55_HH
 

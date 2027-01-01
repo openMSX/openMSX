@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef FFT_REFERENCE_HH
 #define FFT_REFERENCE_HH
 

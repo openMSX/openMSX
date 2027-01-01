@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef FILE_LIST_WIDGET_HH
 #define FILE_LIST_WIDGET_HH
 

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef XRANGE_HH
 #define XRANGE_HH
 

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef MIDICONVERT_HH
 #define MIDICONVERT_HH
 

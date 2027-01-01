@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 namespace eval cashandler {
 
 user_setting create boolean fast_cas_load_hack_enabled \

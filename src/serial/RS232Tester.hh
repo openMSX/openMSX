@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef RS232TESTER_HH
 #define RS232TESTER_HH
 

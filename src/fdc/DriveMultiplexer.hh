@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef DRIVEMULTIPLEXER_HH
 #define DRIVEMULTIPLEXER_HH
 

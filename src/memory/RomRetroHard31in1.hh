@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef ROMRETROHARD31IN1_HH
 #define ROMRETROHARD31IN1_HH
 

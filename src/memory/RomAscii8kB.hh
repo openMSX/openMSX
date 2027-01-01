@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef ROMASCII8KB_HH
 #define ROMASCII8KB_HH
 

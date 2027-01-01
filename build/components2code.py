@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Creates the components header file.
 
 from components import iterComponents

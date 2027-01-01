@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef ITERABLEBITSET_HH
 #define ITERABLEBITSET_HH
 

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // EC701 - Japanese Word Processor Unit (Konami)
 // Reverse engineered by Albert Beevendorp.
 // Probably identical to Canon VWU-100.

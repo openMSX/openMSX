@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef WAVDATA_HH
 #define WAVDATA_HH
 

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef REPROCARTRIDGEV1_HH
 #define REPROCARTRIDGEV1_HH
 

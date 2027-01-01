@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 set_help_text toggle_freq "Switch the VDP between PAL (50 Hz)/NTSC (60 Hz)."
 
 proc toggle_freq {} {

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 namespace eval mog_overlay {
 
 variable num_enemies 16

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 namespace eval multi_screenshot {
 
 set_help_text multi_screenshot \

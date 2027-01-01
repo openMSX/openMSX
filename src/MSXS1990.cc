@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #include "MSXS1990.hh"
 
 #include "MSXCPU.hh"

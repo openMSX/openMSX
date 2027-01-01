@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef CARNIVORE2_HH
 #define CARNIVORE2_HH
 

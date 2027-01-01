@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef SUPERIMPOSEDFRAME_HH
 #define SUPERIMPOSEDFRAME_HH
 

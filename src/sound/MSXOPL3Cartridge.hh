@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef MSXOPL3CARTRIDGE_HH
 #define MSXOPL3CARTRIDGE_HH
 

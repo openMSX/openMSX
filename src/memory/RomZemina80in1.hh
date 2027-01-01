@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef ROMZEMINA80IN1_HH
 #define ROMZEMINA80IN1_HH
 

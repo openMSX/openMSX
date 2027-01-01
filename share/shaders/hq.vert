@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 uniform mat4 u_mvpMatrix;
 uniform vec3 texSize;
 uniform vec2 edgePosScale;

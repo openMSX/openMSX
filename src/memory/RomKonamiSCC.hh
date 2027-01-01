@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef ROMKONAMISCC_HH
 #define ROMKONAMISCC_HH
 

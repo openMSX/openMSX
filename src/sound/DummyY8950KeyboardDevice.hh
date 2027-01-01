@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef DUMMYY8950KEYBOARDDEVICE_HH
 #define DUMMYY8950KEYBOARDDEVICE_HH
 

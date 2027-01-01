@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef DISPLAYMODE_HH
 #define DISPLAYMODE_HH
 

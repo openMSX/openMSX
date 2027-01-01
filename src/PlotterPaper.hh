@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef PLOTTER_PAPER_HH
 #define PLOTTER_PAPER_HH
 

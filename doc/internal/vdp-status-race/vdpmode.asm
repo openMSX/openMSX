@@ -1,3 +1,4 @@
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; VDPMODE: vdprace (version 4) with a screen mode switch and a horizontal
 ; adjust, to find out which of HR, VR, F and FH depend on the screen mode and
 ; on R#18 (MSX2 and up, V9938/V9958).

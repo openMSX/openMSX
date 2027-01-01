@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #include "I8254.hh"
 
 #include "EmuTime.hh"

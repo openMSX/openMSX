@@ -1,3 +1,4 @@
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; Do the CPU clock and the VDP clock run at exactly 1:6?
 ; Per trial (interrupts off): sync on the falling edge of VR, measure the phase
 ; of HR in the line (C1: 48 samples, 229 cycles apart, count of HR=1), wait so

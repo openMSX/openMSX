@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef ESCAPE_NEWLINE_HH
 #define ESCAPE_NEWLINE_HH
 

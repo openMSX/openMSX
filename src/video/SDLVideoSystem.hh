@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef SDLVIDEOSYSTEM_HH
 #define SDLVIDEOSYSTEM_HH
 

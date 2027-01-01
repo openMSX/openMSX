@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // YIN pitch detection algorithm
 // Based on: de Cheveigné & Kawahara (2002)
 // "YIN, a fundamental frequency estimator for speech and music"

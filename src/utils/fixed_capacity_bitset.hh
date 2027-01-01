@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef FIXED_CAPACITY_BITSET_HH
 #define FIXED_CAPACITY_BITSET_HH
 

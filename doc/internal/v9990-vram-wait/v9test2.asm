@@ -1,3 +1,4 @@
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; V9TEST2 - V9990 WAIT test 2 (GFX9000), Z80 mode on an MSX turbo R.
 ; Writes (OUT) or reads (IN) the VRAM port 4096 times with N T-states
 ; between accesses (12 to 48, not counting the M1 wait: with it, +1 or +2)

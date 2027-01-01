@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
 # pairs.py (araubi, MIT): summary of a CSV written by VRAMMD6B.COM.
 # Usage: python3 pairs.py [-v] < VRAMMD6B.CSV
 # For each row (N = distance between the two writes of a pair): pairs without

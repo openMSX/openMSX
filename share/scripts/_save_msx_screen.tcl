@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 set_help_text save_msx_screen \
 {Lookup the screen mode and save the current screen to a MSX compatible binary
 file. This file can for example be loaded in MSX-BASIC using the BLOAD command.

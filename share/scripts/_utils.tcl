@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Several utility procs for usage in other scripts
 # don't export anything, just use it from the namespace,
 # because these scripts aren't useful for console users

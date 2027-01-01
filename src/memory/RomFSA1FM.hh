@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef ROMFSA1FM1_HH
 #define ROMFSA1FM1_HH
 

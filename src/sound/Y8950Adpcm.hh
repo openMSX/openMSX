@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef Y8950ADPCM_HH
 #define Y8950ADPCM_HH
 

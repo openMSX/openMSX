@@ -1,3 +1,4 @@
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; VDPLC: when does the VDP take LN (R#9 bit 7, 192/212 lines) for the next
 ; frame, i.e. where in its line is the line-count reset? (MSX2 and up,
 ; V9938/V9958; based on VDPMODE.)

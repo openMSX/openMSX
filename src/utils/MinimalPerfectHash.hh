@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef MINIMAL_PERFECT_HASH_HH
 #define MINIMAL_PERFECT_HASH_HH
 

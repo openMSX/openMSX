@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 from urllib.parse import urljoin
 
 class Package(object):

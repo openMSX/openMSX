@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // GAME MASTER 2
 //
 // This is a 1 megabit ROM cartridge with 8 Kb SRAM. Because of the SRAM,

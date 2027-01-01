@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef IMGUI_BITMAP_VIEWER_HH
 #define IMGUI_BITMAP_VIEWER_HH
 

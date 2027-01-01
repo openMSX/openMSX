@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef ROMHOLYQURAN2_HH
 #define ROMHOLYQURAN2_HH
 

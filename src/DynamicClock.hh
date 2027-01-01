@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef DYNAMICCLOCK_HH
 #define DYNAMICCLOCK_HH
 

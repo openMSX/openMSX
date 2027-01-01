@@ -1,3 +1,4 @@
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; FLAGTEST - how often is the F flag (S#0 bit 7) lost when a program waits
 ; for the frame by polling S#0 in a loop (IN every N T-states, M1 wait
 ; included; on a turbo R the VDP I/O takes a little longer).

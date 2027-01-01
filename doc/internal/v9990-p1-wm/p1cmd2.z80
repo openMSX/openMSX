@@ -1,3 +1,4 @@
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; P1CMD2: as P1CMD, but the write mask follows the destination layer
 ; (R#46 = FFh, R#47 = 00h for layer A; 00h, FFh for layer B).
 ; P1 command-engine probe for a real V9990: how LMMM/LMMV coordinates map

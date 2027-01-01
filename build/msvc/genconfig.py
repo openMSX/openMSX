@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Generates configuration headers for VC++ builds
 
 import sys

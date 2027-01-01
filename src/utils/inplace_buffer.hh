@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef INPLACE_BUFFER_HH
 #define INPLACE_BUFFER_HH
 

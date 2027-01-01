@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 # This script is based on:
 # openMSX metal gear overlay script 2014/12/07
 # By Dunnius / Bifi / Vampier 

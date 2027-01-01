@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 namespace eval type_via_keybuf {
 
 # Based on NYYRIKKI's code found here:

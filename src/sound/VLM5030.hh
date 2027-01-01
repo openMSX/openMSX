@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef VLM5030_HH
 #define VLM5030_HH
 

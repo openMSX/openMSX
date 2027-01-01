@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef RENDERER_HH
 #define RENDERER_HH
 

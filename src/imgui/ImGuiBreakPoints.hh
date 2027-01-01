@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef IMGUI_BREAKPOINT_HH
 #define IMGUI_BREAKPOINT_HH
 

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 /**
  * Example implementation for bidirectional communication with openMSX.
  *

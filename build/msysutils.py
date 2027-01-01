@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 from io import open
 from os import environ
 from os.path import isfile

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Contains the openMSX version number and versioning related functions.
 
 from executils import captureStdout

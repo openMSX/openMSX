@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 /*
 TODO:
 - Run more measurements on real MSX to find out how horizontal

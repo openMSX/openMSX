@@ -1,3 +1,4 @@
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; Does a read of S#0 at the moment F is set also lose the VDP interrupt?
 ; (turboR only: uses the E6 timer as a reference for the number of frames.)
 ; Interrupts on, IM2 handler counts the interrupts (and how often its own read

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 /** \file MSXCharacterSets.hh
  * MSX Character Set Data for printers and plotters.
  * Extracted from Printer.hh for shared use.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef PRINTER_CORE_HH
 #define PRINTER_CORE_HH
 

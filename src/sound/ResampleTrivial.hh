@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef RESAMPLETRIVIAL_HH
 #define RESAMPLETRIVIAL_HH
 

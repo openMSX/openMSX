@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef NATIONALFDC_HH
 #define NATIONALFDC_HH
 

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef SYMBOL_MANAGER_HH
 #define SYMBOL_MANAGER_HH
 

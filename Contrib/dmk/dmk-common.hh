@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef DMK_COMMON_HH
 #define DMK_COMMON_HH
 

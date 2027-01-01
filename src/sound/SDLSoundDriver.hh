@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef SDLSOUNDDRIVER_HH
 #define SDLSOUNDDRIVER_HH
 

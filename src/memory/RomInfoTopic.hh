@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef ROMINFOTOPIC_HH
 #define ROMINFOTOPIC_HH
 

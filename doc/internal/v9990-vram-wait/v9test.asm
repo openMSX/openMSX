@@ -1,3 +1,4 @@
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; V9TEST - V9990 WAIT test (GFX9000) on an MSX turbo R.
 ; Uses the S1990 timer (E6h/E7h, 3.911 us per count) to measure how long
 ; 2048 accesses to the V9990 ports take in Z80 mode, R800 ROM mode and

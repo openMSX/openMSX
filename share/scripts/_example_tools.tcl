@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Return the content of the MSX screen as a string (text-modes only)
 
 set_help_text get_screen \

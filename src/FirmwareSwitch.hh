@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef FRONTSWITCH_HH
 #define FRONTSWITCH_HH
 

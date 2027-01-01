@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 # omsxctl -- execute openMSX commands from within an MSX program
 #
 # This script should NOT be installed in the ~/.openmsx/share/scripts directory

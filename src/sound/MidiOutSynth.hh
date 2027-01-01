@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef MIDIOUTSYNTH_HH
 #define MIDIOUTSYNTH_HH
 

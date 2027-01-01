@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // This class implements the PPI (8255)
 //
 //   PPI    MSX-I/O  Direction  MSX-Function

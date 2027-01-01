@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Mapper for "Hai no Majutsushi" from Konami.
 // It's a Konami mapper with a DAC.
 

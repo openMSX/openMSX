@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // MHT Gunstick light gun, see LightGun.cc.
 
 #include "Gunstick.hh"

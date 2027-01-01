@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef SMXWIFI_HH
 #define SMXWIFI_HH
 

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // TODO:
 // - improve consistency when a reset occurs: tape is removed when you were
 //   recording, but it is not removed when you were playing

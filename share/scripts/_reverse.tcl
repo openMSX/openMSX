@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 namespace eval reverse {
 
 # Enable reverse if not yet enabled. As an optimization, also return

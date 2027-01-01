@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // ASCII Plus-X Terminator Laser light gun, see LightGun.cc.
 //
 // E.g. Dungeon Hunter blanks the screen, then shows one target per frame as

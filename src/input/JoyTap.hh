@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef JOYTAP_HH
 #define JOYTAP_HH
 

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef VIDEO9000_HH
 #define VIDEO9000_HH
 

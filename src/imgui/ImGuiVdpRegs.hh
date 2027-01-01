@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef IMGUI_VDP_REGS_HH
 #define IMGUI_VDP_REGS_HH
 

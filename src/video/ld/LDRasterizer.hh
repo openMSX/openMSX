@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef LDRASTERIZER_HH
 #define LDRASTERIZER_HH
 

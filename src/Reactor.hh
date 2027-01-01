@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef REACTOR_HH
 #define REACTOR_HH
 

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #include "catch.hpp"
 #include "fft.hh"
 #include "FFTReference.hh"

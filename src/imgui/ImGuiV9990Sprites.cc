@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #include "ImGuiV9990Sprites.hh"
 
 #include "ImGuiCpp.hh"

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Easily save breakpoints to and restore from a file
 
 proc get_breakpoints_dir {} {

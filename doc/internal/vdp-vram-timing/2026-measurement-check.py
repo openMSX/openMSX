@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Fit the openMSX command-engine timing model to the 2026 logic-analyzer set.
 
 Usage:

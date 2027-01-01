@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef PIXELOPERATIONS_HH
 #define PIXELOPERATIONS_HH
 

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 set_help_text vdrive \
 {v-drive functionality of blueMSX implemented in a Tcl script for openMSX
 version 1.0

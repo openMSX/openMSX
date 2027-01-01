@@ -1,3 +1,4 @@
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; PALSNOW2: palsnow.z80 (PALSNOW) plus tests A-I, its test 7 in every
 ; colour mode. Does writing the V9990 palette while the picture is drawn put
 ; "snow" (stray dots) on the screen? MSX-DOS .COM (PALSNOW2.COM, MSX-DOS 1

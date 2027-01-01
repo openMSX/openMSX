@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #include "DalSoRiR2.hh"
 
 #include "MSXCPUInterface.hh"

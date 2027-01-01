@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef MSXCHAR2UNICODE_HH
 #define MSXCHAR2UNICODE_HH
 

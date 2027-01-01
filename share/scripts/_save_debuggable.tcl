@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 namespace eval save_debuggable {
 
 set_help_text save_debuggable \

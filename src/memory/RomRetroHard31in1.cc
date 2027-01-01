@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Retrohard 31-in-1 cartridge
 //
 //  31 in 1 cartridges use Port &H94 for mapping 32kB games at their respective

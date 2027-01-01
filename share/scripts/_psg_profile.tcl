@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 namespace eval psg_profile {
 
 set_help_text psg_profile \

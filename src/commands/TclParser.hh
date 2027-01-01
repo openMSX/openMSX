@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef TCLPARSER_HH
 #define TCLPARSER_HH
 

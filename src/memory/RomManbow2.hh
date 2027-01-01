@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef ROMMANBOW2_HH
 #define ROMMANBOW2_HH
 

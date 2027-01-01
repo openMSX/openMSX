@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 package provide cheatfinder 0.5
 
 set_help_text findcheat \

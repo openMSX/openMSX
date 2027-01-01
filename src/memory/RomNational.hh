@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef ROMNATIONAL_HH
 #define ROMNATIONAL_HH
 

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef Y8960CARTRIDGE_HH
 #define Y8960CARTRIDGE_HH
 

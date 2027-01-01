@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // implementation based on:
 // http://map.grauw.nl/resources/midi/ym2148.php
 

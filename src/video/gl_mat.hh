@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef GL_MAT_HH
 #define GL_MAT_HH
 

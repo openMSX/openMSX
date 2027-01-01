@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 /*
 TODO:
 - Clean up renderGraphics2, it is currently very hard to understand

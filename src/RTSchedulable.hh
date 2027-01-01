@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef RTSCHEDULABLE_HH
 #define RTSCHEDULABLE_HH
 

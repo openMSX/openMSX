@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Binary format PSG logger
 #
 # (see http://www.msx.org/forumtopic6258.html for more context)

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef FILEBASE_HH
 #define FILEBASE_HH
 

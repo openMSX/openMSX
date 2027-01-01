@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // This class implements the Intel 8255 chip
 //
 // * Only the 8255 is emulated, no surrounding hardware.

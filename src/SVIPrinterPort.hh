@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef SVIPRINTERPORT_HH
 #define SVIPRINTERPORT_HH
 

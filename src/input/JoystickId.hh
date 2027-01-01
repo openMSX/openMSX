@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef JOYSTICK_ID_HH
 #define JOYSTICK_ID_HH
 

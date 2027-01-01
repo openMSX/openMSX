@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 # tcl_bridge v1.0 (c) 2025 Pedro de Medeiros
 # There is an example program that consumes this script at:
 # https://github.com/pvmm/openmsx-tcl-bridge

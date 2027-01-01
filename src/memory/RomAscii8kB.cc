@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // ASCII 8kB cartridges
 //
 // this type is used in many japanese-only cartridges.

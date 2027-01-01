@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef DUMMYAY8910PERIPHERY_HH
 #define DUMMYAY8910PERIPHERY_HH
 

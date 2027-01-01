@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // hash_map
 //
 // Written by Wouter Vermaelen, based upon HashSet/HashMap

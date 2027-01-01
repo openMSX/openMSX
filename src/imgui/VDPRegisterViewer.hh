@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef VDP_REGISTER_VIEWER_HH
 #define VDP_REGISTER_VIEWER_HH
 

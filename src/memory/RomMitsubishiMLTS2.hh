@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef ROMMITSUBISHIMLTS2_HH
 #define ROMMITSUBISHIMLTS2_HH
 

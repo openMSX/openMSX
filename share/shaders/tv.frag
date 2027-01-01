@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // TV-like effect where bright pixels are larger than dark pixels.
 
 uniform sampler2D tex;

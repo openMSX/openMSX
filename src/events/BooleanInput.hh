@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef BOOLEAN_INPUT_HH
 #define BOOLEAN_INPUT_HH
 

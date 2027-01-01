@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // ASCII 16kB cartridges
 //
 // this type is used in a few cartridges.

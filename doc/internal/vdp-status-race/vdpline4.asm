@@ -1,3 +1,4 @@
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; VDPLINE (version 4: EFFECT 2 = a staircase: 64 unrolled lines in 8 groups,
 ; the first write k cycles later in group k; see genstair.py): shows on
 ; screen where a write timed relative to HR lands in the picture (MSX2 and up, V9938/V9958).

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #include "RP5C01.hh"
 
 #include "SRAM.hh"

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Code based on DOSBox-0.65
 
 #include "ZMBVEncoder.hh"

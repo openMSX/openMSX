@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 /** \file Printer.hh
  * Dot Matrix Printer Emulation
  *   code mostly copied from blueMSX

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 /*
  * This class implements the device found on IO-port 0xF4 on a MSX Turbo-R.
  *

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Thanks to hap (enen) for buying the real cartridge and
 // investigating it in detail. See his results on:
 //

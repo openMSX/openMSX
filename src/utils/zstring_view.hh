@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef ZSTRING_VIEW_HH
 #define ZSTRING_VIEW_HH
 

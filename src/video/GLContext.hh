@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef GL_CONTEXT_HH
 #define GL_CONTEXT_HH
 

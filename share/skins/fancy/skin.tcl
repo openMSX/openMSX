@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 set xbase 0
 set ybase 32
 set xwidth 25

@@ -1,3 +1,4 @@
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; VDP status flag race measurement, version 4 (MSX2 and up, V9938/V9958).
 ; MODE 0: S#0 bit 7 (F), MODE 1: S#1 bit 0 (FH; IE1 is switched on and R#19 set
 ; to LINE, interrupts stay off in the CPU), MODE 2: S#2 bit 6 (VR, which can't

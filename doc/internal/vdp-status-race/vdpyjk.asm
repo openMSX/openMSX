@@ -1,3 +1,4 @@
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; VDPYJK: does YJK move the picture? (V9958)
 ; Each frame, the top of the screen is SCREEN 8 (R#25 = 00h) and from line
 ; LINE on SCREEN 12 (R#25 = 08h, YJK), switched by the line interrupt (IE1;

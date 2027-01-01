@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #include "KeyClick.hh"
 
 namespace openmsx {

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Detect the native CPU and OS.
 # Actually we rely on the Python "platform" module and map its output to names
 # that the openMSX build understands.

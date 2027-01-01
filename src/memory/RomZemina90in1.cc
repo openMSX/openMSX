@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Zemina 90-in-1 cartridge
 //
 //  90 in 1 uses Port &H77 for mapping:

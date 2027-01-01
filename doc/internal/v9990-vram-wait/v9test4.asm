@@ -1,3 +1,4 @@
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; V9TEST4 - V9990 WAIT test 4 (GFX9000), Z80 mode on an MSX turbo R.
 ; The same measurement as V9TEST2 (4096 accesses to the VRAM port with N
 ; T-states between them, compared with the same code on port 00h), in

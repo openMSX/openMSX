@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef VIDEOLAYER_HH
 #define VIDEOLAYER_HH
 

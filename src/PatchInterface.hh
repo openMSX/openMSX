@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef PATCHINTERFACE_HH
 #define PATCHINTERFACE_HH
 

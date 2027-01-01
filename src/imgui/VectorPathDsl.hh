@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef VECTOR_PATH_DSL_HH
 #define VECTOR_PATH_DSL_HH
 

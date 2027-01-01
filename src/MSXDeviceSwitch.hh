@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef MSXDEVICESWITCH_HH
 #define MSXDEVICESWITCH_HH
 

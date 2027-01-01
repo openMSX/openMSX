@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Generates stair.inc for vdpline4.asm: 64 lines of exactly 228 Z80 cycles
 (incl. M1 waits), in 8 groups of 8; in group k the first write (OUT (C),D
 / OUT (C),E) comes k cycles later than in group 0, the second (OUT (C),A /

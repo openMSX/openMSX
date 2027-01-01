@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef LDDUMMYRENDERER_HH
 #define LDDUMMYRENDERER_HH
 

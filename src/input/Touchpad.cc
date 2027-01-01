@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // This implementation is based on the reverse-engineering effort done
 // by 'SD-snatcher'. See here:
 //   http://www.msx.org/news/en/msx-touchpad-protocol-reverse-engineered

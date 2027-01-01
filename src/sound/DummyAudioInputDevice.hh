@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef DUMMYAUDIOINPUTDEVICE_HH
 #define DUMMYAUDIOINPUTDEVICE_HH
 

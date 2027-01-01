@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef IMGUI_OSD_ICONS_HH
 #define IMGUI_OSD_ICONS_HH
 

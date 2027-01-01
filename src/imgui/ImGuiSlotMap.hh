@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef IMGUI_SLOTMAP_HH
 #define IMGUI_SLOTMAP_HH
 

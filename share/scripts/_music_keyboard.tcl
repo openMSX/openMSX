@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 # TODO:
 # - optimize by precalcing the notes for all reg values
 # - make a better visualisation if many channels are available (grouping?)

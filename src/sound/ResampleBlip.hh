@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef RESAMPLEBLIP_HH
 #define RESAMPLEBLIP_HH
 

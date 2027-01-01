@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef TRACKED_RAM_HH
 #define TRACKED_RAM_HH
 

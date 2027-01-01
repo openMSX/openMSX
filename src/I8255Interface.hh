@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef I8255INTERFACE_HH
 #define I8255INTERFACE_HH
 

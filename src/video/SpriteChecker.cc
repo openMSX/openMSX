@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 /*
 TODO:
 - Verify model for 5th sprite number calculation.

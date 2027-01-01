@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 namespace eval pause_on_lost_focus {
 
 variable paused_due_to_lost_focus false

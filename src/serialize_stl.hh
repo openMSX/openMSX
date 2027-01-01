@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef SERIALIZE_STL_HH
 #define SERIALIZE_STL_HH
 

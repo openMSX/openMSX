@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef SDMAPPERV1_HH
 #define SDMAPPERV1_HH
 

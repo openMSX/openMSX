@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef AUTOFIRE_HH
 #define AUTOFIRE_HH
 

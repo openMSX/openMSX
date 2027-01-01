@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef IMGUI_PALETTE_HH
 #define IMGUI_PALETTE_HH
 

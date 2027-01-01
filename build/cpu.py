@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 class CPU(object):
 	'''Abstract base class for CPU families.
 	'''

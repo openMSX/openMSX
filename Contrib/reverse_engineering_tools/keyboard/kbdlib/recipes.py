@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 """How to get each machine into BASIC for a scan ("recipes").
 
 Most MSX machines start in BASIC by themselves: they need no recipe. The

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Measure the VDP's VRAM access-slot grid from the raw logic-analyzer captures.
 
 Usage:

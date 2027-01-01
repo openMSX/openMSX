@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef OPTIONAL_FIXED_SPAN_HH
 #define OPTIONAL_FIXED_SPAN_HH
 

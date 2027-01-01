@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Compile with:
 //   g++ -std=c++23 -O3 -Wall -Wextra xsa2dsk.cc ../../src/fdc/XSAExtractor.cc -I../../src -I../../src/fdc -I../../src/utils -o xsa2dsk
 

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef ROMPADIAL8KB_HH
 #define ROMPADIAL8KB_HH
 

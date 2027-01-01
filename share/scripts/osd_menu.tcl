@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 namespace eval osd_menu {
 
 # default colors defined here, for easy global tweaking

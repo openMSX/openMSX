@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #include "SectorAccessibleDisk.hh"
 
 #include "DiskExceptions.hh"

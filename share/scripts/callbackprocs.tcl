@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Callback on read from uninitialized memory (UMR). Not enabled by default.
 set_help_text umrcallback \
 {This is an example of a UMR callback function. You can set the "umr_callback"

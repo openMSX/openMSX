@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef VICTORFDC_HH
 #define VICTORFDC_HH
 

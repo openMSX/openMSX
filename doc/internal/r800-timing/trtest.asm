@@ -1,3 +1,4 @@
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; TRTEST - MSX turbo R timing test (Z80, R800 ROM mode, R800 DRAM mode)
 ; Uses the S1990 timer (E6h/E7h, 3.911 us per count) to measure how long
 ; 2048 accesses of each kind take, and dumps the S1990 registers 0-15.

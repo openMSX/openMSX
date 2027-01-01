@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 /**
  * This code is heavily based on boost circular_buffer:
  *    http://www.boost.org/doc/libs/1_55_0/doc/html/circular_buffer.html

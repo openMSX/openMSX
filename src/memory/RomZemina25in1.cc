@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Zemina 25-in-1 cartridge
 //
 // BiFi's analysis:

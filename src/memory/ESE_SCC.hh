@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef ESE_SCC_HH
 #define ESE_SCC_HH
 

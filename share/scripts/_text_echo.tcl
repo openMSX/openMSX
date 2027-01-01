@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 # TODO: add a way to turn this off...
 
 namespace eval text_echo {

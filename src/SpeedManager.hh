@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef SPEEDMANAGER_HH
 #define SPEEDMANAGER_HH
 

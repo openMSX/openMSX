@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 namespace eval vdp_access_test {
 
 # you can tweak these to test for other stuff

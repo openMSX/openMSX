@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Based on ymf278b.c written by R. Belmont and O. Galibert
 
 // Improved by Valley Bell, 2018

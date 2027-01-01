@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef DUMMYIDEDEVICE_HH
 #define DUMMYIDEDEVICE_HH
 

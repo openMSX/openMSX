@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef HAMMINGWINDOW_HH
 #define HAMMINGWINDOW_HH
 

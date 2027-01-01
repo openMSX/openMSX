@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Generates an AppStream MetaInfo file from a template, filling in the list of
 # releases from the release history and the copyright message.
 

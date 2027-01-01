@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef POWER_OF_TWO_HH
 #define POWER_OF_TWO_HH
 

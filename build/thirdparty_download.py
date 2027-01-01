@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 from checksum import verifyFile
 from components import requiredLibrariesFor
 from configurations import getConfiguration

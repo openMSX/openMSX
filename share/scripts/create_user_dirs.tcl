@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 # pre-create directories in the openMSX user dir, for ease of use
 
 set subdirs [list "systemroms" "software" "scripts" "skins" "machines" "extensions"]

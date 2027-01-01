@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // HRA!'s Y8960 sound cartridge.
 //
 // Mapper: four 8kB regions at 0x4000-0xBFFF, each with a bank register.

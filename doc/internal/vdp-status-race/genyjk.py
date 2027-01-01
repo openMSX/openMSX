@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Generates yjk.inc for vdpline5.asm: lines of exactly 228 Z80 cycles
 (incl. M1 waits). In each line the backdrop (R#7) gets COLB (OUT (C),D /
 OUT (C),E) and D1 cycles later COLA again (OUT (C),A / OUT (C),E), so that

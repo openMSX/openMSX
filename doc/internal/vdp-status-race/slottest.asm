@@ -1,3 +1,4 @@
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; VDP status flag race measurement for the slot tests (MSX2 and up, V9938/V9958):
 ; vdprace.asm plus BLANK (display off during the test). The slot test results
 ; were made with this program.

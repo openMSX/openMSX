@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef CPUCORE_HH
 #define CPUCORE_HH
 

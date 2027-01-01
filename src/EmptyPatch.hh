@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef EMPTYPATCH_HH
 #define EMPTYPATCH_HH
 

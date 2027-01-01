@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef RS232RAW_HH
 #define RS232RAW_HH
 

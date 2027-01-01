@@ -1,3 +1,4 @@
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; V9TEST3 - V9990 WAIT test 3 (GFX9000) on an MSX turbo R, R800 mode.
 ; Profile of the wait along the line: it synchronises with the V9990 line
 ; interrupt (R#11 bit 7: every line), waits D (0-31, in steps of 4 DJNZ),

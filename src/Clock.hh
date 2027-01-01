@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef CLOCK_HH
 #define CLOCK_HH
 

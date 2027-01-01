@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Generates the contents of "components_defs.mk".
 
 from components import (

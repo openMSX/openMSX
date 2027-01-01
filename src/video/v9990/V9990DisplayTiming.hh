@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef V9990DISPLAYTIMING_HH
 #define V9990DISPLAYTIMING_HH
 

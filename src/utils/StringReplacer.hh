@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef STRING_REPLACER_HH
 #define STRING_REPLACER_HH
 

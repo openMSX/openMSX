@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #include "tiger.hh"
 
 #include "ScopedAssign.hh"

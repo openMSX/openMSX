@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef TALENTTDC600_HH
 #define TALENTTDC600_HH
 

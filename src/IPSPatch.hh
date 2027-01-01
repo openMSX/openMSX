@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef IPSPATCH_HH
 #define IPSPATCH_HH
 

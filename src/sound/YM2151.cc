@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 /*****************************************************************************
 *
 *	Yamaha YM2151 driver (version 2.150 final beta)

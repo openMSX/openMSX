@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 # if this machine has a cassetteport, then automatically plug
 # in the cassetteplayer
 # always plug in the msxjoysticks, so by default they can be used (with the

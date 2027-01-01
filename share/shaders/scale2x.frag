@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Scale2x scaler.
 
 uniform sampler2D tex;

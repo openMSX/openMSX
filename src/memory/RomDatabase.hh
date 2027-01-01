@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef ROMDATABASE_HH
 #define ROMDATABASE_HH
 

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef BITFIELD_HH
 #define BITFIELD_HH
 

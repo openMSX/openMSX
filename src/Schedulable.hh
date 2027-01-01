@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef SCHEDULABLE_HH
 #define SCHEDULABLE_HH
 

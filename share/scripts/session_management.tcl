@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 # this file implements machine session management
 
 namespace eval session_management {

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef CONSOLE_LINE_HH
 #define CONSOLE_LINE_HH
 

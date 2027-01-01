@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef ROMMSXWRITE_HH
 #define ROMMSXWRITE_HH
 

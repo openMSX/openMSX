@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 # thanks to bifimsx for his help and his technical documentation @
 # http://bifi.msxnet.org/msxnet/tech/scc.html
 #

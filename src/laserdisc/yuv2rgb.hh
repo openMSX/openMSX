@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef YUV2RGB_HH
 #define YUV2RGB_HH
 

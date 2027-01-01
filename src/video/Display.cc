@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #include "Display.hh"
 
 #include "ImGuiManager.hh"

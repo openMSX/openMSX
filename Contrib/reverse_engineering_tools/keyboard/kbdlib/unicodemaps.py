@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Reading scans, unicodemaps and character set mappings, and the
 subcommands that work on them: compare, bestmap, genmap, charset, report.
 

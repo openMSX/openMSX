@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef FIXEDPOINT_HH
 #define FIXEDPOINT_HH
 

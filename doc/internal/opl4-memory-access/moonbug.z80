@@ -1,3 +1,4 @@
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; MOONBUG: what does a real OPL4 (MoonSound, Wozblaster) do with its
 ; memory access mode (wave register R#2 bit 0, "MA")?
 ; MSX-DOS .COM (MOONBUG.COM, MSX-DOS 1 or 2, MSX1-safe). Needs an OPL4 on

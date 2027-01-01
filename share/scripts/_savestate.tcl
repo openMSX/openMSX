@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 # convenience wrappers around the low level savestate commands
 
 namespace eval savestate {

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef CHECKED_CAST_HH
 #define CHECKED_CAST_HH
 

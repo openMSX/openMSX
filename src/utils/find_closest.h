@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef FIND_CLOSEST_H
 #define FIND_CLOSEST_H
 

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #include "I8255.hh"
 
 #include "I8255Interface.hh"

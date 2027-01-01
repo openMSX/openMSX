@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Keyboard scan script for openMSX, driven by a job file written by
 # kbdtool.py (which is sourced before this script and fills the 'job' array).
 #

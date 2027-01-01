@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef MIDISESSIONALSA_HH
 #define MIDISESSIONALSA_HH
 

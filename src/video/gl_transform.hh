@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef GL_TRANSFORM_HH
 #define GL_TRANSFORM_HH
 

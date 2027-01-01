@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 namespace eval type_from_file {
 
 proc tabcompletion_normal {args} {

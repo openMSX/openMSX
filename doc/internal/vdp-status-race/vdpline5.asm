@@ -1,3 +1,4 @@
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; VDPLINE (version 5, for YJK: EFFECT 2 = the lines of genyjk.py): does YJK
 ; move the VDP's timing, or only its pixels? (V9958.) The VDPLINE frame sync
 ; (VR, then K HR samples: CNT), then 64 unrolled lines of exactly 228 cycles:

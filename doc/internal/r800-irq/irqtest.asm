@@ -1,3 +1,4 @@
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; IRQTEST - how long does the CPU of an MSX turbo R take to accept an
 ; interrupt, in IM 0, IM 1 and IM 2? Z80, R800 ROM and R800 DRAM modes.
 ;

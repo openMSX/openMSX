@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 ### basictorom.tcl ###
 #
 # This script was developed together with Daniel Vik to have an automated tool

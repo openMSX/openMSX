@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // This class implements the RP5C01 chip (RTC)
 //
 // * For technical details on RP5C01 see

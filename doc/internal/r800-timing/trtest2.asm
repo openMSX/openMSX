@@ -1,3 +1,4 @@
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; TRTEST2 - MSX turbo R timing test 2: the code runs from RAM
 ; (so it does not depend on the cartridge). S1990 timer (E6h/E7h,
 ; 3.911 us per count). 2048 operations per test, in Z80, R800 ROM mode

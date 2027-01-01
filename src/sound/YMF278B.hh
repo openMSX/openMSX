@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef YMF278B_HH
 #define YMF278B_HH
 

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef SVIFDC_HH
 #define SVIFDC_HH
 

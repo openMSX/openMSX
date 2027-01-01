@@ -1,3 +1,4 @@
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; PDTEST4 - V9990 overscan (MCS=1): on which display line does a scroll
 ; write done from the line interrupt take effect?
 ;

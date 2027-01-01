@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef AUTOCORRELATION_HH
 #define AUTOCORRELATION_HH
 

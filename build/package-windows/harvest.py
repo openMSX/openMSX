@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Generates Windows resource header.
 
 from optparse import OptionParser

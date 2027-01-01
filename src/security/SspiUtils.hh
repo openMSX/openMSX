@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef SSPI_UTILS_HH
 #define SSPI_UTILS_HH
 

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Tools to investigate the keyboard of an MSX (or SVI, Sega) machine in
 openMSX, and to make or check its unicodemap. See README.md.
 

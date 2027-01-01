@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef ROMHUNTERMK2_HH
 #define ROMHUNTERMK2_HH
 

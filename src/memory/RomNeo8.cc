@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #include "RomNeo8.hh"
 
 #include "serialize.hh"

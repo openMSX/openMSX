@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Heavily based on:
 //
 // Band-limited sound synthesis and buffering

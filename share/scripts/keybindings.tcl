@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Since we are now supporting specific platforms we need a
 # solution to support key bindings for multiple devices.
 

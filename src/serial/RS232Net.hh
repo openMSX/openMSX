@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef RS232NET_HH
 #define RS232NET_HH
 

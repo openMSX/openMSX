@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef DUMMYRS232DEVICE_HH
 #define DUMMYRS232DEVICE_HH
 

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Based on libsamplerate-0.1.2 (aka Secret Rabbit Code)
 //
 //  simplified code in several ways:

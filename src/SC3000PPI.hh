@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef SC3000PPI_HH
 #define SC3000PPI_HH
 

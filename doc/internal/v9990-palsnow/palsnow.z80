@@ -1,3 +1,4 @@
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; PALSNOW: does writing the V9990 palette while the picture is drawn put
 ; "snow" (stray dots) on the screen? MSX-DOS .COM (PALSNOW.COM, MSX-DOS 1
 ; or 2, MSX1-safe). Keys 1-8 pick a test, ESC returns to DOS.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef BITMAP_DECODER_HH
 #define BITMAP_DECODER_HH
 

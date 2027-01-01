@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Converts the extracted wxCatapult CI artifact (x64, Release) into the
 # directory layout that packagemsi.py expects as its catapultPath.
 #

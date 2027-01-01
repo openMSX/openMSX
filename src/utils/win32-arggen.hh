@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef WIN32_ARG_GEN_HH
 #define WIN32_ARG_GEN_HH
 

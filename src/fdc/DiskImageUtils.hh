@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef DISK_IMAGE_UTILS_HH
 #define DISK_IMAGE_UTILS_HH
 

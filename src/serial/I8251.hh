@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // This class implements the Intel 8251 chip (UART)
 
 #ifndef I8251_HH

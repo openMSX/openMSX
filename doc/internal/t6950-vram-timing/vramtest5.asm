@@ -1,3 +1,4 @@
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; vramtest5: too fast VRAM reads on an MSX1, and what the first failure
 ; looks like. The read version of vramtest4.
 ;

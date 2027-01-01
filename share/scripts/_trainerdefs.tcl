@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Cheat definitions - Version 3.2
 #
 # Copyright 2005-2013 Albert Beevendorp all rights reserved

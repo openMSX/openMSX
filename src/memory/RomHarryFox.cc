@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // This mapper is used for the game "Harry Fox Yki no Maoh"
 
 /** Thanks to enen for testing this on a real cartridge:

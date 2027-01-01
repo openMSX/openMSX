@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 from msysutils import msysActive, msysShell
 
 from os import environ

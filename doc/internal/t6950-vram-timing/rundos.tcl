@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 # rundos.tcl: run an MSX-DOS .COM test in openMSX without a disk drive.
 # The few BDOS calls the test uses are served from Tcl; the file it writes
 # goes to the host.

@@ -1,3 +1,4 @@
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; PALREAD: does reading the V9990 palette (port 61h) while the picture is
 ; drawn put snow on the screen, as writing it does (PALSNOW)? MSX-DOS .COM
 ; (PALREAD.COM, MSX-DOS 1 or 2, MSX1-safe). Keys 0-8 pick a test, ESC

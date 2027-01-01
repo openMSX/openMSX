@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef COMMAND_HH
 #define COMMAND_HH
 

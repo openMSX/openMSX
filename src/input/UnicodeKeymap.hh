@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef UNICODEKEYMAP_HH
 #define UNICODEKEYMAP_HH
 

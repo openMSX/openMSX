@@ -1,3 +1,4 @@
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; VDPNT4.BIN (MSX2 and up): vdpnt.asm with a finer delay. How long is a
 ; field when NT (R#9 bit 1, 50/60 Hz) changes in it? Per call: R#9 = NTA,
 ; settle 3 frames; sync on VR's fall (the display start), count N lines (HR

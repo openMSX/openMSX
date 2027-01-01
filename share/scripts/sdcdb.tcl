@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 # SDCDB Debugger in Tcl - Version 0.8
 #
 # Copyright 2025 Pedro de Medeiros all rights reserved

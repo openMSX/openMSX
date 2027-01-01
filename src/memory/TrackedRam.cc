@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #include "TrackedRam.hh"
 
 #include "serialize.hh"

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef STATIC_VECTOR_HH
 #define STATIC_VECTOR_HH
 

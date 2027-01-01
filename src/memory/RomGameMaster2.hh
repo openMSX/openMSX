@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef ROMGAMEMASTER2_HH
 #define ROMGAMEMASTER2_HH
 

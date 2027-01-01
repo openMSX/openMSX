@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #include "RomMitsubishiMLTS2.hh"
 
 #include "CacheLine.hh"

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 # TODO mode descriptions are not yet used in any way
 # TODO tab completion for the mode setting, so we can remove the hardcoded mentioning of the existing modes
 

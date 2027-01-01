@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef MSXMIDI_HH
 #define MSXMIDI_HH
 

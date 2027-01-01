@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #include "ReproCartridgeV1.hh"
 
 #include "DummyAY8910Periphery.hh"

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef DELTA_BLOCK_HH
 #define DELTA_BLOCK_HH
 

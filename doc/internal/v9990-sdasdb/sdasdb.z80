@@ -1,3 +1,4 @@
+; SPDX-License-Identifier: GPL-2.0-or-later
 ; SDASDB: the V9990's undocumented layer disables, R#22 bit 7 = SDA (layer
 ; A off), bit 6 = SDB (layer B off); the manual (section 12.2, p. 84) shows
 ; R#22 bits 7-1 as 0, bit 0 SCBY8. Can they hide a layer on part of the

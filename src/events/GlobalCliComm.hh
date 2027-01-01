@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #ifndef GLOBALCLICOMM_HH
 #define GLOBALCLICOMM_HH
 

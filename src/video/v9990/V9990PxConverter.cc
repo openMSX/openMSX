@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #include "V9990PxConverter.hh"
 
 #include "V9990.hh"
