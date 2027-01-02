@@ -580,6 +580,7 @@ test_sources = files(
     'unittest/UnapiNetWire_test.cc',
     'unittest/VectorPathDsl_test.cc',
     'unittest/WavData_test.cc',
+    'unittest/XMLElement_test.cc',
     'unittest/XMLEscape_test.cc',
     'unittest/XMLOutputStream_test.cc',
     'unittest/circular_buffer_test.cc',

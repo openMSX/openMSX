@@ -200,6 +200,7 @@
     <ClCompile Include="$(OpenMSXSrcDir)\unittest\UnapiNetWire_test.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\unittest\VectorPathDsl_test.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\unittest\WavData_test.cc" />
+    <ClCompile Include="$(OpenMSXSrcDir)\unittest\XMLElement_test.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\unittest\XMLEscape_test.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\unittest\XMLOutputStream_test.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\unittest\autocorrelation_test.cc" />
