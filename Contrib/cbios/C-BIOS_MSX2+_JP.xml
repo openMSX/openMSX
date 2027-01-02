@@ -23,21 +23,41 @@
   <devices>
 
     <primary slot="0">
-      <ROM id="C-BIOS Main ROM JP">
-        <mem base="0x0000" size="0x8000"/>
-        <rom>
-          <sha1>68df7cf5a55ffe4379480fdcc3f30df1ecce04f9</sha1>
-          <filename>cbios_main_msx2+_jp.rom</filename>
-        </rom>
-      </ROM>
 
-      <ROM id="C-BIOS Logo ROM">
-        <mem base="0x8000" size="0x4000"/>
-        <rom>
-          <sha1>2b397c04c920fb9208e9584a0419adc89e95c9eb</sha1>
-          <filename>cbios_logo_msx2+.rom</filename>
-        </rom>
-      </ROM>
+      <secondary slot="0">
+        <ROM id="C-BIOS Main ROM JP">
+          <mem base="0x0000" size="0x8000"/>
+          <rom>
+            <sha1>619ace7c85ab18552f0303c29b3d06bf7f6edae1</sha1>
+            <filename>cbios_main_msx2+_jp.rom</filename>
+          </rom>
+        </ROM>
+
+        <ROM id="C-BIOS Logo ROM">
+          <mem base="0x8000" size="0x4000"/>
+          <rom>
+            <sha1>f64745a1e7985bf48179560250b66cd6fafb79cd</sha1>
+            <filename>cbios_logo_msx2+.rom</filename>
+          </rom>
+        </ROM>
+      </secondary>
+
+      <secondary slot="1"/>
+
+      <secondary slot="2"/>
+
+      <secondary slot="3">
+        <ROM id="C-BIOS Kanji Dictionary">
+          <mem base="0x4000" size="0x8000"/>
+          <rom>
+            <sha1>0e417a112e839b00028292214e5696bd734eb5b3</sha1>
+            <filename>cbios_kanji_dict.rom</filename>
+          </rom>
+          <mappertype>ASCII8SRAM8</mappertype>
+          <sramname>cbios_kanji_dict.sram</sramname>
+        </ROM>
+      </secondary>
+
     </primary>
 
     <primary external="true" slot="1"/>
@@ -50,14 +70,14 @@
         <ROM id="C-BIOS Sub ROM">
           <mem base="0x0000" size="0x4000"/>
           <rom>
-            <sha1>64aa94bbbd2df90abd51ba702c47b2d372fc6bc0</sha1>
+            <sha1>8cc737f6d170b3615f0c8fc6a62a2e076daaf8a9</sha1>
             <filename>cbios_sub_msx2+.rom</filename>
           </rom>
         </ROM>
         <ROM id="C-BIOS Kanji Driver">
           <mem base="0x4000" size="0x8000"/>
           <rom>
-            <sha1>23e129b738080b1c4cdadf37c1f7f9957132495c</sha1>
+            <sha1>a86d76d2b984fa8f3f7324279925bbf85d4fb49b</sha1>
             <filename>cbios_kanji_driver.rom</filename>
           </rom>
         </ROM>
@@ -68,7 +88,7 @@
           <mem base="0x4000" size="0x4000"/>
           <io base="0x7C" num="2" type="O"/>
           <rom>
-            <sha1>1aaa5602e56689775559a548781f846f7386bd38</sha1>
+            <sha1>e47afffb29d97b04b2f4efdd354e52e45a6cf0e7</sha1>
             <filename>cbios_music.rom</filename>
           </rom>
           <sound>

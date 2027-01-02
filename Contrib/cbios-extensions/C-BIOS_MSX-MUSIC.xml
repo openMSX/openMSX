@@ -18,7 +18,7 @@
           <mem base="0x4000" size="0x4000"/>
           <io base="0x7C" num="2" type="O"/>
           <rom>
-            <sha1>e8eeb5863e50a0a2864cb818f8457694cffbb7ee</sha1>
+            <sha1>746bab4df8e1c47ac6e31a6a111be8ad450b5e7d</sha1>
             <filename>cbios_music_cart_64k.rom</filename>
           </rom>
           <sound>

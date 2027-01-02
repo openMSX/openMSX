@@ -19,7 +19,7 @@
           <connectionstyle>National</connectionstyle>
           <drives>2</drives>
           <rom>
-            <sha1>5a4fcc882651c040372c264338df13f96d948828</sha1>
+            <sha1>48c93bdb2d618773aeebcfac2f2853ac2dfe9e85</sha1>
             <filename>cbios_disk.rom</filename>
           </rom>
         </WD2793>

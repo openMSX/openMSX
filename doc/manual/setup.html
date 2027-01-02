@@ -185,12 +185,7 @@ It is up to you, the user, to select an option that is legal in your country.
 C-BIOS stands for "Compatible BIOS".
 It aims to be compatible with the MSX BIOS found in real MSX machines,
 but it was written from scratch, so all copyrights belong to its authors.
-BouKiChi, the original author of C-BIOS, was kind enough to allow
-distribution of C-BIOS with openMSX.
-When Reikan took over maintenance of C-BIOS, the license
-was changed to give users and developers even more freedom in using C-BIOS.
-Later still, C-BIOS was moved to a SourceForge.net project, with several new
-maintainers, and nowadays it lives on GitHub.
+Its license allows us to distribute it with openMSX.
 Every now and then, an updated version of C-BIOS is released.
 You can wait for it to be included in the next openMSX release,
 or download it directly from the
@@ -199,8 +194,8 @@ or download it directly from the
 
 <p>
 C-BIOS can be used to run most MSX1, MSX2 and MSX2+ cartridge-based games.
-Since C-BIOS 0.37, it also includes its own implementation of BASIC, so you can
-run BASIC programs and software that comes on tape. The machines with a disk drive
+It includes its own implementation of BASIC, so you can also run BASIC programs
+and software that comes on tape. The machines with a disk drive
 (see below) have Disk BASIC and boot MSX-DOS from a disk. The MSX-DOS system files
 are not included.
 </p>
@@ -215,23 +210,36 @@ href="commands.html#default_machine">default machine</a> for openMSX after
 installation, so if you change nothing to the openMSX configuration,
 then <code>C-BIOS_MSX2+</code> is the machine that will be booted. The
 mentioned machines have a US English (international) keyboard layout and
-character set and run at 60Hz (like NTSC) interrupt frequency. Since C-BIOS
-0.25, some localized versions are also available: Japanese, European (like US,
-but 50Hz), and Brazilian. You can easily recognize them.
-Since C-BIOS 0.33, each of these machines also has a variant with a disk
-drive, which has <code>_DISK</code> at the end of its name, for example
-<code>C-BIOS_MSX2+_DISK</code>.
-Since C-BIOS 0.34, its disk ROM is also available as the extension
-<code>C-BIOS_Disk</code>, a disk drive cartridge that can be inserted in any
-machine. <code>C-BIOS_Disk_2drives</code> is the same with two drives. They give
-MSX-DOS 1 and Disk BASIC.
-Since C-BIOS 0.36, there is also the extension <code>C-BIOS_MSX-MUSIC</code>, an
-FM music cartridge with 8 kB SRAM for machines without MSX-MUSIC.
-There are also MSX turbo R machines, with a disk drive and MSX-DOS 2:
-<code>C-BIOS_MSXturboR</code> and its localized versions.
-The extension <code>C-BIOS_MSX-DOS2</code> gives MSX-DOS 2 to an MSX2 or MSX2+
-machine with a disk drive and at least 128 kB RAM.
+character set and run at 60Hz (like NTSC) interrupt frequency.
 </p>
+
+<p>
+There are also localized versions: Japanese, European (like US, but 50Hz),
+Brazilian and, for MSX1 and MSX2 only, Arabic. You can easily recognize them.
+Each of these machines also has a variant with a disk drive, which has
+<code>_DISK</code> at the end of its name, for example
+<code>C-BIOS_MSX2+_DISK</code>.
+The MSX turbo R machines, <code>C-BIOS_MSXturboR</code> and its Japanese, European
+and Brazilian versions, always have a disk drive, and also MSX-DOS 2.
+</p>
+
+<p>
+On the MSX2+ and turbo R machines you can type kanji by their sound: type
+<code>CALL KANJI</code> and then press CTRL+SPACE.
+</p>
+
+<p>
+Parts of C-BIOS are also available as extensions, which you can insert in other
+machines as well:
+</p>
+<ul>
+<li><code>C-BIOS_Disk</code>: a disk drive with MSX-DOS 1 and Disk BASIC.</li>
+<li><code>C-BIOS_Disk_2drives</code>: the same, with two drives.</li>
+<li><code>C-BIOS_MSX-DOS2</code>: MSX-DOS 2, for an MSX2 or MSX2+ machine with a
+disk drive and at least 128 kB RAM.</li>
+<li><code>C-BIOS_MSX-MUSIC</code>: FM music with 8 kB SRAM, for machines without
+MSX-MUSIC.</li>
+</ul>
 
 <p>
 It is always legal for you to run the C-BIOS ROMs in openMSX.

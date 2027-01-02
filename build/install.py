@@ -62,7 +62,7 @@ def installAll(
 		for extension, romPath in (
 			('C-BIOS_Disk', 'Contrib/cbios/cbios_disk.rom'),
 			('C-BIOS_Disk_2drives', 'Contrib/cbios/cbios_disk.rom'),
-			('C-BIOS_MSX-DOS2', 'Contrib/cbios/cbios_dos2.rom'),
+			('C-BIOS_MSX-DOS2', 'Contrib/cbios-extensions/cbios_dos2.rom'),
 			('C-BIOS_MSX-MUSIC', 'Contrib/cbios-extensions/cbios_music_cart_64k.rom'),
 			):
 			extensionDir = installPrefix + shareDestDir + '/extensions/' + extension

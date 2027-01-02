@@ -18,7 +18,7 @@
 
   <PanasonicRom id="C-BIOS turbo R ROM">
     <rom>
-      <sha1>39001c69b1290a19aa9cfe55d0b17c705b2b0a93</sha1>
+      <sha1>97a833c13796dcbac806ac9f40a3df482d3b21da</sha1>
       <filename>cbios_msxtr_jp.rom</filename>
     </rom>
   </PanasonicRom>
@@ -42,7 +42,7 @@
         <ROM id="C-BIOS Logo ROM">
           <mem base="0x8000" size="0x4000"/>
           <rom>
-            <sha1>2b397c04c920fb9208e9584a0419adc89e95c9eb</sha1>
+            <sha1>f64745a1e7985bf48179560250b66cd6fafb79cd</sha1>
             <filename>cbios_logo_msx2+.rom</filename>
           </rom>
         </ROM>
@@ -55,7 +55,7 @@
           <mem base="0x4000" size="0x4000"/>
           <io base="0x7C" num="2" type="O"/>
           <rom>
-            <sha1>071472bf9cf37fccd10ad7c32131da3744a7a930</sha1>
+            <sha1>e20aa349a73bbaefdb8d6f9c35e43b67ab427679</sha1>
             <filename>cbios_music_msxtr.rom</filename>
           </rom>
           <sound>
@@ -64,7 +64,17 @@
         </MSX-MUSIC>
       </secondary>
 
-      <secondary slot="3"/>
+      <secondary slot="3">
+        <ROM id="C-BIOS Kanji Dictionary">
+          <mem base="0x4000" size="0x8000"/>
+          <rom>
+            <sha1>0e417a112e839b00028292214e5696bd734eb5b3</sha1>
+            <filename>cbios_kanji_dict.rom</filename>
+          </rom>
+          <mappertype>ASCII8SRAM8</mappertype>
+          <sramname>cbios_kanji_dict.sram</sramname>
+        </ROM>
+      </secondary>
 
     </primary>
 
@@ -105,8 +115,8 @@
         <ROM id="C-BIOS MSX-DOS 2">
           <mem base="0x4000" size="0x4000"/>
           <rom>
-            <sha1>0de926e6f6ecbcdd5d9b5bf9055d56b44e8fb2a4</sha1>
-            <filename>cbios_dos2.rom</filename>
+            <sha1>71c31729214a246f4359ec61228246d95bd9e63d</sha1>
+            <filename>cbios_dos2_msxtr.rom</filename>
           </rom>
           <mappertype>MSXDOS2</mappertype>
         </ROM>
@@ -118,7 +128,7 @@
           <connectionstyle>National</connectionstyle>
           <drives>1</drives>
           <rom>
-            <sha1>5a4fcc882651c040372c264338df13f96d948828</sha1>
+            <sha1>48c93bdb2d618773aeebcfac2f2853ac2dfe9e85</sha1>
             <filename>cbios_disk.rom</filename>
           </rom>
         </WD2793>

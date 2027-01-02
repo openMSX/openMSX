@@ -17,7 +17,7 @@
         <ROM id="C-BIOS MSX-DOS 2">
           <mem base="0x4000" size="0x4000"/>
           <rom>
-            <sha1>0de926e6f6ecbcdd5d9b5bf9055d56b44e8fb2a4</sha1>
+            <sha1>5eaa3ee0ae3a44e554a63df779270f8206783ba6</sha1>
             <filename>cbios_dos2.rom</filename>
           </rom>
           <mappertype>MSXDOS2</mappertype>
