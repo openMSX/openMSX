@@ -558,6 +558,7 @@ test_sources = files(
     'unittest/GunstickSensor_test.cc',
     'unittest/HexDump_test.cc',
     'unittest/IterableBitSet_test.cc',
+    'unittest/KeyMatrixPosition_test.cc',
     'unittest/Keys_test.cc',
     'unittest/Math_test.cc',
     'unittest/MemoryBufferFile.cc',

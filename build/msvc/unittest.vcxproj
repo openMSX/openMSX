@@ -176,6 +176,7 @@
     <ClCompile Include="$(OpenMSXSrcDir)\unittest\GunstickSensor_test.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\unittest\HexDump_test.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\unittest\IterableBitSet_test.cc" />
+    <ClCompile Include="$(OpenMSXSrcDir)\unittest\KeyMatrixPosition_test.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\unittest\Keys_test.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\unittest\MappedFile_test.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\unittest\Math_test.cc" />
