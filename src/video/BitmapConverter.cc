@@ -37,6 +37,22 @@ void BitmapConverter::calcDPalette()
 	}
 }
 
+void BitmapConverter::calcQPalette()
+{
+	qPaletteValid = true;
+	unsigned bits = sizeof(Pixel) * 8;
+	for (auto i : xrange(256)) {
+		DPixel even0 = palette16[ 0 + ((i >> 6) & 3)];
+		DPixel even1 = palette16[16 + ((i >> 4) & 3)];
+		DPixel odd0  = palette16[ 0 + ((i >> 2) & 3)];
+		DPixel odd1  = palette16[16 + ((i >> 0) & 3)];
+		qPalette[i].even = Endian::BIG ? (even0 << bits) | even1
+		                                 : (even1 << bits) | even0;
+		qPalette[i].odd  = Endian::BIG ? (odd0  << bits) | odd1
+		                                 : (odd1  << bits) | odd0;
+	}
+}
+
 void BitmapConverter::convertLine(std::span<Pixel> buf, std::span<const uint8_t, 128> vramPtr)
 {
 	switch (mode.getByte()) {
@@ -123,36 +139,29 @@ void BitmapConverter::renderGraphic4(
 	}
 
 	Pixel* __restrict pixelPtr = buf.data();
-	      auto* out = std::bit_cast<DPixel*>(pixelPtr);
-	const auto* in  = std::bit_cast<const unsigned*>(vramPtr0.data());
-	for (auto i : xrange(256 / 8)) {
-		// 8 pixels per iteration
-		unsigned data = in[i];
-		if constexpr (Endian::BIG) {
-			out[4 * i + 0] = dPalette[(data >> 24) & 0xFF];
-			out[4 * i + 1] = dPalette[(data >> 16) & 0xFF];
-			out[4 * i + 2] = dPalette[(data >>  8) & 0xFF];
-			out[4 * i + 3] = dPalette[(data >>  0) & 0xFF];
-		} else {
-			out[4 * i + 0] = dPalette[(data >>  0) & 0xFF];
-			out[4 * i + 1] = dPalette[(data >>  8) & 0xFF];
-			out[4 * i + 2] = dPalette[(data >> 16) & 0xFF];
-			out[4 * i + 3] = dPalette[(data >> 24) & 0xFF];
-		}
+	auto* out = std::bit_cast<DPixel*>(pixelPtr);
+	for (unsigned i = 0; i < 128; i += 4) {
+		out[i + 0] = dPalette[vramPtr0[i + 0]];
+		out[i + 1] = dPalette[vramPtr0[i + 1]];
+		out[i + 2] = dPalette[vramPtr0[i + 2]];
+		out[i + 3] = dPalette[vramPtr0[i + 3]];
 	}
 }
 
 void BitmapConverter::renderGraphic5(
 	std::span<Pixel, 512> buf,
-	std::span<const uint8_t, 128> vramPtr0) const
+	std::span<const uint8_t, 128> vramPtr0)
 {
-	Pixel* __restrict pixelPtr = buf.data();
-	for (auto i : xrange(128)) {
-		unsigned data = vramPtr0[i];
-		pixelPtr[4 * i + 0] = palette16[ 0 +  (data >> 6)     ];
-		pixelPtr[4 * i + 1] = palette16[16 + ((data >> 4) & 3)];
-		pixelPtr[4 * i + 2] = palette16[ 0 + ((data >> 2) & 3)];
-		pixelPtr[4 * i + 3] = palette16[16 + ((data >> 0) & 3)];
+	if (!qPaletteValid) [[unlikely]] {
+		calcQPalette();
+	}
+
+	auto* out = std::bit_cast<QPixel*>(buf.data());
+	for (unsigned i = 0; i < 128; i += 4) {
+		out[i + 0] = qPalette[vramPtr0[i + 0]];
+		out[i + 1] = qPalette[vramPtr0[i + 1]];
+		out[i + 2] = qPalette[vramPtr0[i + 2]];
+		out[i + 3] = qPalette[vramPtr0[i + 3]];
 	}
 }
 
@@ -161,44 +170,19 @@ void BitmapConverter::renderGraphic6(
 	std::span<const uint8_t, 128> vramPtr0,
 	std::span<const uint8_t, 128> vramPtr1)
 {
-	Pixel* __restrict pixelPtr = buf.data();
-	/*for (auto i : xrange(128)) {
-		unsigned data0 = vramPtr0[i];
-		unsigned data1 = vramPtr1[i];
-		pixelPtr[4 * i + 0] = palette16[data0 >> 4];
-		pixelPtr[4 * i + 1] = palette16[data0 & 15];
-		pixelPtr[4 * i + 2] = palette16[data1 >> 4];
-		pixelPtr[4 * i + 3] = palette16[data1 & 15];
-	}*/
 	if (!dPaletteValid) [[unlikely]] {
 		calcDPalette();
 	}
-	      auto* out = std::bit_cast<DPixel*>(pixelPtr);
-	const auto* in0 = std::bit_cast<const unsigned*>(vramPtr0.data());
-	const auto* in1 = std::bit_cast<const unsigned*>(vramPtr1.data());
-	for (auto i : xrange(512 / 16)) {
-		// 16 pixels per iteration
-		unsigned data0 = in0[i];
-		unsigned data1 = in1[i];
-		if constexpr (Endian::BIG) {
-			out[8 * i + 0] = dPalette[(data0 >> 24) & 0xFF];
-			out[8 * i + 1] = dPalette[(data1 >> 24) & 0xFF];
-			out[8 * i + 2] = dPalette[(data0 >> 16) & 0xFF];
-			out[8 * i + 3] = dPalette[(data1 >> 16) & 0xFF];
-			out[8 * i + 4] = dPalette[(data0 >>  8) & 0xFF];
-			out[8 * i + 5] = dPalette[(data1 >>  8) & 0xFF];
-			out[8 * i + 6] = dPalette[(data0 >>  0) & 0xFF];
-			out[8 * i + 7] = dPalette[(data1 >>  0) & 0xFF];
-		} else {
-			out[8 * i + 0] = dPalette[(data0 >>  0) & 0xFF];
-			out[8 * i + 1] = dPalette[(data1 >>  0) & 0xFF];
-			out[8 * i + 2] = dPalette[(data0 >>  8) & 0xFF];
-			out[8 * i + 3] = dPalette[(data1 >>  8) & 0xFF];
-			out[8 * i + 4] = dPalette[(data0 >> 16) & 0xFF];
-			out[8 * i + 5] = dPalette[(data1 >> 16) & 0xFF];
-			out[8 * i + 6] = dPalette[(data0 >> 24) & 0xFF];
-			out[8 * i + 7] = dPalette[(data1 >> 24) & 0xFF];
-		}
+	auto* out = std::bit_cast<DPixel*>(buf.data());
+	for (unsigned i = 0; i < 128; i += 4) {
+		out[2 * i + 0] = dPalette[vramPtr0[i + 0]];
+		out[2 * i + 1] = dPalette[vramPtr1[i + 0]];
+		out[2 * i + 2] = dPalette[vramPtr0[i + 1]];
+		out[2 * i + 3] = dPalette[vramPtr1[i + 1]];
+		out[2 * i + 4] = dPalette[vramPtr0[i + 2]];
+		out[2 * i + 5] = dPalette[vramPtr1[i + 2]];
+		out[2 * i + 6] = dPalette[vramPtr0[i + 3]];
+		out[2 * i + 7] = dPalette[vramPtr1[i + 3]];
 	}
 }
 
@@ -208,9 +192,15 @@ void BitmapConverter::renderGraphic7(
 	std::span<const uint8_t, 128> vramPtr1) const
 {
 	Pixel* __restrict pixelPtr = buf.data();
-	for (auto i : xrange(128)) {
-		pixelPtr[2 * i + 0] = palette256[vramPtr0[i]];
-		pixelPtr[2 * i + 1] = palette256[vramPtr1[i]];
+	for (unsigned i = 0; i < 128; i += 4) {
+		pixelPtr[2 * i + 0] = palette256[vramPtr0[i + 0]];
+		pixelPtr[2 * i + 1] = palette256[vramPtr1[i + 0]];
+		pixelPtr[2 * i + 2] = palette256[vramPtr0[i + 1]];
+		pixelPtr[2 * i + 3] = palette256[vramPtr1[i + 1]];
+		pixelPtr[2 * i + 4] = palette256[vramPtr0[i + 2]];
+		pixelPtr[2 * i + 5] = palette256[vramPtr1[i + 2]];
+		pixelPtr[2 * i + 6] = palette256[vramPtr0[i + 3]];
+		pixelPtr[2 * i + 7] = palette256[vramPtr1[i + 3]];
 	}
 }
 
