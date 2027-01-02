@@ -67,19 +67,24 @@ namespace openmsx {
 
 using namespace std::literals;
 
+// The result is allocated with ImGui::MemAlloc().
+static std::span<uint8_t> readFontFile(std::string_view filename)
+{
+	const auto& context = systemFileContext();
+	File file(context.resolve(FileOperations::join("skins", filename)));
+	auto fileSize = file.getSize();
+	auto ttfData = std::span(
+		static_cast<uint8_t*>(ImGui::MemAlloc(fileSize)), fileSize);
+	file.read(ttfData);
+	return ttfData;
+}
+
 std::tuple<ImFont*, std::string> ImGuiManager::addFont(zstring_view filename, int fontSize, int faceIndex)
 {
 	auto& io = ImGui::GetIO();
 	if (!filename.empty()) {
 		try {
-			const auto& context = systemFileContext();
-
-			File file(context.resolve(FileOperations::join("skins", filename)));
-			auto fileSize = file.getSize();
-			auto ttfData = std::span(
-				static_cast<uint8_t*>(ImGui::MemAlloc(fileSize)), fileSize);
-			file.read(ttfData);
-
+			auto ttfData = readFontFile(filename);
 			std::string name = getFontDisplayName(ttfData, faceIndex, filename);
 
 			ImFontConfig fontConfig;
@@ -100,12 +105,29 @@ std::tuple<ImFont*, std::string> ImGuiManager::addFont(zstring_view filename, in
 	return {io.Fonts->AddFontDefault(), "(default)"}; // embedded "ProggyClean.ttf", size 13
 }
 
+// Add Japanese characters to the last added font, for when it doesn't have them
+// itself (then the characters of that font are used).
+void ImGuiManager::addJapaneseCharacters(int fontSize)
+{
+	try {
+		auto ttfData = readFontFile("fallback/openMSX-Japanese.ttf.gz");
+		ImFontConfig fontConfig;
+		fontConfig.MergeMode = true;
+		ImGui::GetIO().Fonts->AddFontFromMemoryTTF(
+			ttfData.data(), // transfer ownership of 'ttfData' buffer
+			narrow<int>(ttfData.size()), narrow<float>(fontSize), &fontConfig, nullptr);
+	} catch (MSXException& e) {
+		getCliComm().printWarning("Couldn't load Japanese characters: ", e.getMessage());
+	}
+}
+
 void ImGuiManager::loadFont()
 {
 	ImGuiIO& io = ImGui::GetIO();
 
 	assert(fontProp == nullptr);
 	std::tie(fontProp, fontPropName) = addFont(fontPropFilename.getString(), fontPropSize.getInt(), fontPropIndex.getInt());
+	addJapaneseCharacters(fontPropSize.getInt());
 
 	//// load icon font file (CustomFont.cpp), only in the default font
 	static constexpr std::array<ImWchar, 3> icons_ranges = {ICON_MIN_IGFD, ICON_MAX_IGFD, 0};
@@ -116,6 +138,7 @@ void ImGuiManager::loadFont()
 
 	assert(fontMono == nullptr);
 	std::tie(fontMono, fontMonoName) = addFont(fontMonoFilename.getString(), fontMonoSize.getInt(), fontMonoIndex.getInt());
+	addJapaneseCharacters(fontMonoSize.getInt());
 }
 
 void ImGuiManager::reloadFont()
