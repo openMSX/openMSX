@@ -8,7 +8,9 @@
 #include "ImGuiUtils.hh"
 
 #include "Keyboard.hh"
+#include "KeyboardInfo.hh"
 #include "MSXMotherBoard.hh"
+#include "MsxKeyName.hh"
 #include "UnicodeKeymap.hh"
 
 #include "strCat.hh"
@@ -23,6 +25,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <variant>
 
 namespace openmsx {
 
@@ -35,8 +38,9 @@ struct Key {
 	const char* label; // for keys that don't type a character, see getLabel()
 	gl::vec2 pos;
 	gl::vec2 size;
-	KeyMatrixPosition matrixPos;
-	bool onKeypad = false; // (on MSX and SVI the keys in rows 9 and 10 are on the keypad too)
+	// The matrix position of the key, or its name: then it's only shown when
+	// the MSX has it (e.g. the keypad keys), at its position on this MSX.
+	std::variant<KeyMatrixPosition, MsxKeyName> matrixPosOrName;
 };
 
 }
@@ -50,7 +54,7 @@ static constexpr std::array msxKeys = {
 	Key{"F4",     {168,  0}, {52,32}, KeyMatrixPosition{0x70}},
 	Key{"F5",     {224,  0}, {52,32}, KeyMatrixPosition{0x71}},
 	Key{"Select", {300,  0}, {52,32}, KeyMatrixPosition{0x76}},
-	Key{"Stop",   {356,  0}, {52,32}, KeyMatrixPosition{0x74}},
+	Key{"Stop",   {356,  0}, {52,32}, MsxKeyName::STOP}, // (on the Frael Bruc 100 not at 7,4)
 	Key{"Home",   {432,  0}, {52,32}, KeyMatrixPosition{0x81}},
 	Key{"Ins",    {488,  0}, {52,32}, KeyMatrixPosition{0x82}},
 	Key{"Del",    {544,  0}, {52,32}, KeyMatrixPosition{0x83}},
@@ -119,22 +123,27 @@ static constexpr std::array msxKeys = {
 	Key{"Space",  {164,180},{316,32}, KeyMatrixPosition{0x80}},
 	Key{"Cod",    {484,180}, {36,32}, KeyMatrixPosition{0x64}},
 
-	Key{"7",      {632,  0}, {36,32}, KeyMatrixPosition{0xA2}},
-	Key{"8",      {672,  0}, {36,32}, KeyMatrixPosition{0xA3}},
-	Key{"9",      {712,  0}, {36,32}, KeyMatrixPosition{0xA4}},
-	Key{"-",      {752,  0}, {36,32}, KeyMatrixPosition{0xA5}},
-	Key{"4",      {632, 36}, {36,32}, KeyMatrixPosition{0x97}},
-	Key{"5",      {672, 36}, {36,32}, KeyMatrixPosition{0xA0}},
-	Key{"6",      {712, 36}, {36,32}, KeyMatrixPosition{0xA1}},
-	Key{"/",      {752, 36}, {36,32}, KeyMatrixPosition{0x92}},
-	Key{"1",      {632, 72}, {36,32}, KeyMatrixPosition{0x94}},
-	Key{"2",      {672, 72}, {36,32}, KeyMatrixPosition{0x95}},
-	Key{"3",      {712, 72}, {36,32}, KeyMatrixPosition{0x96}},
-	Key{"*",      {752, 72}, {36,32}, KeyMatrixPosition{0x90}},
-	Key{"0",      {632,108}, {36,32}, KeyMatrixPosition{0x93}},
-	Key{",",      {672,108}, {36,32}, KeyMatrixPosition{0xA6}},
-	Key{".",      {712,108}, {36,32}, KeyMatrixPosition{0xA7}},
-	Key{"+",      {752,108}, {36,32}, KeyMatrixPosition{0x91}},
+	Key{"7",      {632,  0}, {36,32}, MsxKeyName::NUMPAD_7},
+	Key{"8",      {672,  0}, {36,32}, MsxKeyName::NUMPAD_8},
+	Key{"9",      {712,  0}, {36,32}, MsxKeyName::NUMPAD_9},
+	Key{"-",      {752,  0}, {36,32}, MsxKeyName::NUMPAD_MINUS},
+	Key{"4",      {632, 36}, {36,32}, MsxKeyName::NUMPAD_4},
+	Key{"5",      {672, 36}, {36,32}, MsxKeyName::NUMPAD_5},
+	Key{"6",      {712, 36}, {36,32}, MsxKeyName::NUMPAD_6},
+	Key{"/",      {752, 36}, {36,32}, MsxKeyName::NUMPAD_SLASH},
+	Key{"1",      {632, 72}, {36,32}, MsxKeyName::NUMPAD_1},
+	Key{"2",      {672, 72}, {36,32}, MsxKeyName::NUMPAD_2},
+	Key{"3",      {712, 72}, {36,32}, MsxKeyName::NUMPAD_3},
+	Key{"*",      {752, 72}, {36,32}, MsxKeyName::NUMPAD_ASTERISK},
+	Key{"0",      {632,108}, {36,32}, MsxKeyName::NUMPAD_0},
+	Key{",",      {672,108}, {36,32}, MsxKeyName::NUMPAD_COMMA},
+	Key{".",      {712,108}, {36,32}, MsxKeyName::NUMPAD_PERIOD},
+	Key{"+",      {752,108}, {36,32}, MsxKeyName::NUMPAD_PLUS},
+
+	// the video keys of some MSX computers without keypad (e.g. Pioneer PX-7)
+	Key{"Computer",    {632,  0}, { 76,32}, MsxKeyName::COMPUTER},
+	Key{"Video",       {712,  0}, { 76,32}, MsxKeyName::VIDEO},
+	Key{"Superimpose", {632, 36}, {156,32}, MsxKeyName::SUPER_IMPOSE},
 
 	Key{"←",      {652,144}, {36,68}, KeyMatrixPosition{0x84}},
 	Key{"↑",      {692,144}, {36,32}, KeyMatrixPosition{0x85}},
@@ -219,26 +228,26 @@ static constexpr std::array sviKeys = {
 	Key{"Sel",    {620,  0}, {36,32}, KeyMatrixPosition{0x84}},
 	Key{"↑",      {660,  0}, {36,32}, KeyMatrixPosition{0x57}},
 	Key{"Print",  {700,  0}, {36,32}, KeyMatrixPosition{0x85}},
-	Key{"/",      {740,  0}, {36,32}, KeyMatrixPosition{0xA5}},
+	Key{"/",      {740,  0}, {36,32}, MsxKeyName::NUMPAD_SLASH},
 	Key{"←",      {620, 36}, {36,32}, KeyMatrixPosition{0x67}},
 	Key{"↓",      {660, 36}, {36,32}, KeyMatrixPosition{0x77}},
 	Key{"→",      {700, 36}, {36,32}, KeyMatrixPosition{0x87}},
-	Key{"*",      {740, 36}, {36,32}, KeyMatrixPosition{0xA4}},
-	Key{"7",      {620, 72}, {36,32}, KeyMatrixPosition{0x97}},
-	Key{"8",      {660, 72}, {36,32}, KeyMatrixPosition{0xA0}},
-	Key{"9",      {700, 72}, {36,32}, KeyMatrixPosition{0xA1}},
-	Key{"+",      {740, 72}, {36,32}, KeyMatrixPosition{0xA2}},
-	Key{"4",      {620,108}, {36,32}, KeyMatrixPosition{0x94}},
-	Key{"5",      {660,108}, {36,32}, KeyMatrixPosition{0x95}},
-	Key{"6",      {700,108}, {36,32}, KeyMatrixPosition{0x96}},
-	Key{"-",      {740,108}, {36,32}, KeyMatrixPosition{0xA3}},
-	Key{"1",      {620,144}, {36,32}, KeyMatrixPosition{0x91}},
-	Key{"2",      {660,144}, {36,32}, KeyMatrixPosition{0x92}},
-	Key{"3",      {700,144}, {36,32}, KeyMatrixPosition{0x93}},
-	Key{"Enter",  {740,144}, {36,68}, KeyMatrixPosition{0x66}, true}, // same as the main Enter key
-	Key{"0",      {620,180}, {36,32}, KeyMatrixPosition{0x90}},
-	Key{",",      {660,180}, {36,32}, KeyMatrixPosition{0xA7}},
-	Key{".",      {700,180}, {36,32}, KeyMatrixPosition{0xA6}},
+	Key{"*",      {740, 36}, {36,32}, MsxKeyName::NUMPAD_ASTERISK},
+	Key{"7",      {620, 72}, {36,32}, MsxKeyName::NUMPAD_7},
+	Key{"8",      {660, 72}, {36,32}, MsxKeyName::NUMPAD_8},
+	Key{"9",      {700, 72}, {36,32}, MsxKeyName::NUMPAD_9},
+	Key{"+",      {740, 72}, {36,32}, MsxKeyName::NUMPAD_PLUS},
+	Key{"4",      {620,108}, {36,32}, MsxKeyName::NUMPAD_4},
+	Key{"5",      {660,108}, {36,32}, MsxKeyName::NUMPAD_5},
+	Key{"6",      {700,108}, {36,32}, MsxKeyName::NUMPAD_6},
+	Key{"-",      {740,108}, {36,32}, MsxKeyName::NUMPAD_MINUS},
+	Key{"1",      {620,144}, {36,32}, MsxKeyName::NUMPAD_1},
+	Key{"2",      {660,144}, {36,32}, MsxKeyName::NUMPAD_2},
+	Key{"3",      {700,144}, {36,32}, MsxKeyName::NUMPAD_3},
+	Key{"Enter",  {740,144}, {36,68}, MsxKeyName::NUMPAD_ENTER}, // wired to the main Enter key
+	Key{"0",      {620,180}, {36,32}, MsxKeyName::NUMPAD_0},
+	Key{",",      {660,180}, {36,32}, MsxKeyName::NUMPAD_COMMA},
+	Key{".",      {700,180}, {36,32}, MsxKeyName::NUMPAD_PERIOD},
 };
 
 // The keyboard of the Sega SC-3000 (and the SK-1100)
@@ -313,9 +322,9 @@ static constexpr std::array segaKeys = {
 	Key{"↓",      {640,108}, {36,32}, KeyMatrixPosition{0x45}},
 };
 
-static std::optional<unsigned> getPrintable(const UnicodeKeymap& keymap, KeyMatrixPosition pos, uint8_t mods)
+static std::optional<unsigned> getPrintable(const KeyboardInfo& info, KeyMatrixPosition pos, uint8_t mods)
 {
-	auto u = keymap.getUnicode(pos, mods);
+	auto u = info.getUnicode(pos, mods);
 	if (u && (*u > 0x20) && (*u != 0x7f) && (*u != 0xa0)) return u;
 	return {};
 }
@@ -333,14 +342,14 @@ static std::optional<unsigned> getPrintable(const UnicodeKeymap& keymap, KeyMatr
 // (Known exception: the backslash key on international machines types nothing
 // with CODE, but rule 1 says it still types a backslash.)
 static std::optional<unsigned> getTypedCharacter(
-	std::span<const Key> keys, const UnicodeKeymap& keymap, KeyMatrixPosition pos, uint8_t mods)
+	std::span<const Key> keys, const KeyboardInfo& info, KeyMatrixPosition pos, uint8_t mods)
 {
 	using Mask = UnicodeKeymap::KeyInfo;
 	static constexpr uint8_t SHIFT_GRAPH = Mask::SHIFT_MASK | Mask::GRAPH_MASK;
 
 	// Rule 1: CODE/KANA makes no difference for keys that have no character
 	// with it at all. E.g. digits on Russian and Korean machines.
-	if (!(keymap.getRelevantMods({pos, 0}) & Mask::CODE_MASK)) {
+	if (!(info.getUnicodeKeymap().getRelevantMods({pos, 0}) & Mask::CODE_MASK)) {
 		mods &= ~Mask::CODE_MASK;
 	}
 	// Rule 2: CODE/KANA makes no difference together with GRAPH.
@@ -351,7 +360,8 @@ static std::optional<unsigned> getTypedCharacter(
 	// have no characters for SHIFT+GRAPH at all. E.g. Japanese machines.
 	if (((mods & SHIFT_GRAPH) == SHIFT_GRAPH) &&
 	    std::ranges::none_of(keys, [&](const auto& key) {
-	            return getPrintable(keymap, key.matrixPos, SHIFT_GRAPH).has_value();
+	            const auto* keyPos = std::get_if<KeyMatrixPosition>(&key.matrixPosOrName);
+	            return keyPos && getPrintable(info, *keyPos, SHIFT_GRAPH).has_value();
 	    })) {
 		mods &= ~Mask::SHIFT_MASK;
 	}
@@ -359,8 +369,8 @@ static std::optional<unsigned> getTypedCharacter(
 	// Rule 4: CAPS only makes a difference for the characters that are in the
 	// unicodemap both with and without it (kana), and for letters (see below).
 	auto find = [&](uint8_t modMask) {
-		auto u = getPrintable(keymap, pos, modMask);
-		return u ? u : getPrintable(keymap, pos, modMask ^ Mask::CAPS_MASK);
+		auto u = getPrintable(info, pos, modMask);
+		return u ? u : getPrintable(info, pos, modMask ^ Mask::CAPS_MASK);
 	};
 	auto result = find(mods);
 
@@ -381,25 +391,30 @@ static std::optional<unsigned> getTypedCharacter(
 }
 
 // The label of a key: for keys that type a character, what they type on this
-// machine (without and with SHIFT), according to the unicodemap of the
-// machine. That's also what the 'type' command and the CHARACTER mapping mode
-// use. While modifiers are active ('mods'): only what the key types with those,
-// empty if that's nothing. Other keys keep the label of the table.
+// machine (without and with SHIFT), according to the unicodemap (and the
+// character set) of the machine. That's also what the 'type' command and the
+// CHARACTER mapping mode use. While modifiers are active ('mods'): only what
+// the key types with those, empty if that's nothing. Other keys keep the label
+// of the table, and so do the keys with a name (e.g. a keypad key that is
+// wired to a key of the main keyboard keeps the label of its key cap).
 static std::string getLabel(std::span<const Key> keys, const Key& key,
-                            const UnicodeKeymap& keymap, uint8_t mods)
+                            const KeyboardInfo& info, uint8_t mods)
 {
 	using Mask = UnicodeKeymap::KeyInfo;
-	auto base  = getPrintable(keymap, key.matrixPos, 0);
-	auto shift = getPrintable(keymap, key.matrixPos, Mask::SHIFT_MASK);
+	const auto* keyPos = std::get_if<KeyMatrixPosition>(&key.matrixPosOrName);
+	if (!keyPos) return key.label;
+	const auto& pos = *keyPos;
+	auto base  = getPrintable(info, pos, 0);
+	auto shift = getPrintable(info, pos, Mask::SHIFT_MASK);
 	auto toUtf8 = [](unsigned u) {
 		std::string result;
 		utf8::unchecked::append(u, std::back_inserter(result));
 		return result;
 	};
 	if (mods) {
-		if (auto u = getTypedCharacter(keys, keymap, key.matrixPos, mods)) return toUtf8(*u);
+		if (auto u = getTypedCharacter(keys, info, pos, mods)) return toUtf8(*u);
 	}
-	if (keymap.isDeadKey(key.matrixPos)) return "Dead";
+	if (info.isDeadKey(pos)) return "Dead";
 	if (!base && !shift) return key.label;
 	if (mods) return {}; // types nothing with these modifiers
 	if (!base) return toUtf8(*shift);
@@ -463,20 +478,19 @@ void ImGuiKeyboard::paint(MSXMotherBoard* motherBoard)
 	auto calcLabels = [&](std::vector<std::string>& result, uint8_t modMask) {
 		result.clear();
 		for (const auto& key : keys) {
-			result.push_back(getLabel(keys, key, keyboard->getUnicodeKeymap(), modMask));
+			result.push_back(getLabel(keys, key, keyboard->getKeyboardInfo(), modMask));
 		}
 	};
 	if (otherMachine) calcLabels(labels, 0);
 	if (otherMachine || (mods != labelsModifiers)) calcLabels(modLabels, mods);
 	labelsMachineID = motherBoard->getMachineID();
 	labelsModifiers = mods;
-	// the keypad keys only when the machine has a keypad
-	// (on MSX and SVI rows 9 and 10 are the keypad, the Sega matrix uses
-	// these rows for other keys)
-	bool keypadRows = keyboard->getMatrix() != Keyboard::Matrix::SEGA;
-	auto shown = [&](const Key& key) {
-		bool onKeypad = key.onKeypad || (keypadRows && key.matrixPos.getRow() >= 9);
-		return !onKeypad || keyboard->isKeypadEnabled();
+	// the matrix position of a key on this machine (invalid: not shown)
+	auto position = [&](const Key& key) {
+		if (const auto* name = std::get_if<MsxKeyName>(&key.matrixPosOrName)) {
+			return keyboard->getKeyboardInfo().getMsxKeyPosition(*name);
+		}
+		return std::get<KeyMatrixPosition>(key.matrixPosOrName);
 	};
 
 	ImGui::SetNextWindowSize({640, 200}, ImGuiCond_FirstUseEver);
@@ -498,9 +512,10 @@ void ImGuiKeyboard::paint(MSXMotherBoard* motherBoard)
 		gl::vec2 origin = ImGui::GetCursorPos();
 		im::ID_for_range(keys.size(), [&](int i) {
 			const auto& key = keys[i];
-			if (!shown(key)) return;
-			auto row    = key.matrixPos.getRow();
-			auto column = key.matrixPos.getColumn();
+			auto pos = position(key);
+			if (!pos.isValid()) return;
+			auto row    = pos.getRow();
+			auto column = pos.getColumn();
 			auto mask = 1 << column;
 			bool active = !(matrix[row] & mask);
 

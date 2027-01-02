@@ -49,8 +49,7 @@
       <sound>
         <volume>16000</volume>
       </sound>
-      <keyboard_type>ar</keyboard_type>
-      <has_keypad>true</has_keypad>
+      <keyboard_type>ar_numpad</keyboard_type>
       <key_ghosting_sgc_protected>true</key_ghosting_sgc_protected>
       <!-- The ar unicodemap describes the Arabic mode (the default:
            BASIC from the start menu), in which CODE is a lock key. When

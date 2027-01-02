@@ -6,13 +6,17 @@
 #include "Event.hh"
 #include "EventDistributor.hh"
 #include "InputEventFactory.hh"
+#include "InputEventGenerator.hh"
+#include "JoystickManager.hh"
 #include "MSXEventDistributor.hh"
 #include "CPURegs.hh"
 #include "MSXCPU.hh"
 #include "MSXCPUInterface.hh"
 #include "MSXMotherBoard.hh"
+#include "Reactor.hh"
 #include "ReverseManager.hh"
 #include "SDLKey.hh"
+#include "StringOp.hh"
 #include "StateChange.hh"
 #include "StateChangeDistributor.hh"
 #include "TclArgParser.hh"
@@ -26,6 +30,7 @@
 #include "one_of.hh"
 #include "outer.hh"
 #include "ranges.hh"
+#include "static_vector.hh"
 #include "stl.hh"
 #include "unreachable.hh"
 #include "utf8_checked.hh"
@@ -162,35 +167,50 @@ static constexpr EmuDuration getTypeLockHold(Keyboard::Matrix matrix)
 	                                          : EmuDuration::zero();
 }
 
-using ModifierArray = array_with_enum_index<UnicodeKeymap::KeyInfo::Modifier, KeyMatrixPosition>;
-static constexpr array_with_enum_index<Keyboard::Matrix, ModifierArray> modifierPosForMatrix = {
-	ModifierArray{ // Matrix::MSX
-		KeyMatrixPosition(6, 0), // SHIFT
-		KeyMatrixPosition(6, 1), // CTRL
-		KeyMatrixPosition(6, 2), // GRAPH
-		KeyMatrixPosition(6, 3), // CAPS
-		KeyMatrixPosition(6, 4), // CODE
+// The names of the modifier keys in the keyboard_info files, per computer
+// family, in the order of KeyInfo::Modifier (SHIFT, CTRL, GRAPH, CAPS, CODE).
+// The first name that the keyboard of the machine has, gives the position.
+// (The key with the CODE function has another key cap per region.)
+using ModifierNames = array_with_enum_index<UnicodeKeymap::KeyInfo::Modifier, static_vector<MsxKeyName, 3>>;
+static constexpr array_with_enum_index<Keyboard::Matrix, ModifierNames> modifierNamesForMatrix = {
+	ModifierNames{ // Matrix::MSX
+		static_vector<MsxKeyName, 3>{MsxKeyName::SHIFT},
+		static_vector<MsxKeyName, 3>{MsxKeyName::CTRL},
+		static_vector<MsxKeyName, 3>{MsxKeyName::GRAPH},
+		static_vector<MsxKeyName, 3>{MsxKeyName::CAPSLOCK},
+		static_vector<MsxKeyName, 3>{MsxKeyName::CODE, MsxKeyName::KANA, MsxKeyName::RUS},
 	},
-	ModifierArray{ // Matrix::SVI
-		KeyMatrixPosition(6, 0), // SHIFT
-		KeyMatrixPosition(6, 1), // CTRL
-		KeyMatrixPosition(6, 2), // LGRAPH
-		KeyMatrixPosition(8, 3), // CAPS
-		KeyMatrixPosition(6, 3), // RGRAPH
+	ModifierNames{ // Matrix::SVI
+		static_vector<MsxKeyName, 3>{MsxKeyName::SHIFT},
+		static_vector<MsxKeyName, 3>{MsxKeyName::CTRL},
+		static_vector<MsxKeyName, 3>{MsxKeyName::LGRAPH},
+		static_vector<MsxKeyName, 3>{MsxKeyName::CAPSLOCK},
+		static_vector<MsxKeyName, 3>{MsxKeyName::RGRAPH},
 	},
-	ModifierArray{ // Matrix::CVJOY
+	ModifierNames{ // Matrix::CVJOY (no keyboard)
 	},
-	ModifierArray{ // Matrix::SEGA
-		KeyMatrixPosition(13, 3), // SHIFT
-		KeyMatrixPosition(13, 2), // CTRL
-		KeyMatrixPosition(13, 1), // GRAPH
-		KeyMatrixPosition(),      // CAPS
-		KeyMatrixPosition( 0, 4), // ENG/DIER'S
+	ModifierNames{ // Matrix::SEGA
+		static_vector<MsxKeyName, 3>{MsxKeyName::SHIFT},
+		static_vector<MsxKeyName, 3>{MsxKeyName::CTRL},
+		static_vector<MsxKeyName, 3>{MsxKeyName::GRAPH},
+		static_vector<MsxKeyName, 3>{}, // no CAPS key
+		static_vector<MsxKeyName, 3>{MsxKeyName::ENG_DIER_S, MsxKeyName::KANA},
 	},
 };
 
 /** Keyboard bindings ****************************************/
 
+// The built-in host keys of the character keys (letters, digits, symbols and
+// space), by matrix position. The other MSX keys are in the default value of
+// the key mapping setting, see the DefaultKeyMapping tables below.
+// - hostKeyCodes (KEY mode, and CHARACTER mode for host keys that don't type a
+//   character): the position of a keycode on an international keyboard of the
+//   computer family. A character key of this MSX with the same character on
+//   its keycap comes first (see adaptToKeymap()), so these positions are used
+//   for the characters that this MSX doesn't have on a keycap, and for the few
+//   keycodes that aren't characters (e.g. Right CTRL, the Sega keypad).
+// - hostScanCodes (POSITIONAL mode): a host key at a place on a US keyboard
+//   presses the key at the same place.
 struct MsxKeyScanMapping {
 	KeyMatrixPosition msx;
 	std::array<SDL_Keycode, 3> hostKeyCodes;
@@ -248,43 +268,8 @@ static constexpr auto extractScanCodeMapping(GetMapping getMapping)
 	std::ranges::sort(result, {}, &ScanCodeMsxMapping::hostScanCode);
 	return result;
 }
-template<typename GetMapping>
-static constexpr auto extractCombinedShiftFlag(GetMapping getMapping)
-{
-	constexpr auto mapping = getMapping();
-	constexpr size_t N = count(mapping, &MsxKeyScanMapping::hostKeyCodes);
-	std::array<KeyCodeMsxMapping, N> result;
-	for (const auto& m : mapping) {
-		bool lshift = false;
-		bool rshift = false;
-		for (const auto& k : m.hostKeyCodes) {
-			if (k == SDLK_LSHIFT) lshift = true;
-			if (k == SDLK_RSHIFT) rshift = true;
-			if (lshift && rshift) return true;
-		}
-	}
-	return false;
-}
-
 static constexpr auto getMSXMapping()
 {
-	// MSX Key-Matrix table
-	//
-	// row/bit  7     6     5     4     3     2     1     0
-	//       +-----+-----+-----+-----+-----+-----+-----+-----+
-	//   0   |  7  |  6  |  5  |  4  |  3  |  2  |  1  |  0  |
-	//   1   |  ;  |  ]  |  [  |  \  |  =  |  -  |  9  |  8  |
-	//   2   |  B  |  A  | Acc |  /  |  .  |  ,  |  `  |  '  |
-	//   3   |  J  |  I  |  H  |  G  |  F  |  E  |  D  |  C  |
-	//   4   |  R  |  Q  |  P  |  O  |  N  |  M  |  L  |  K  |
-	//   5   |  Z  |  Y  |  X  |  W  |  V  |  U  |  T  |  S  |
-	//   6   |  F3 |  F2 |  F1 | code| caps|graph| ctrl|shift|
-	//   7   | ret |selec|  bs | stop| tab | esc |  F5 |  F4 |
-	//   8   |right| down|  up | left| del | ins | hom |space|
-	//   9   |  4  |  3  |  2  |  1  |  0  |  /  |  +  |  *  |
-	//  10   |  .  |  ,  |  -  |  9  |  8  |  7  |  6  |  5  |
-	//  11   |     |     |     |     | 'NO'|     |'YES'|     |
-	//       +-----+-----+-----+-----+-----+-----+-----+-----+
 	using M = MsxKeyScanMapping;
 	using P = KeyMatrixPosition;
 	using K = std::array<SDL_Keycode, 3>;
@@ -313,7 +298,16 @@ static constexpr auto getMSXMapping()
 		M{P{0x22}, K{SDLK_COMMA},       S{SDL_SCANCODE_COMMA}},
 		M{P{0x23}, K{SDLK_PERIOD},      S{SDL_SCANCODE_PERIOD}},
 		M{P{0x24}, K{SDLK_SLASH},       S{SDL_SCANCODE_SLASH}},
-		M{P{0x25}, K{SDLK_RCTRL},       S{SDL_SCANCODE_RCTRL, SDL_SCANCODE_INTERNATIONAL1}}, // Acc / the key left of the right SHIFT on a Japanese keyboard ('\', '_' and kana 'ろ' ('ro') on its keycap)
+		// Right CTRL: a stand-in for the key at this place (right of '/'),
+		// which e.g. a US keyboard doesn't have. It can't be removed: on MSX
+		// keyboards without a dead key here (e.g. Japanese, Korean, Russian,
+		// Brazilian) it's the only host key for this key in KEY and
+		// POSITIONAL mode on such a host keyboard. On MSX keyboards with a
+		// dead key here, the key mapping maps Right CTRL to DEADKEY1, so this
+		// entry only matters if that mapping is removed.
+		// INTERNATIONAL1: the key left of the right SHIFT on a Japanese
+		// keyboard ('\', '_' and kana 'ろ' ('ro') on its keycap).
+		M{P{0x25}, K{SDLK_RCTRL},       S{SDL_SCANCODE_RCTRL, SDL_SCANCODE_INTERNATIONAL1}},
 		M{P{0x26}, K{SDLK_A},           S{SDL_SCANCODE_A}},
 		M{P{0x27}, K{SDLK_B},           S{SDL_SCANCODE_B}},
 
@@ -344,76 +338,13 @@ static constexpr auto getMSXMapping()
 		M{P{0x56}, K{SDLK_Y},           S{SDL_SCANCODE_Y}},
 		M{P{0x57}, K{SDLK_Z},           S{SDL_SCANCODE_Z}},
 
-		M{P{0x60}, K{SDLK_LSHIFT, SDLK_RSHIFT}, S{SDL_SCANCODE_LSHIFT, SDL_SCANCODE_RSHIFT}},
-		M{P{0x61}, K{SDLK_LCTRL},       S{SDL_SCANCODE_LCTRL}},
-		M{P{0x62}, K{SDLK_LALT},        S{SDL_SCANCODE_LALT}}, // GRAPH
-		M{P{0x63}, K{SDLK_CAPSLOCK},    S{SDL_SCANCODE_CAPSLOCK}},
-		M{P{0x64}, K{SDLK_RALT},        S{SDL_SCANCODE_RALT}}, // CODE
-		M{P{0x65}, K{SDLK_F1},          S{SDL_SCANCODE_F1}},
-		M{P{0x66}, K{SDLK_F2},          S{SDL_SCANCODE_F2}},
-		M{P{0x67}, K{SDLK_F3},          S{SDL_SCANCODE_F3}},
-
-		M{P{0x70}, K{SDLK_F4},          S{SDL_SCANCODE_F4}},
-		M{P{0x71}, K{SDLK_F5},          S{SDL_SCANCODE_F5}},
-		M{P{0x72}, K{SDLK_ESCAPE},      S{SDL_SCANCODE_ESCAPE}},
-		M{P{0x73}, K{SDLK_TAB},         S{SDL_SCANCODE_TAB}},
-		M{P{0x74}, K{SDLK_F8},          S{SDL_SCANCODE_F8}}, // STOP
-		M{P{0x75}, K{SDLK_BACKSPACE},   S{SDL_SCANCODE_BACKSPACE}},
-		M{P{0x76}, K{SDLK_F7},          S{SDL_SCANCODE_F7}}, // SELECT
-		M{P{0x77}, K{SDLK_RETURN,         SDLK_KP_ENTER},
-				   S{SDL_SCANCODE_RETURN, SDL_SCANCODE_KP_ENTER}},
-
 		M{P{0x80}, K{SDLK_SPACE},       S{SDL_SCANCODE_SPACE}},
-		M{P{0x81}, K{SDLK_HOME},        S{SDL_SCANCODE_HOME}},
-		M{P{0x82}, K{SDLK_INSERT},      S{SDL_SCANCODE_INSERT}},
-		M{P{0x83}, K{SDLK_DELETE},      S{SDL_SCANCODE_DELETE}},
-		M{P{0x84}, K{SDLK_LEFT},        S{SDL_SCANCODE_LEFT}},
-		M{P{0x85}, K{SDLK_UP},          S{SDL_SCANCODE_UP}},
-		M{P{0x86}, K{SDLK_DOWN},        S{SDL_SCANCODE_DOWN}},
-		M{P{0x87}, K{SDLK_RIGHT},       S{SDL_SCANCODE_RIGHT}},
-
-		M{P{0x90}, K{SDLK_KP_MULTIPLY}, S{SDL_SCANCODE_KP_MULTIPLY}},
-		M{P{0x91}, K{SDLK_KP_PLUS},     S{SDL_SCANCODE_KP_PLUS}},
-		M{P{0x92}, K{SDLK_KP_DIVIDE},   S{SDL_SCANCODE_KP_DIVIDE}},
-		M{P{0x93}, K{SDLK_KP_0},        S{SDL_SCANCODE_KP_0}},
-		M{P{0x94}, K{SDLK_KP_1},        S{SDL_SCANCODE_KP_1}},
-		M{P{0x95}, K{SDLK_KP_2},        S{SDL_SCANCODE_KP_2}},
-		M{P{0x96}, K{SDLK_KP_3},        S{SDL_SCANCODE_KP_3}},
-		M{P{0x97}, K{SDLK_KP_4},        S{SDL_SCANCODE_KP_4}},
-
-		M{P{0xA0}, K{SDLK_KP_5},        S{SDL_SCANCODE_KP_5}},
-		M{P{0xA1}, K{SDLK_KP_6},        S{SDL_SCANCODE_KP_6}},
-		M{P{0xA2}, K{SDLK_KP_7},        S{SDL_SCANCODE_KP_7}},
-		M{P{0xA3}, K{SDLK_KP_8},        S{SDL_SCANCODE_KP_8}},
-		M{P{0xA4}, K{SDLK_KP_9},        S{SDL_SCANCODE_KP_9}},
-		M{P{0xA5}, K{SDLK_KP_MINUS},    S{SDL_SCANCODE_KP_MINUS}},
-		M{P{0xA6}, K{SDLK_KP_COMMA},    S{SDL_SCANCODE_KP_COMMA}},
-		M{P{0xA7}, K{SDLK_KP_PERIOD},   S{SDL_SCANCODE_KP_PERIOD}},
-
-		M{P{0xB1}, K{SDLK_RGUI},        S{SDL_SCANCODE_RGUI}},
-		M{P{0xB3}, K{SDLK_LGUI},        S{SDL_SCANCODE_LGUI}},
 	};
 	return mapping;
 }
 
 static constexpr auto getSVIMapping()
 {
-	// SVI Keyboard Matrix
-	//
-	// row/bit  7     6     5     4     3     2     1     0
-	//       +-----+-----+-----+-----+-----+-----+-----+-----+
-	//   0   |  7  |  6  |  5  |  4  |  3  |  2  |  1  |  0  |
-	//   1   |  /  |  .  |  =  |  ,  |  '  |  :  |  9  |  8  |
-	//   2   |  G  |  F  |  E  |  D  |  C  |  B  |  A  |  -  |
-	//   3   |  O  |  N  |  M  |  L  |  K  |  J  |  I  |  H  |
-	//   4   |  W  |  V  |  U  |  T  |  S  |  R  |  Q  |  P  |
-	//   5   | UP  | BS  |  ]  |  \  |  [  |  Z  |  Y  |  X  |
-	//   6   |LEFT |ENTER|STOP | ESC |RGRAP|LGRAP|CTRL |SHIFT|
-	//   7   |DOWN | INS | CLS | F5  | F4  | F3  | F2  | F1  |
-	//   8   |RIGHT|     |PRINT| SEL |CAPS | DEL | TAB |SPACE|
-	//   9   |  7  |  6  |  5  |  4  |  3  |  2  |  1  |  0  |  Numerical keypad
-	//  10   |  ,  |  .  |  /  |  *  |  -  |  +  |  9  |  8  |   SVI-328 only
-	//       +-----+-----+-----+-----+-----+-----+-----+-----+
 	using M = MsxKeyScanMapping;
 	using P = KeyMatrixPosition;
 	using K = std::array<SDL_Keycode, 3>;
@@ -470,54 +401,8 @@ static constexpr auto getSVIMapping()
 		M{P{0x53}, K{SDLK_LEFTBRACKET}, S{SDL_SCANCODE_LEFTBRACKET}},
 		M{P{0x54}, K{SDLK_BACKSLASH},   S{SDL_SCANCODE_BACKSLASH}},
 		M{P{0x55}, K{SDLK_RIGHTBRACKET},S{SDL_SCANCODE_RIGHTBRACKET}},
-		M{P{0x56}, K{SDLK_BACKSPACE},   S{SDL_SCANCODE_BACKSPACE}},
-		M{P{0x57}, K{SDLK_UP},          S{SDL_SCANCODE_UP}},
-
-		M{P{0x60}, K{SDLK_LSHIFT, SDLK_RSHIFT}, S{SDL_SCANCODE_LSHIFT, SDL_SCANCODE_RSHIFT}},
-		M{P{0x61}, K{SDLK_LCTRL},       S{SDL_SCANCODE_LCTRL}},
-		M{P{0x62}, K{SDLK_LALT},        S{SDL_SCANCODE_LALT}},
-		M{P{0x63}, K{SDLK_RALT},        S{SDL_SCANCODE_RALT}},
-		M{P{0x64}, K{SDLK_ESCAPE},      S{SDL_SCANCODE_ESCAPE}},
-		M{P{0x65}, K{SDLK_F8},          S{SDL_SCANCODE_F8}}, // STOP
-		M{P{0x66}, K{SDLK_RETURN,         SDLK_KP_ENTER},
-				   S{SDL_SCANCODE_RETURN, SDL_SCANCODE_KP_ENTER}},
-		M{P{0x67}, K{SDLK_LEFT},        S{SDL_SCANCODE_LEFT}},
-
-		M{P{0x70}, K{SDLK_F1},          S{SDL_SCANCODE_F1}},
-		M{P{0x71}, K{SDLK_F2},          S{SDL_SCANCODE_F2}},
-		M{P{0x72}, K{SDLK_F3},          S{SDL_SCANCODE_F3}},
-		M{P{0x73}, K{SDLK_F4},          S{SDL_SCANCODE_F4}},
-		M{P{0x74}, K{SDLK_F5},          S{SDL_SCANCODE_F5}},
-		M{P{0x75}, K{SDLK_F6},          S{SDL_SCANCODE_F6}}, // CLS
-		M{P{0x76}, K{SDLK_INSERT},      S{SDL_SCANCODE_INSERT}},
-		M{P{0x77}, K{SDLK_DOWN},        S{SDL_SCANCODE_DOWN}},
 
 		M{P{0x80}, K{SDLK_SPACE},       S{SDL_SCANCODE_SPACE}},
-		M{P{0x81}, K{SDLK_TAB},         S{SDL_SCANCODE_TAB}},
-		M{P{0x82}, K{SDLK_DELETE},      S{SDL_SCANCODE_DELETE}},
-		M{P{0x83}, K{SDLK_CAPSLOCK},    S{SDL_SCANCODE_CAPSLOCK}},
-		M{P{0x84}, K{SDLK_F7},          S{SDL_SCANCODE_F7}}, // SELECT
-		M{P{0x85}, K{SDLK_PRINTSCREEN}, S{SDL_SCANCODE_PRINTSCREEN}}, // PRINT
-		// no key on 0x86 ?
-		M{P{0x87}, K{SDLK_RIGHT},       S{SDL_SCANCODE_RIGHT}},
-
-		M{P{0x90}, K{SDLK_KP_0},        S{SDL_SCANCODE_KP_0}},
-		M{P{0x91}, K{SDLK_KP_1},        S{SDL_SCANCODE_KP_1}},
-		M{P{0x92}, K{SDLK_KP_2},        S{SDL_SCANCODE_KP_2}},
-		M{P{0x93}, K{SDLK_KP_3},        S{SDL_SCANCODE_KP_3}},
-		M{P{0x94}, K{SDLK_KP_4},        S{SDL_SCANCODE_KP_4}},
-		M{P{0x95}, K{SDLK_KP_5},        S{SDL_SCANCODE_KP_5}},
-		M{P{0x96}, K{SDLK_KP_6},        S{SDL_SCANCODE_KP_6}},
-		M{P{0x97}, K{SDLK_KP_7},        S{SDL_SCANCODE_KP_7}},
-
-		M{P{0xA0}, K{SDLK_KP_8},        S{SDL_SCANCODE_KP_8}},
-		M{P{0xA1}, K{SDLK_KP_9},        S{SDL_SCANCODE_KP_9}},
-		M{P{0xA2}, K{SDLK_KP_PLUS},     S{SDL_SCANCODE_KP_PLUS}},
-		M{P{0xA3}, K{SDLK_KP_MINUS},    S{SDL_SCANCODE_KP_MINUS}},
-		M{P{0xA4}, K{SDLK_KP_MULTIPLY}, S{SDL_SCANCODE_KP_MULTIPLY}},
-		M{P{0xA5}, K{SDLK_KP_DIVIDE},   S{SDL_SCANCODE_KP_DIVIDE}},
-		M{P{0xA6}, K{SDLK_KP_PERIOD},   S{SDL_SCANCODE_KP_PERIOD}},
-		M{P{0xA7}, K{SDLK_KP_COMMA},    S{SDL_SCANCODE_KP_COMMA}},
 	};
 	return mapping;
 }
@@ -595,29 +480,6 @@ static constexpr auto getCvJoyMapping()
 
 static constexpr auto getSegaMapping()
 {
-	// Sega SC-3000 / SK-1100 Keyboard Matrix
-	//
-	// row/bit  7     6     5     4     3     2     1     0
-	//       +-----+-----+-----+-----+-----+-----+-----+-----+  PPI
-	//   0   |  I  |  K  |  ,  | eng |  Z  |  A  |  Q  |  1  |  A0
-	//   1   |  O  |  L  |  .  |space|  X  |  S  |  W  |  2  |  A1
-	//   2   |  P  |  ;  |  /  |home |  C  |  D  |  E  |  3  |  A2
-	//   3   |  @  |  :  | pi  |ins  |  V  |  F  |  R  |  4  |  A3
-	//   4   |  [  |  ]  |down |     |  B  |  G  |  T  |  5  |  A4
-	//   5   |     | cr  |left |     |  N  |  H  |  Y  |  6  |  A5
-	//   6   |     | up  |right|     |  M  |  J  |  U  |  7  |  A6
-	//       +-----+-----+-----+-----+-----+-----+-----+-----+
-	//   7   |     |     |     |     |     |     |     |  8  |  B0
-	//   8   |     |     |     |     |     |     |     |  9  |  B1
-	//   9   |     |     |     |     |     |     |     |  0  |  B2
-	//   A   |     |     |     |     |     |     |     |  -  |  B3
-	//   B   |     |     |     |     |     |     |     |  ^  |  B4
-	//   C   |     |     |     |     |func |     |     | cur |  B5
-	//   D   |     |     |     |     |shift|ctrl |graph|break|  B6
-	//       +-----+-----+-----+-----+-----+-----+-----+-----+
-	// Issues:
-	// - graph is a lock key and gets pressed when using alt-tab
-	// - alt-F7 is bound to quick-load
 	using M = MsxKeyScanMapping;
 	using P = KeyMatrixPosition;
 	using K = std::array<SDL_Keycode, 3>;
@@ -628,7 +490,6 @@ static constexpr auto getSegaMapping()
 		M{P{0x01}, K{SDLK_Q},           S{SDL_SCANCODE_Q}},
 		M{P{0x02}, K{SDLK_A},           S{SDL_SCANCODE_A}},
 		M{P{0x03}, K{SDLK_Z},           S{SDL_SCANCODE_Z}},
-		M{P{0x04}, K{SDLK_RALT},        S{SDL_SCANCODE_RALT}},  // eng
 		M{P{0x05}, K{SDLK_COMMA},       S{SDL_SCANCODE_COMMA}},
 		M{P{0x06}, K{SDLK_K},           S{SDL_SCANCODE_K}},
 		M{P{0x07}, K{SDLK_I},           S{SDL_SCANCODE_I}},
@@ -649,7 +510,6 @@ static constexpr auto getSegaMapping()
 		M{P{0x21}, K{SDLK_E},           S{SDL_SCANCODE_E}},
 		M{P{0x22}, K{SDLK_D},           S{SDL_SCANCODE_D}},
 		M{P{0x23}, K{SDLK_C},           S{SDL_SCANCODE_C}},
-		M{P{0x24}, K{SDLK_HOME},        S{SDL_SCANCODE_HOME}},
 		M{P{0x25}, K{SDLK_SLASH,         SDLK_KP_DIVIDE},
 		           S{SDL_SCANCODE_SLASH, SDL_SCANCODE_KP_DIVIDE}},
 		M{P{0x26}, K{SDLK_SEMICOLON,         SDLK_KP_PLUS},
@@ -661,8 +521,6 @@ static constexpr auto getSegaMapping()
 		M{P{0x31}, K{SDLK_R},           S{SDL_SCANCODE_R}},
 		M{P{0x32}, K{SDLK_F},           S{SDL_SCANCODE_F}},
 		M{P{0x33}, K{SDLK_V},           S{SDL_SCANCODE_V}},
-		M{P{0x34}, K{SDLK_INSERT},      S{SDL_SCANCODE_INSERT}},
-		M{P{0x35}, K{SDLK_F7},          S{SDL_SCANCODE_F7}},         // pi
 		M{P{0x36}, K{SDLK_APOSTROPHE,         SDLK_KP_MULTIPLY},
 		           S{SDL_SCANCODE_APOSTROPHE, SDL_SCANCODE_KP_MULTIPLY}}, // :
 		M{P{0x37}, K{SDLK_GRAVE},       S{SDL_SCANCODE_GRAVE}},      // @
@@ -673,7 +531,6 @@ static constexpr auto getSegaMapping()
 		M{P{0x42}, K{SDLK_G},           S{SDL_SCANCODE_G}},
 		M{P{0x43}, K{SDLK_B},           S{SDL_SCANCODE_B}},
 		// nothing on 0x44
-		M{P{0x45}, K{SDLK_DOWN},        S{SDL_SCANCODE_DOWN}},
 		M{P{0x46}, K{SDLK_RIGHTBRACKET},S{SDL_SCANCODE_RIGHTBRACKET}},
 		M{P{0x47}, K{SDLK_LEFTBRACKET}, S{SDL_SCANCODE_LEFTBRACKET}},
 
@@ -683,9 +540,6 @@ static constexpr auto getSegaMapping()
 		M{P{0x52}, K{SDLK_H},           S{SDL_SCANCODE_H}},
 		M{P{0x53}, K{SDLK_N},           S{SDL_SCANCODE_N}},
 		// nothing on 0x54
-		M{P{0x55}, K{SDLK_LEFT},        S{SDL_SCANCODE_LEFT}},
-		M{P{0x56}, K{SDLK_RETURN,         SDLK_KP_ENTER},
-		           S{SDL_SCANCODE_RETURN, SDL_SCANCODE_KP_ENTER}},
 		//P{ not}hing on 0x57
 
 		M{P{0x60}, K{SDLK_7,         SDLK_KP_7},
@@ -694,8 +548,6 @@ static constexpr auto getSegaMapping()
 		M{P{0x62}, K{SDLK_J},           S{SDL_SCANCODE_J}},
 		M{P{0x63}, K{SDLK_M},           S{SDL_SCANCODE_M}},
 		// nothing on 0x64
-		M{P{0x65}, K{SDLK_RIGHT},       S{SDL_SCANCODE_RIGHT}},
-		M{P{0x66}, K{SDLK_UP},          S{SDL_SCANCODE_UP}},
 		// nothing on 0x67
 
 		M{P{0x70}, K{SDLK_8,         SDLK_KP_8},
@@ -709,30 +561,18 @@ static constexpr auto getSegaMapping()
 		M{P{0xB0}, K{SDLK_EQUALS},      S{SDL_SCANCODE_EQUALS}}, // ^
 
 		M{P{0xC0}, K{SDLK_BACKSLASH},   S{SDL_SCANCODE_BACKSLASH}}, // cur
-		M{P{0xC3}, K{SDLK_TAB},         S{SDL_SCANCODE_TAB}},       // func
-
-		M{P{0xD0}, K{SDLK_ESCAPE,         SDLK_F8},
-		           S{SDL_SCANCODE_ESCAPE, SDL_SCANCODE_F8}},   // break
-		M{P{0xD1}, K{SDLK_LALT},        S{SDL_SCANCODE_LALT}}, // graph
-		M{P{0xD2}, K{SDLK_LCTRL},       S{SDL_SCANCODE_LCTRL}},
-		M{P{0xD3}, K{SDLK_LSHIFT,         SDLK_RSHIFT},
-		        S{SDL_SCANCODE_LSHIFT, SDL_SCANCODE_RSHIFT}},
 	};
 	return mapping;
 }
 
 static constexpr auto msxKeyCodeMapping      = extractKeyCodeMapping   ([] { return getMSXMapping(); });
 static constexpr auto msxScanCodeMapping     = extractScanCodeMapping  ([] { return getMSXMapping(); });
-static constexpr auto msxCombinedShiftFlag   = extractCombinedShiftFlag([] { return getMSXMapping(); });
 static constexpr auto sviKeyCodeMapping      = extractKeyCodeMapping   ([] { return getSVIMapping(); });
 static constexpr auto sviScanCodeMapping     = extractScanCodeMapping  ([] { return getSVIMapping(); });
-static constexpr auto sviCombinedShiftFlag   = extractCombinedShiftFlag([] { return getSVIMapping(); });
 static constexpr auto cvJoyKeyCodeMapping    = extractKeyCodeMapping   ([] { return getCvJoyMapping(); });
 static constexpr auto cvJoyScanCodeMapping   = extractScanCodeMapping  ([] { return getCvJoyMapping(); });
-static constexpr auto cvJoyCombinedShiftFlag = extractCombinedShiftFlag([] { return getCvJoyMapping(); });
 static constexpr auto segaKeyCodeMapping     = extractKeyCodeMapping   ([] { return getSegaMapping(); });
 static constexpr auto segaScanCodeMapping    = extractScanCodeMapping  ([] { return getSegaMapping(); });
-static constexpr auto segaCombinedShiftFlag  = extractCombinedShiftFlag([] { return getSegaMapping(); });
 
 static constexpr array_with_enum_index<Keyboard::Matrix, std::span<const KeyCodeMsxMapping>> defaultKeyCodeMappings = {
 	msxKeyCodeMapping,
@@ -746,37 +586,222 @@ static constexpr array_with_enum_index<Keyboard::Matrix, std::span<const ScanCod
 	cvJoyScanCodeMapping,
 	segaScanCodeMapping,
 };
-static constexpr array_with_enum_index<Keyboard::Matrix, bool> defaultCombinedShiftFlags = {
-	msxCombinedShiftFlag,
-	sviCombinedShiftFlag,
-	cvJoyCombinedShiftFlag,
-	segaCombinedShiftFlag,
+
+// The default value of the kbd_key_mapping_<family> setting: the host keys of
+// the MSX keys that have the same name on all keyboards of a computer family
+// (all keys except the character keys: letters, digits, symbols and space,
+// which are in the tables above, by matrix position). A name that the machine
+// doesn't have is ignored.
+struct DefaultKeyMapping {
+	MsxKeyName machineKeyName;
+	std::array<SDL_Keycode, 2> defaultHostKeys;
+};
+static constexpr auto msxDefaultKeyMapping = std::to_array<DefaultKeyMapping>({
+	{MsxKeyName::SHIFT,           {SDLK_LSHIFT, SDLK_RSHIFT}},
+	{MsxKeyName::CTRL,            {SDLK_LCTRL}},
+	{MsxKeyName::GRAPH,           {SDLK_LALT}},
+	{MsxKeyName::CAPSLOCK,        {SDLK_CAPSLOCK}},
+	{MsxKeyName::CODE,            {SDLK_RALT}},
+	{MsxKeyName::KANA,            {SDLK_RALT}},
+	{MsxKeyName::RUS,             {SDLK_RALT}},
+	{MsxKeyName::F1,              {SDLK_F1}},
+	{MsxKeyName::F2,              {SDLK_F2}},
+	{MsxKeyName::F3,              {SDLK_F3}},
+	{MsxKeyName::F4,              {SDLK_F4}},
+	{MsxKeyName::F5,              {SDLK_F5}},
+	{MsxKeyName::ESCAPE,          {SDLK_ESCAPE}},
+	{MsxKeyName::TAB,             {SDLK_TAB}},
+	{MsxKeyName::STOP,            {SDLK_F8}},
+	{MsxKeyName::BACKSPACE,       {SDLK_BACKSPACE}},
+	{MsxKeyName::SELECT,          {SDLK_F7}},
+	{MsxKeyName::RETURN,          {SDLK_RETURN}},
+	{MsxKeyName::ENTER,           {SDLK_RETURN}},
+	{MsxKeyName::HOME,            {SDLK_HOME}},
+	{MsxKeyName::INSERT,          {SDLK_INSERT}},
+	{MsxKeyName::DELETE_KEY,      {SDLK_DELETE}},
+	{MsxKeyName::LEFT,            {SDLK_LEFT}},
+	{MsxKeyName::UP,              {SDLK_UP}},
+	{MsxKeyName::DOWN,            {SDLK_DOWN}},
+	{MsxKeyName::RIGHT,           {SDLK_RIGHT}},
+	{MsxKeyName::NUMPAD_0,        {SDLK_KP_0}},
+	{MsxKeyName::NUMPAD_1,        {SDLK_KP_1}},
+	{MsxKeyName::NUMPAD_2,        {SDLK_KP_2}},
+	{MsxKeyName::NUMPAD_3,        {SDLK_KP_3}},
+	{MsxKeyName::NUMPAD_4,        {SDLK_KP_4}},
+	{MsxKeyName::NUMPAD_5,        {SDLK_KP_5}},
+	{MsxKeyName::NUMPAD_6,        {SDLK_KP_6}},
+	{MsxKeyName::NUMPAD_7,        {SDLK_KP_7}},
+	{MsxKeyName::NUMPAD_8,        {SDLK_KP_8}},
+	{MsxKeyName::NUMPAD_9,        {SDLK_KP_9}},
+	{MsxKeyName::NUMPAD_ASTERISK, {SDLK_KP_MULTIPLY}},
+	{MsxKeyName::NUMPAD_PLUS,     {SDLK_KP_PLUS}},
+	{MsxKeyName::NUMPAD_SLASH,    {SDLK_KP_DIVIDE}},
+	{MsxKeyName::NUMPAD_MINUS,    {SDLK_KP_MINUS}},
+	// The host keypad Enter presses the keypad comma (MSX keypads have no
+	// Enter key), or the keypad Enter of the Frael Bruc 100 (that has no
+	// keypad comma). A keyboard with both keys would get both pressed.
+	{MsxKeyName::NUMPAD_COMMA,    {SDLK_KP_COMMA, SDLK_KP_ENTER}},
+	{MsxKeyName::NUMPAD_ENTER,    {SDLK_KP_ENTER}},
+	{MsxKeyName::NUMPAD_PERIOD,   {SDLK_KP_PERIOD}},
+	{MsxKeyName::NUMPAD_EQUALS,   {SDLK_KP_EQUALS}},
+	{MsxKeyName::CANCEL,          {SDLK_LGUI}},
+	{MsxKeyName::EXECUTE,         {SDLK_RGUI}},
+	{MsxKeyName::DEADKEY1,        {SDLK_RCTRL}},
+	{MsxKeyName::DEADKEY2,        {SDLK_PAGEUP}},
+	{MsxKeyName::DEADKEY3,        {SDLK_PAGEDOWN}},
+});
+static constexpr auto sviDefaultKeyMapping = std::to_array<DefaultKeyMapping>({
+	{MsxKeyName::SHIFT,           {SDLK_LSHIFT, SDLK_RSHIFT}},
+	{MsxKeyName::CTRL,            {SDLK_LCTRL}},
+	{MsxKeyName::LGRAPH,          {SDLK_LALT}},
+	{MsxKeyName::RGRAPH,          {SDLK_RALT}},
+	{MsxKeyName::CAPSLOCK,        {SDLK_CAPSLOCK}},
+	{MsxKeyName::F1,              {SDLK_F1}},
+	{MsxKeyName::F2,              {SDLK_F2}},
+	{MsxKeyName::F3,              {SDLK_F3}},
+	{MsxKeyName::F4,              {SDLK_F4}},
+	{MsxKeyName::F5,              {SDLK_F5}},
+	{MsxKeyName::CLS,             {SDLK_F6}},
+	{MsxKeyName::ESCAPE,          {SDLK_ESCAPE}},
+	{MsxKeyName::TAB,             {SDLK_TAB}},
+	{MsxKeyName::STOP,            {SDLK_F8}},
+	{MsxKeyName::BACKSPACE,       {SDLK_BACKSPACE}},
+	{MsxKeyName::SELECT,          {SDLK_F7}},
+	{MsxKeyName::PRINT,           {SDLK_PRINTSCREEN}},
+	{MsxKeyName::ENTER,           {SDLK_RETURN}},
+	{MsxKeyName::INSERT,          {SDLK_INSERT}},
+	{MsxKeyName::DELETE_KEY,      {SDLK_DELETE}},
+	{MsxKeyName::LEFT,            {SDLK_LEFT}},
+	{MsxKeyName::UP,              {SDLK_UP}},
+	{MsxKeyName::DOWN,            {SDLK_DOWN}},
+	{MsxKeyName::RIGHT,           {SDLK_RIGHT}},
+	{MsxKeyName::NUMPAD_0,        {SDLK_KP_0}},
+	{MsxKeyName::NUMPAD_1,        {SDLK_KP_1}},
+	{MsxKeyName::NUMPAD_2,        {SDLK_KP_2}},
+	{MsxKeyName::NUMPAD_3,        {SDLK_KP_3}},
+	{MsxKeyName::NUMPAD_4,        {SDLK_KP_4}},
+	{MsxKeyName::NUMPAD_5,        {SDLK_KP_5}},
+	{MsxKeyName::NUMPAD_6,        {SDLK_KP_6}},
+	{MsxKeyName::NUMPAD_7,        {SDLK_KP_7}},
+	{MsxKeyName::NUMPAD_8,        {SDLK_KP_8}},
+	{MsxKeyName::NUMPAD_9,        {SDLK_KP_9}},
+	{MsxKeyName::NUMPAD_ASTERISK, {SDLK_KP_MULTIPLY}},
+	{MsxKeyName::NUMPAD_PLUS,     {SDLK_KP_PLUS}},
+	{MsxKeyName::NUMPAD_SLASH,    {SDLK_KP_DIVIDE}},
+	{MsxKeyName::NUMPAD_MINUS,    {SDLK_KP_MINUS}},
+	{MsxKeyName::NUMPAD_COMMA,    {SDLK_KP_COMMA}},
+	{MsxKeyName::NUMPAD_ENTER,    {SDLK_KP_ENTER}},
+	{MsxKeyName::NUMPAD_PERIOD,   {SDLK_KP_PERIOD}},
+});
+static constexpr auto segaDefaultKeyMapping = std::to_array<DefaultKeyMapping>({
+	{MsxKeyName::SHIFT,           {SDLK_LSHIFT, SDLK_RSHIFT}},
+	{MsxKeyName::CTRL,            {SDLK_LCTRL}},
+	{MsxKeyName::GRAPH,           {SDLK_LALT}},
+	{MsxKeyName::ENG_DIER_S,      {SDLK_RALT}},
+	{MsxKeyName::KANA,            {SDLK_RALT}},
+	{MsxKeyName::FUNC,            {SDLK_TAB}},
+	{MsxKeyName::BREAK,           {SDLK_ESCAPE, SDLK_F8}},
+	{MsxKeyName::PI,              {SDLK_F7}},
+	{MsxKeyName::ENTER_CR,        {SDLK_RETURN, SDLK_KP_ENTER}},
+	{MsxKeyName::HOME,            {SDLK_HOME}},
+	{MsxKeyName::INS,             {SDLK_INSERT}},
+	{MsxKeyName::LEFT,            {SDLK_LEFT}},
+	{MsxKeyName::UP,              {SDLK_UP}},
+	{MsxKeyName::DOWN,            {SDLK_DOWN}},
+	{MsxKeyName::RIGHT,           {SDLK_RIGHT}},
+});
+static constexpr array_with_enum_index<Keyboard::Matrix, std::span<const DefaultKeyMapping>> defaultKeyMappings = {
+	msxDefaultKeyMapping,
+	sviDefaultKeyMapping,
+	std::span<const DefaultKeyMapping>{}, // the ColecoVision has no keyboard
+	segaDefaultKeyMapping,
+};
+static constexpr array_with_enum_index<Keyboard::Matrix, std::string_view> keyMappingSettingNames = {
+	"kbd_key_mapping_msx",
+	"kbd_key_mapping_svi",
+	"",
+	"kbd_key_mapping_sega",
+};
+static constexpr array_with_enum_index<Keyboard::Matrix, std::string_view> keyMappingSetSettingNames = {
+	"kbd_key_mapping_set_msx",
+	"kbd_key_mapping_set_svi",
+	"",
+	"kbd_key_mapping_set_sega",
 };
 
+[[nodiscard]] static TclObject getDefaultKeyMapping(Keyboard::Matrix matrix)
+{
+	TclObject result(TclObject::MakeDictTag{});
+	for (const auto& [name, defaultHostKeys] : defaultKeyMappings[matrix]) {
+		TclObject inputs;
+		for (auto keyCode : defaultHostKeys) {
+			if (keyCode != SDLK_UNKNOWN) {
+				inputs.addListElement(toString(BooleanKeyboard(keyCode)));
+			}
+		}
+		result.addDictKeyValue(toString(name), inputs);
+	}
+	return result;
+}
+
+// The key of this MSX with the character of a host key (its keycode is that
+// character) on its keycap: the key that types it without modifiers, according
+// to its unicode keymap. Letters and digits may need SHIFT, they are still on
+// the keycap: on Sega keyboards lower case letters need SHIFT, and on French
+// and Russian keyboards the digits. Or an invalid position: then the key would
+// produce a different character (e.g. '=' needs SHIFT on a Japanese MSX), or
+// none.
+static KeyMatrixPosition getKeyForCharacter(SDL_Keycode keyCode, const UnicodeKeymap& keymap)
+{
+	bool isCharacter = (' ' < keyCode) && (keyCode != 0x7F) && !(keyCode & SDLK_SCANCODE_MASK);
+	if (!isCharacter) return {};
+	auto keyInfo = keymap.get(keyCode);
+	if (!keyInfo.isValid()) return {};
+	bool isLetterOrDigit = (('a' <= keyCode) && (keyCode <= 'z')) || (('0' <= keyCode) && (keyCode <= '9'));
+	uint8_t allowedMods = isLetterOrDigit ? KeyInfo::SHIFT_MASK : 0;
+	return ((keyInfo.modMask & ~allowedMods) == 0) ? keyInfo.pos : KeyMatrixPosition{};
+}
+
 // The character keys (letters, digits, symbols) in the keycode tables are at
-// their position on an international MSX keyboard. Move them to their position
-// on the keyboard of this MSX, according to its unicode keymap. Only when that
-// key produces the character without modifiers (for letters SHIFT is fine as
-// well, e.g. on Sega keyboards lower case letters need SHIFT), otherwise the
-// key would produce a different character (e.g. '=' needs SHIFT on a Japanese
-// MSX) and the fixed position is as good a guess as any.
+// their position on an international MSX keyboard. Move them to the key of
+// this MSX that types the same character (see getKeyForCharacter()); for the
+// others the fixed position is as good a guess as any.
 static std::vector<KeyCodeMsxMapping> adaptToKeymap(
 	std::span<const KeyCodeMsxMapping> tab, const UnicodeKeymap& keymap)
 {
 	std::vector<KeyCodeMsxMapping> result(tab.begin(), tab.end());
 	for (auto& [keyCode, pos] : result) {
-		bool isPrintableAscii = (' ' < keyCode) && (keyCode < 0x7F);
-		if (!isPrintableAscii) continue;
-		auto keyInfo = keymap.get(keyCode);
-		if (!keyInfo.isValid()) continue;
-		bool isLetter = ('a' <= keyCode) && (keyCode <= 'z');
-		uint8_t allowedMods = isLetter ? KeyInfo::SHIFT_MASK : 0;
-		if ((keyInfo.modMask & ~allowedMods) == 0) {
-			pos = keyInfo.pos;
+		if (auto key = getKeyForCharacter(keyCode, keymap); key.isValid()) {
+			pos = key;
 		}
 	}
 	// the keycodes didn't change, so the result is still sorted
 	return result;
+}
+
+static std::string getKeyboardType(const DeviceConfig& config, Keyboard::Matrix matrix)
+{
+	// Machine configs without a <keyboard_type> tag (the ColecoVision, and
+	// the configs in old savestates) use the default of their key matrix.
+	std::string keyboardType(
+		config.getChildData("keyboard_type", defaultKeymapForMatrix[matrix]));
+
+	// Old savestates (and machine configs of users) can have <has_keypad>
+	// and <has_yesno_keys> tags instead of the _numpad and _yesno suffixes
+	// in the <keyboard_type> (e.g. 'jp_jis_numpad_yesno'): add the
+	// suffixes for them. A missing <has_keypad> tag counts as 'false',
+	// although for configs of old openMSX versions it means 'true' (only a
+	// few of those configs lack the tag).
+	if (config.getChildDataAsBool("has_keypad", false) &&
+	    !keyboardType.contains("_numpad")) {
+		keyboardType += "_numpad";
+	}
+	if (config.getChildDataAsBool("has_yesno_keys", false) &&
+	    !keyboardType.contains("_yesno")) {
+		keyboardType += "_yesno";
+	}
+
+	return keyboardType;
 }
 
 Keyboard::Keyboard(MSXMotherBoard& motherBoard,
@@ -792,10 +817,8 @@ Keyboard::Keyboard(MSXMotherBoard& motherBoard,
 	, msxEventDistributor(msxEventDistributor_)
 	, stateChangeDistributor(stateChangeDistributor_)
 	, eventDistributor(eventDistributor_)
-	, keyCodeTab (defaultKeyCodeMappings [matrix_])
+	, joystickManager(motherBoard.getReactor().getInputEventGenerator().getJoystickManager())
 	, scanCodeTab(defaultScanCodeMappings[matrix_])
-	, combinedShiftFlag(defaultCombinedShiftFlags[matrix_])
-	, modifierPos(modifierPosForMatrix[matrix_])
 	, keyMatrixUpCmd  (commandController, stateChangeDistributor, scheduler_)
 	, keyMatrixDownCmd(commandController, stateChangeDistributor, scheduler_)
 	, keyPositionCmd(commandController)
@@ -815,13 +838,8 @@ Keyboard::Keyboard(MSXMotherBoard& motherBoard,
 		{scheduler_, *this, matrix_, KeyInfo::Modifier::CAPS, "CAPS", true},
 	}}
 	, keybDebuggable(motherBoard)
-	, unicodeKeymap(config.getChildData(
-		"keyboard_type", defaultKeymapForMatrix[matrix_]))
-	, keyboardInfo(unicodeKeymap, modifierPos)
+	, keyboardInfo(getKeyboardType(config, matrix_))
 	, matrixType(matrix_)
-	, hasKeypad(config.getChildDataAsBool("has_keypad", true))
-	, blockRow11(matrix_ == Matrix::MSX
-		&& !config.getChildDataAsBool("has_yesno_keys", false))
 	, keyGhosting(config.getChildDataAsBool("key_ghosting", true))
 	, keyGhostingSGCprotected(config.getChildDataAsBool(
 		"key_ghosting_sgc_protected", true))
@@ -829,7 +847,16 @@ Keyboard::Keyboard(MSXMotherBoard& motherBoard,
 		| (config.getChildDataAsBool("code_kana_locks", false) ? KeyInfo::CODE_MASK : 0)
 		| (config.getChildDataAsBool("graph_locks", false) ? KeyInfo::GRAPH_MASK : 0))
 {
-	characterKeyCodeTab = adaptToKeymap(keyCodeTab, unicodeKeymap);
+	for (auto [mod, keyNames] : enumerate(modifierNamesForMatrix[matrix_])) {
+		for (auto keyName : keyNames) {
+			if (auto pos = keyboardInfo.getMsxKeyPosition(keyName); pos.isValid()) {
+				modifierPos[KeyInfo::Modifier(mod)] = pos;
+				break;
+			}
+		}
+	}
+
+	keyCodeTab = adaptToKeymap(defaultKeyCodeMappings[matrix_], keyboardInfo.getUnicodeKeymap());
 
 	std::ranges::fill(keyMatrix,     255);
 	std::ranges::fill(cmdKeyMatrix,  255);
@@ -843,6 +870,38 @@ Keyboard::Keyboard(MSXMotherBoard& motherBoard,
 	// keyboard can have unwanted side effects
 
 	eventDistributor.registerEventListener(EventType::KEYMAP_CHANGED, *this);
+
+	if (auto settingName = keyMappingSettingNames[matrix_]; !settingName.empty()) {
+		auto& setting = keyMappingSetting.emplace(commandController, settingName,
+			"Host inputs that press MSX keys: a dict of MSX key names (or MATRIX_<row>_<bit> "
+			"for a matrix position) with a list of host inputs (the syntax of the "
+			"msxjoystick<n>_config settings) for each. For the keys that have the same name on "
+			"all keyboards of this computer family; the letters, digits, symbols and space have built-in "
+			"host keys as well. A host input in this dict only presses the MSX keys of this "
+			"dict. In CHARACTER mode, host keys that type a character keep typing it.",
+			getDefaultKeyMapping(matrix_).getString());
+		auto& setSetting = keyMappingSetSetting.emplace(commandController,
+			keyMappingSetSettingNames[matrix_],
+			"The loaded keyboard mapping set (see the keyboard_mapping command): a dict like "
+			"kbd_key_mapping_<family>, of which the entries replace the ones for the same "
+			"keys in there.",
+			"", Setting::Save::NO);
+		// Each setting checks its own value, and the mapping is made of both.
+		setting.setChecker([this](TclObject& newValue) {
+			checkKeyMapping(newValue);
+			parseKeyMapping(newValue, keyMappingSetSetting->getValue());
+		});
+		setSetting.setChecker([this](TclObject& newValue) {
+			checkKeyMapping(newValue);
+			parseKeyMapping(keyMappingSetting->getValue(), newValue);
+		});
+		try {
+			// (set it again: the checker checks and parses it, see above)
+			setting.setValue(setting.getValue());
+		} catch (MSXException&) {
+			setting.setValue(setting.getDefaultValue());
+		}
+	}
 
 	motherBoard.registerKeyboard(*this);
 }
@@ -860,7 +919,7 @@ Keyboard::~Keyboard()
 
 const MsxChar2Unicode& Keyboard::getMsxChar2Unicode() const
 {
-	return unicodeKeymap.getMsxChars();
+	return keyboardInfo.getMsxChars();
 }
 
 static constexpr void doKeyGhosting(std::span<uint8_t, KeyMatrixPosition::NUM_ROWS> matrix,
@@ -992,14 +1051,244 @@ void Keyboard::setFocus(bool newFocus, EmuTime time)
 void Keyboard::signalMSXEvent(const Event& event,
                               EmuTime time) noexcept
 {
-	if (getType(event) == one_of(EventType::KEY_DOWN, EventType::KEY_UP)) {
-		const auto& keyEvent = get_event<KeyEvent>(event);
-		if (keyEvent.getRepeat()) return;
+	bool isKeyEvent = getType(event) == one_of(EventType::KEY_DOWN, EventType::KEY_UP);
+	if (isKeyEvent && get_event<KeyEvent>(event).getRepeat()) return;
+
+	if (isKeyEvent) {
 		// Ignore possible console on/off events:
 		// we do not re-scan the keyboard since this may lead to
 		// an unwanted pressing of <return> in MSX after typing
 		// "set console off" in the console.
 		msxKeyEventQueue.process_asap(time, event);
+	} else {
+		// joystick and mouse buttons in the key mapping
+		processKeyMapping(event, time);
+	}
+}
+
+std::optional<TclObject> Keyboard::getMappingSetEntry(std::string_view name) const
+{
+	// (by name, like in parseKeyMapping())
+	if (!keyMappingSetSetting) return {};
+	return keyMappingSetSetting->getValue().getOptionalDictValue(TclObject(name));
+}
+
+// Check the value of a key mapping setting (kbd_key_mapping_<family> or a
+// mapping set): a dict with as keys an MSX key name or MATRIX_<row>_<bit>, and
+// as values a list of host inputs (BooleanInput). An unknown name is an error; a
+// name that this MSX doesn't have makes the entry ignored (the setting is for all
+// machines of the family). The names in 'value' are written in their canonical
+// spelling (see toString(MsxKeyName)).
+void Keyboard::checkKeyMapping(TclObject& value) const
+{
+	TclObject canonicalValue;
+	auto& interp = commandController.getInterpreter();
+	auto n = value.getListLength(interp);
+	if (n & 1) {
+		throw CommandException("Need an even number of elements");
+	}
+	for (decltype(n) i = 0; i < n; i += 2) {
+		std::string_view name = value.getListIndex(interp, i + 0).getString();
+		std::string canonicalName;
+		if (auto pos = parseMatrixKeyName(name)) {
+			canonicalName = matrixKeyName(*pos);
+		} else if (auto keyName = parseMsxKeyName(name)) {
+			canonicalName = toString(*keyName);
+		} else {
+			throw CommandException("Unknown MSX key name: \"", name, '"');
+		}
+		auto inputs = value.getListIndex(interp, i + 1);
+		(void)parseBooleanInputList(interp, inputs); // (only check them)
+		canonicalValue.addListElement(canonicalName, inputs);
+	}
+	value = std::move(canonicalValue);
+}
+
+// The active key mapping: the family mapping (kbd_key_mapping_<family>) and the
+// loaded mapping set (kbd_key_mapping_set_<family>), of which the entries
+// replace the ones for the same keys. Both are already checked by
+// checkKeyMapping().
+void Keyboard::parseKeyMapping(const TclObject& familyMapping, const TclObject& set)
+{
+	std::vector<KeyMapping> newMappings;
+
+	auto& interp = commandController.getInterpreter();
+	for (const auto* value : {&familyMapping, &set}) {
+		auto n = value->getListLength(interp);
+		for (decltype(n) i = 0; i < n; i += 2) {
+			std::string_view name = value->getListIndex(interp, i + 0).getString();
+			KeyMapping mapping;
+			mapping.machineKeyName = name;
+			for (const auto& input : parseBooleanInputList(interp, value->getListIndex(interp, i + 1))) {
+				mapping.inputs.push_back({input});
+			}
+			mapping.key = getMappedKeyPosition(name);
+			newMappings.push_back(std::move(mapping));
+		}
+	}
+	// Like in a Tcl dict, a later entry for a key replaces an earlier one:
+	// keep the last entry of each name.
+	std::ranges::reverse(newMappings);
+	std::ranges::stable_sort(newMappings, {}, &KeyMapping::machineKeyName);
+	auto duplicates = std::ranges::unique(newMappings, {}, &KeyMapping::machineKeyName);
+	newMappings.erase(duplicates.begin(), duplicates.end());
+	// Leave out the keys that this MSX doesn't have.
+	std::erase_if(newMappings, [](const KeyMapping& m) { return !m.key.isValid(); });
+
+	// only change the mapping when parsing was fully successful
+	releaseMappedKeys(getCurrentTime());
+	keyMappings = std::move(newMappings);
+}
+
+std::string Keyboard::matrixKeyName(KeyMatrixPosition pos)
+{
+	return strCat("MATRIX_", pos.getRow(), '_', pos.getColumn());
+}
+
+// The position of MATRIX_<row>_<bit> (case-insensitive, like the key names), or
+// nothing if 'name' isn't that.
+std::optional<KeyMatrixPosition> Keyboard::parseMatrixKeyName(std::string_view name)
+{
+	static constexpr std::string_view prefix = "MATRIX_";
+	if (name.size() < prefix.size() ||
+	    !StringOp::casecmp{}(name.substr(0, prefix.size()), prefix)) {
+		return {};
+	}
+	auto rowBit = name.substr(prefix.size());
+	auto sep = rowBit.find('_');
+	if (sep == std::string_view::npos) return {};
+	auto row = StringOp::stringToBase<10, unsigned>(rowBit.substr(0, sep));
+	auto bit = StringOp::stringToBase<10, unsigned>(rowBit.substr(sep + 1));
+	if (!row || !bit ||
+	    (*row >= KeyMatrixPosition::NUM_ROWS) ||
+	    (*bit >= KeyMatrixPosition::NUM_COLS)) {
+		return {};
+	}
+	return KeyMatrixPosition(*row, *bit);
+}
+
+KeyMatrixPosition Keyboard::getMappedKeyPosition(std::string_view name) const
+{
+	if (auto pos = parseMatrixKeyName(name)) return *pos;
+	auto keyName = parseMsxKeyName(name);
+	return keyName ? keyboardInfo.getMsxKeyPosition(*keyName) : KeyMatrixPosition{};
+}
+
+Keyboard::AutomaticInput Keyboard::getAutomaticInput(KeyMatrixPosition pos) const
+{
+	AutomaticInput result;
+	if (!pos.isValid()) return result;
+	auto inMapping = [&](SDL_Keycode keyCode) {
+		return std::ranges::any_of(keyMappings, [&](const KeyMapping& mapping) {
+			return std::ranges::any_of(mapping.inputs, [&](const KeyMapping::Input& in) {
+				const auto* k = std::get_if<BooleanKeyboard>(&in.input);
+				return k && (k->getKeyCode() == keyCode);
+			});
+		});
+	};
+	auto keyName = [](SDL_Keycode keyCode) {
+		return toString(BooleanKeyboard(keyCode));
+	};
+	switch (keyboardSettings.getMappingMode()) {
+	case KeyboardSettings::MappingMode::CHARACTER: {
+		// (like in getCharacter(): control characters, e.g. of the DELETE
+		// key, don't count)
+		auto printable = [&](uint8_t modMask) {
+			auto u = keyboardInfo.getUnicode(pos, modMask);
+			return u && (*u >= 0x20) && !((0x7F <= *u) && (*u < 0xA0));
+		};
+		result.viaTyping = printable(0) || printable(KeyInfo::SHIFT_MASK);
+		break;
+	}
+	case KeyboardSettings::MappingMode::KEY:
+		for (const auto& m : keyCodeTab) {
+			if ((m.msx == pos) && !inMapping(m.hostKeyCode)) {
+				result.hostKeys.push_back(keyName(m.hostKeyCode));
+			}
+		}
+		break;
+	case KeyboardSettings::MappingMode::POSITIONAL:
+		for (const auto& m : scanCodeTab) {
+			// (the key mapping matches host keys by keycode)
+			auto keyCode = SDL_GetKeyFromScancode(m.hostScanCode, SDL_KMOD_NONE, false);
+			// (no keycode: the host keyboard layout has no key with this
+			// scancode, e.g. the Japanese keys on a US layout)
+			if ((keyCode == SDLK_UNKNOWN) || (getPositionalKey(keyCode, m.hostScanCode) != pos)) continue;
+			if (!inMapping(keyCode)) {
+				result.hostKeys.push_back(keyName(keyCode));
+			}
+		}
+		break;
+	}
+	return result;
+}
+
+/*
+ * Process a host input for the key mapping.
+ * @return True iff the event is used by the key mapping (then it must not be
+ *         processed further).
+ */
+bool Keyboard::processKeyMapping(const Event& event, EmuTime time)
+{
+	if (keyMappings.empty()) return false;
+
+	// In CHARACTER mode a host key that types a character keeps typing it.
+	bool ignorePress = (getType(event) == EventType::KEY_DOWN) &&
+	                   (getCharacter(get_event<KeyEvent>(event)).first != 0);
+
+	auto getJoyDeadThreshold = [&](JoystickId joyId) {
+		return joystickManager.getJoyDeadThreshold(joyId);
+	};
+	bool used = false;
+	for (auto& mapping : keyMappings) {
+		for (auto& in : mapping.inputs) {
+			auto onOff = match(in.input, event, getJoyDeadThreshold);
+			if (!onOff) continue;
+			if (*onOff) {
+				if (ignorePress) continue;
+			} else {
+				// (a release is only used after a press that was)
+				if (!in.active) continue;
+			}
+			used = true;
+			if (in.active == *onOff) continue; // (e.g. a joystick axis that moves further)
+			in.active = *onOff;
+			setMappedInput(time, mapping.key, *onOff);
+		}
+	}
+	return used;
+}
+
+// An input of the key mapping for the MSX key at 'pos' becomes active or
+// inactive: the key is pressed while any of its inputs is active.
+void Keyboard::setMappedInput(EmuTime time, KeyMatrixPosition pos, bool active)
+{
+	auto& count = mappedInputCount[pos.getRow()][pos.getColumn()];
+	if (active ? (count++ == 0) : (--count == 0)) {
+		pressMappedKey(time, pos, active);
+	}
+}
+
+void Keyboard::pressMappedKey(EmuTime time, KeyMatrixPosition pos, bool down)
+{
+	// The CAPS lock is counted in locksOn (also used when the BIOS doesn't
+	// keep it, see BiosLockCheck), like with the host Caps Lock key.
+	if (down && (pos == modifierPos[KeyInfo::Modifier::CAPS])) {
+		locksOn ^= KeyInfo::CAPS_MASK;
+	}
+	updateKeyMatrix(time, down, pos);
+}
+
+// Release the MSX keys pressed via the key mapping, and forget which of its
+// inputs are active (when the mapping changes, or on focus loss).
+void Keyboard::releaseMappedKeys(EmuTime time)
+{
+	for (auto& mapping : keyMappings) {
+		for (auto& in : mapping.inputs) {
+			if (!in.active) continue;
+			in.active = false;
+			setMappedInput(time, mapping.key, false);
+		}
 	}
 }
 
@@ -1032,11 +1321,11 @@ void Keyboard::stopReplay(EmuTime time) noexcept
 void Keyboard::syncHostKeyMatrix(EmuTime time)
 {
 	if (!focus) {
-		// On focus loss, all keys are released in the matrix. Clear host-side Shift
-		// tracking to match this state and prevent subsequent events from being dropped.
+		// On focus loss, all keys are released in the matrix. Also forget
+		// the host inputs of the key mapping that are held, to match this
+		// state and prevent subsequent events from being dropped.
 		// Only clear when !focus so that stopReplay() can preserve held keys.
-		leftShiftPressed = false;
-		rightShiftPressed = false;
+		releaseMappedKeys(time);
 	}
 	for (auto [row, hkm] : enumerate(hostKeyMatrix)) {
 		changeKeyMatrixEvent(time, uint8_t(row), hkm);
@@ -1096,6 +1385,7 @@ uint8_t Keyboard::getBiosLockMask() const
 
 uint8_t Keyboard::needsLockToggle(const UnicodeKeymap::KeyInfo& keyInfo) const
 {
+	const auto& unicodeKeymap = keyboardInfo.getUnicodeKeymap();
 	return getLockMods()
 	     & (getLocksOn() ^ keyInfo.modMask)
 	     & unicodeKeymap.getRelevantMods(keyInfo);
@@ -1245,6 +1535,28 @@ static bool isTextWithoutKey(const KeyEvent& keyEvent)
 }
 
 /*
+ * Is this the release of the CODE/KANA key that MsxKeyEventQueue::processFront()
+ * puts in the queue after a character was typed with CODE/KANA? That event has
+ * the keycode of the right ALT key and no scancode; real host key events always
+ * have a scancode.
+ */
+static bool isCodeKanaRelease(bool down, const KeyEvent& keyEvent)
+{
+	if (down || !isTextWithoutKey(keyEvent)) return false;
+	if (keyEvent.getKeyCode() == SDLK_RALT) return true;
+
+	// BACKWARDS COMPATIBILITY: in savestates and replays made with the former
+	// kbd_code_kana_host_key setting, this event has the keycode of the host
+	// key in that setting instead: one of the keys below (all the values it
+	// allowed). New savestates and replays always have the right ALT key
+	// here, so this can be removed when those old ones no longer matter.
+	return keyEvent.getKeyCode() == one_of(
+		SDLK_APPLICATION, SDLK_RCTRL, SDLK_HENKAN, SDLK_MUHENKAN,
+		SDLK_RSHIFT, SDLK_RGUI, SDLK_LGUI, SDLK_HELP, SDLK_UNDO,
+		SDLK_END, SDLK_PAGEUP, SDLK_PAGEDOWN);
+}
+
+/*
  * @return True iff a release event for the CODE/KANA key must be scheduled.
  */
 bool Keyboard::processQueuedEvent(const Event& event, EmuTime time)
@@ -1303,87 +1615,62 @@ bool Keyboard::processQueuedEvent(const Event& event, EmuTime time)
 		      key.toString().c_str());
 	}
 
-	// Process dead keys.
-	if (mode == KeyboardSettings::MappingMode::CHARACTER) {
-		for (auto n : xrange(3)) {
-			if (key.keycode == keyboardSettings.getDeadKeyHostKey(n)) {
-				UnicodeKeymap::KeyInfo deadKey = unicodeKeymap.getDeadKey(n);
-				if (deadKey.isValid()) {
-					updateKeyMatrix(time, down, deadKey.pos);
-					return false;
-				}
-			}
+	if ((keyEvent.getScanCode() == SDL_SCANCODE_GRAVE) && (hostKeyMap == HostKeyMap::JP)) {
+		// To work around a Japanese keyboard Kanji mode bug. (Multi-character
+		// input makes a keydown event without keyrelease message.)
+		return false;
+	}
+
+	if (isCodeKanaRelease(down, keyEvent)) {
+		updateKeyMatrix(time, false, modifierPos[KeyInfo::Modifier::CODE]);
+		return false;
+	}
+
+#ifdef __APPLE__
+	if ((key.mod & SDL_KMOD_GUI) &&
+	    (((mode == KeyboardSettings::MappingMode::POSITIONAL) && (key.scancode == SDL_SCANCODE_I)) ||
+	     ((mode != KeyboardSettings::MappingMode::POSITIONAL) && (key.keycode == SDLK_I)))) {
+		// Apple keyboards don't have an Insert key, use Cmd+I as an alternative.
+		processKeyMapping(down ? Event(KeyDownEvent::create(SDLK_INSERT))
+		                       : Event(KeyUpEvent::create(SDLK_INSERT)), time);
+		return false;
+	}
+#endif
+
+	if constexpr (!SANE_CAPSLOCK_BEHAVIOR) {
+		if (key.keycode == SDLK_CAPSLOCK) {
+			// Every CAPS lock event is a key press (see
+			// SANE_CAPSLOCK_BEHAVIOR): press it now, and release it
+			// a bit later (see executeUntil()).
+			processKeyMapping(KeyDownEvent::create(SDLK_CAPSLOCK), time);
+			setSyncPoint(time + EmuDuration::hz(10)); // 0.1s (in MSX time)
+			return false;
 		}
 	}
 
-	if (key.keycode == SDLK_CAPSLOCK) {
-		processCapslockEvent(time, down);
-		return false;
-	} else if (key.keycode == keyboardSettings.getCodeKanaHostKey()) {
-		updateKeyMatrix(time, down, modifierPos[KeyInfo::Modifier::CODE]);
-		return false;
-	} else if (key.keycode == SDLK_LALT) {
-		updateKeyMatrix(time, down, modifierPos[KeyInfo::Modifier::GRAPH]);
-		return false;
-	// KEYPAD_RETURN and KEYPAD_COMMA exist at the same physical position on the host side.
-	} else if ((key.keycode == SDLK_KP_ENTER) || (key.keycode == SDLK_KP_COMMA)) {
-		processKeypadEnterKey(time, down);
-		return false;
-	} else if (combinedShiftFlag && ((key.keycode == SDLK_LSHIFT) || (key.keycode == SDLK_RSHIFT))) {
-		if (key.keycode == SDLK_LSHIFT) leftShiftPressed= down;
-		if (key.keycode == SDLK_RSHIFT) rightShiftPressed = down;
-		if (down && (leftShiftPressed!= rightShiftPressed)) {
-			processSdlKey(time, SDLKey::create(SDLK_LSHIFT,SDL_SCANCODE_LSHIFT, down, key.mod));
-		} else if (!down && !leftShiftPressed && !rightShiftPressed) {
-			processSdlKey(time, SDLKey::create(SDLK_LSHIFT,SDL_SCANCODE_LSHIFT, down, key.mod));
-		}
-		return false;
-	} else {
-		if (isTextWithoutKey(keyEvent) &&
-		    (mode != KeyboardSettings::MappingMode::CHARACTER)) {
-			// Text without a key (see isTextWithoutKey()) is only used
-			// in CHARACTER mode.
-			return false;
-		}
-		if ((keyEvent.getScanCode() == SDL_SCANCODE_GRAVE) && (hostKeyMap == HostKeyMap::JP)) {
-			// To work around a Japanese keyboard Kanji mode bug. (Multi-character
-			// input makes a keydown event without keyrelease message.)
-			return false;
-		}
-		return processKeyEvent(time, down, keyEvent);
-	}
-}
-
-/*
- * Process a change (up or down event) of the CAPSLOCK key
- * It presses or releases the key in the MSX keyboard matrix
- * and changes the capslock state in case of a press
- */
-void Keyboard::processCapslockEvent(EmuTime time, bool down)
-{
-	if (SANE_CAPSLOCK_BEHAVIOR) {
-		debug("Changing CAPS lock state according to SDL request\n");
-		if (down) {
-			locksOn ^= KeyInfo::CAPS_MASK;
-		} else {
+	if (processKeyMapping(event, time)) {
+		if (!down && (key.keycode == SDLK_CAPSLOCK)) {
 			// When the key was held long enough, the BIOS repeated it
 			// and toggled its lock several times: align it with the
 			// host again once the BIOS has handled the release.
 			capsLockAligner.alignAt(time + CHECK_DELAY);
 		}
-		updateKeyMatrix(time, down, modifierPos[KeyInfo::Modifier::CAPS]);
-	} else {
-		debug("Pressing CAPS lock and scheduling a release\n");
-		locksOn ^= KeyInfo::CAPS_MASK;
-		updateKeyMatrix(time, true, modifierPos[KeyInfo::Modifier::CAPS]);
-		setSyncPoint(time + EmuDuration::hz(10)); // 0.1s (in MSX time)
+		return false;
 	}
+
+	if (isTextWithoutKey(keyEvent) &&
+	    (mode != KeyboardSettings::MappingMode::CHARACTER)) {
+		// Text without a key (see isTextWithoutKey()) is only used
+		// in CHARACTER mode.
+		return false;
+	}
+	return processKeyEvent(time, down, keyEvent);
 }
 
 void Keyboard::executeUntil(EmuTime time)
 {
-	debug("Releasing CAPS lock\n");
-	updateKeyMatrix(time, false, modifierPos[KeyInfo::Modifier::CAPS]);
+	// (only used without SANE_CAPSLOCK_BEHAVIOR, see processQueuedEvent())
+	processKeyMapping(KeyUpEvent::create(SDLK_CAPSLOCK), time);
 }
 
 bool Keyboard::signalEvent(const Event& event)
@@ -1395,52 +1682,40 @@ bool Keyboard::signalEvent(const Event& event)
 	return false;
 }
 
-void Keyboard::processKeypadEnterKey(EmuTime time, bool down)
+KeyMatrixPosition Keyboard::getPositionalKey(SDL_Keycode keyCode, SDL_Scancode scanCode) const
 {
-	if (!hasKeypad && !keyboardSettings.getAlwaysEnableKeypad()) {
-		// User entered on host keypad but this MSX model does not have one
-		// Ignore the keypress/release
-		return;
+	if ((keyCode == SDLK_RIGHTBRACKET) && (scanCode == SDL_SCANCODE_BACKSLASH)) {
+		// host: Japanese keyboard "]" -> position as -> US keyboard "GRAVE"
+		scanCode = SDL_SCANCODE_GRAVE;
 	}
-	processSdlKey(time,
-		keyboardSettings.getKpEnterMode() == KeyboardSettings::KpEnterMode::MSX_KP_COMMA ?
-		SDLKey::create(SDLK_KP_COMMA, SDL_SCANCODE_KP_COMMA, down) :
-		SDLKey::create(SDLK_KP_ENTER, SDL_SCANCODE_KP_ENTER, down));
+	const auto* mapping = binary_find(scanCodeTab, scanCode, {}, &ScanCodeMsxMapping::hostScanCode);
+	return mapping ? mapping->msx : KeyMatrixPosition{};
 }
 
 /*
- * Process an SDL key press/release event. It concerns a
- * special key (e.g. SHIFT, UP, DOWN, F1, F2, ...) that can not
- * be unambiguously derived from a unicode character;
- *  Map the SDL key to an equivalent MSX key press/release event
+ * Process an SDL key press/release event of a host key that is not in the key
+ * mapping and that isn't processed as a unicode character (e.g. in KEY mode,
+ * or CTRL+character): map it by the built-in tables of the character keys.
  */
 void Keyboard::processSdlKey(EmuTime time, SDLKey key)
 {
 	auto process = [&](KeyMatrixPosition pos) {
 		assert(pos.isValid());
-		if (pos.getRow() == 11 && blockRow11) {
-			// do not process row 11 if we have no Yes/No keys
-			return;
-		}
 		updateKeyMatrix(time, key.down, pos);
 	};
 
-	if (keyboardSettings.getMappingMode() == KeyboardSettings::MappingMode::POSITIONAL) {
-		if ((key.keycode == SDLK_RIGHTBRACKET) && (key.scancode == SDL_SCANCODE_BACKSLASH))
-		{
-			// host: Japanese keyboard "]" -> position as -> US keyboard "GRAVE"
-			if (const auto* mapping = binary_find(scanCodeTab, SDL_SCANCODE_GRAVE, {}, &ScanCodeMsxMapping::hostScanCode)) {
-				process(mapping->msx);
-			}
-		} else if (const auto* mapping = binary_find(scanCodeTab, key.scancode, {}, &ScanCodeMsxMapping::hostScanCode)) {
-			process(mapping->msx);
+	bool positional = keyboardSettings.getMappingMode() == KeyboardSettings::MappingMode::POSITIONAL;
+	if (positional) {
+		if (auto pos = getPositionalKey(key.keycode, key.scancode); pos.isValid()) {
+			process(pos);
 		}
 	} else {
-		auto tab = (keyboardSettings.getMappingMode() == KeyboardSettings::MappingMode::CHARACTER)
-		         ? std::span<const KeyCodeMsxMapping>(characterKeyCodeTab)
-		         : keyCodeTab;
-		if (const auto* mapping = binary_find(tab, key.keycode, {}, &KeyCodeMsxMapping::hostKeyCode)) {
+		if (const auto* mapping = binary_find(keyCodeTab, key.keycode, {}, &KeyCodeMsxMapping::hostKeyCode)) {
 			process(mapping->msx);
+		} else if (auto pos = getKeyForCharacter(key.keycode, keyboardInfo.getUnicodeKeymap()); pos.isValid()) {
+			// a host key that isn't in the table (e.g. 'é' on a French
+			// host keyboard): the key of this MSX with that character
+			process(pos);
 		}
 	}
 }
@@ -1486,74 +1761,11 @@ void Keyboard::updateKeyMatrix(EmuTime time, bool down, KeyMatrixPosition pos)
  */
 bool Keyboard::processKeyEvent(EmuTime time, bool down, const KeyEvent& keyEvent)
 {
-	auto mode = keyboardSettings.getMappingMode();
-
-	auto keyCode = keyEvent.getKeyCode();
 	auto scanCode = keyEvent.getScanCode();
 	auto key = keyEvent.getKey();
 
-	bool isOnKeypad =
-		(SDLK_KP_1 <= keyCode && keyCode <= SDLK_KP_0) || // note order is 1-9,0
-		(keyCode == one_of(SDLK_KP_PERIOD, SDLK_KP_DIVIDE, SDLK_KP_MULTIPLY,
-		                   SDLK_KP_MINUS,  SDLK_KP_PLUS));
-
-	if (isOnKeypad && !hasKeypad &&
-	    !keyboardSettings.getAlwaysEnableKeypad()) {
-		// User entered on host keypad but this MSX model does not have one
-		// Ignore the keypress/release
-		return false;
-	}
-#ifdef __APPLE__
-	bool positional = mode == KeyboardSettings::MappingMode::POSITIONAL;
-	if ((key.mod & SDL_KMOD_GUI) &&
-	    (( positional && (keyEvent.getScanCode() == SDL_SCANCODE_I)) ||
-	     (!positional && (keyCode == SDLK_I)))) {
-		// Apple keyboards don't have an Insert key, use Cmd+I as an alternative.
-		keyCode = SDLK_INSERT;
-		key.keycode = SDLK_INSERT;
-		key.scancode = SDL_SCANCODE_INSERT;
-		key.mod &= ~SDL_KMOD_GUI;
-	}
-#endif
-
 	if (down) {
-		UnicodeKeymap::KeyInfo keyInfo;
-		unsigned unicode;
-		if (isOnKeypad ||
-		    mode == one_of(KeyboardSettings::MappingMode::KEY,
-		                   KeyboardSettings::MappingMode::POSITIONAL)) {
-			// User entered a key on numeric keypad or the driver is in
-			// KEY/POSITIONAL mapping mode.
-			// First option (keypad) maps to same unicode as some other key
-			// combinations (e.g. digit on main keyboard or TAB/DEL).
-			// Use unicode to handle the more common combination and use direct
-			// matrix to matrix mapping for the exceptional cases (keypad).
-			unicode = 0;
-		} else if (keyEvent.isDeadKey()) {
-			// The host combines the dead key with the next key into a
-			// character, which arrives with that next key. So the dead
-			// key itself doesn't press anything in the MSX.
-			unicode = IGNORED_KEY;
-		} else {
-			unicode = keyEvent.getUnicode();
-			if ((unicode < 0x20) || ((0x7F <= unicode) && (unicode < 0xA0))) {
-				// Control character in C0 or C1 range.
-				// Use SDL's interpretation instead.
-				unicode = 0;
-			} else if (utf8::is_pua(unicode)) {
-				// Code point in Private Use Area: undefined by Unicode,
-				// so we rely on SDL's interpretation instead.
-				// For example the Mac's cursor keys are in this range.
-				unicode = 0;
-			} else {
-				keyInfo = unicodeKeymap.get(unicode);
-				if (!keyInfo.isValid()) {
-					// Unicode does not exist in our mapping; try to process
-					// the key using its keycode instead.
-					unicode = 0;
-				}
-			}
-		}
+		auto [unicode, keyInfo] = getCharacter(keyEvent);
 
 		// Remember which unicode character is currently derived
 		// from this SDL key. It must be stored here (during key-press)
@@ -1607,10 +1819,74 @@ bool Keyboard::processKeyEvent(EmuTime time, bool down, const KeyEvent& keyEvent
 			}
 		} else {
 			// It was a unicode character; map it to the right key-combination
+			const auto& unicodeKeymap = keyboardInfo.getUnicodeKeymap();
 			pressUnicodeByUser(time, unicodeKeymap.get(unicode), unicode, false);
 		}
 		return false;
 	}
+}
+
+// The keys of the host keypad that type a character, with the name of the
+// MSX keypad key with that character.
+static constexpr auto keypadKeyNames = std::to_array<std::pair<SDL_Keycode, MsxKeyName>>({
+	{SDLK_KP_0, MsxKeyName::NUMPAD_0}, {SDLK_KP_1, MsxKeyName::NUMPAD_1}, {SDLK_KP_2, MsxKeyName::NUMPAD_2},
+	{SDLK_KP_3, MsxKeyName::NUMPAD_3}, {SDLK_KP_4, MsxKeyName::NUMPAD_4}, {SDLK_KP_5, MsxKeyName::NUMPAD_5},
+	{SDLK_KP_6, MsxKeyName::NUMPAD_6}, {SDLK_KP_7, MsxKeyName::NUMPAD_7}, {SDLK_KP_8, MsxKeyName::NUMPAD_8},
+	{SDLK_KP_9, MsxKeyName::NUMPAD_9}, {SDLK_KP_PERIOD, MsxKeyName::NUMPAD_PERIOD},
+	{SDLK_KP_DIVIDE, MsxKeyName::NUMPAD_SLASH}, {SDLK_KP_MULTIPLY, MsxKeyName::NUMPAD_ASTERISK},
+	{SDLK_KP_MINUS, MsxKeyName::NUMPAD_MINUS}, {SDLK_KP_PLUS, MsxKeyName::NUMPAD_PLUS},
+	{SDLK_KP_EQUALS, MsxKeyName::NUMPAD_EQUALS},
+});
+
+/*
+ * The character that a host key press types on the MSX, with the MSX key
+ * combination for it. Or 0 when the key is mapped by its keycode instead: in
+ * KEY and POSITIONAL mode, for a key without a character (or one this MSX
+ * can't type), and for a key of the numeric keypad that this MSX has. Or
+ * IGNORED_KEY for a dead key: it types its character together with the next
+ * key.
+ */
+std::pair<unsigned, KeyInfo> Keyboard::getCharacter(const KeyEvent& keyEvent) const
+{
+	if (keyboardSettings.getMappingMode() == one_of(KeyboardSettings::MappingMode::KEY,
+	                                                KeyboardSettings::MappingMode::POSITIONAL)) {
+		return {0, {}};
+	}
+	// The host keypad presses the key of the MSX keypad with the same name
+	// (see the key mapping), also in CHARACTER mode: its characters are also
+	// typed by other keys (e.g. the digits of the main keyboard). But a key
+	// of the keypad that this MSX doesn't have types its character.
+	auto keyCode = keyEvent.getKeyCode();
+	if (auto it = std::ranges::find(keypadKeyNames, keyCode, &std::pair<SDL_Keycode, MsxKeyName>::first);
+	    (it != keypadKeyNames.end()) && keyboardInfo.getMsxKeyPosition(it->second).isValid()) {
+		return {0, {}};
+	}
+	if (keyEvent.isDeadKey()) {
+		// The host combines the dead key with the next key into a
+		// character, which arrives with that next key. So the dead
+		// key itself doesn't press anything in the MSX.
+		return {IGNORED_KEY, {}};
+	}
+	unsigned unicode = keyEvent.getUnicode();
+	if ((unicode < 0x20) || ((0x7F <= unicode) && (unicode < 0xA0))) {
+		// Control character in C0 or C1 range.
+		// Use SDL's interpretation instead.
+		return {0, {}};
+	}
+	if (utf8::is_pua(unicode)) {
+		// Code point in Private Use Area: undefined by Unicode,
+		// so we rely on SDL's interpretation instead.
+		// For example the Mac's cursor keys are in this range.
+		return {0, {}};
+	}
+	const auto& unicodeKeymap = keyboardInfo.getUnicodeKeymap();
+	auto keyInfo = unicodeKeymap.get(unicode);
+	if (!keyInfo.isValid()) {
+		// Unicode does not exist in our mapping; try to process
+		// the key using its keycode instead.
+		return {0, {}};
+	}
+	return {unicode, keyInfo};
 }
 
 void Keyboard::processCmd(Interpreter& interp, std::span<const TclObject> tokens, bool up)
@@ -1813,6 +2089,7 @@ bool Keyboard::pressUnicodeByUser(
 uint8_t Keyboard::pressAscii(unsigned unicode, bool down, bool mayToggleLocks)
 {
 	uint8_t releaseMask = 0;
+	const auto& unicodeKeymap = keyboardInfo.getUnicodeKeymap();
 	UnicodeKeymap::KeyInfo keyInfo = unicodeKeymap.get(unicode);
 	if (!keyInfo.isValid()) {
 		return releaseMask;
@@ -1936,6 +2213,7 @@ void Keyboard::pressLockKeys(uint8_t lockKeysMask, bool down)
 bool Keyboard::commonKeys(unsigned unicode1, unsigned unicode2) const
 {
 	// get row / mask of key (note: ignore modifier mask)
+	const auto& unicodeKeymap = keyboardInfo.getUnicodeKeymap();
 	auto keyPos1 = unicodeKeymap.get(unicode1).pos;
 	auto keyPos2 = unicodeKeymap.get(unicode2).pos;
 
@@ -2016,16 +2294,20 @@ void Keyboard::KeyPositionCmd::execute(std::span<const TclObject> tokens, TclObj
 	const auto& keyboardInfo = OUTER(Keyboard, keyPositionCmd).keyboardInfo;
 
 	if (tokens.size() == 1) {
-		result.addListElements(keyboardInfo.getMsxKeyNames());
+		result.addListElements(std::views::transform(keyboardInfo.getMsxKeyNames(),
+			[](MsxKeyName keyName) { return toString(keyName); }));
 	} else {
 		auto name = tokens[1].getString();
-		if (auto pos = keyboardInfo.getMsxKeyPosition(name);
-		    pos.isValid()) {
-			result.addListElement(pos.getRow());
-			result.addListElement(pos.getColumn());
-		} else {
-			throw CommandException("No MSX-key with name: ", name);
+		auto keyName = parseMsxKeyName(name);
+		if (!keyName) {
+			throw CommandException("Unknown MSX key name: ", name);
 		}
+		auto pos = keyboardInfo.getMsxKeyPosition(*keyName);
+		if (!pos.isValid()) {
+			throw CommandException("This machine has no key with name: ", name);
+		}
+		result.addListElement(pos.getRow());
+		result.addListElement(pos.getColumn());
 	}
 }
 
@@ -2042,7 +2324,8 @@ std::string Keyboard::KeyPositionCmd::help(std::span<const TclObject> /*tokens*/
 void Keyboard::KeyPositionCmd::tabCompletion(std::vector<std::string>& tokens) const
 {
 	const auto& keyboardInfo = OUTER(Keyboard, keyPositionCmd).keyboardInfo;
-	completeString(tokens, keyboardInfo.getMsxKeyNames(), false);
+	completeString(tokens, std::views::transform(keyboardInfo.getMsxKeyNames(),
+		[](MsxKeyName keyName) { return toString(keyName); }), false);
 }
 
 
@@ -2089,8 +2372,13 @@ void Keyboard::MsxKeyEventQueue::processFront(EmuTime time, bool late)
 	if (insertCodeKanaRelease) {
 		// The processor pressed the CODE/KANA key
 		// Schedule a CODE/KANA release event, to be processed
-		// before any of the other events in the queue
-		eventQueue.emplace_front(KeyUpEvent::create(keyboard.keyboardSettings.getCodeKanaHostKey()));
+		// before any of the other events in the queue (see
+		// isCodeKanaRelease()). It goes via the queue to keep the
+		// order of the events, and so that it is recorded in replays.
+		// The right ALT key is only a marker here: without a scancode
+		// this event can't be taken for a host key release, it releases
+		// the CODE/KANA key directly, not via the key mapping.
+		eventQueue.emplace_front(KeyUpEvent::create(SDLK_RALT));
 	} else {
 		// The event has been completely processed. Delete it from the queue
 		if (!eventQueue.empty()) {
@@ -2292,7 +2580,7 @@ void Keyboard::Msxcode2UnicodeCmd::execute(std::span<const TclObject> tokens, Tc
 
 	auto& interp = getInterpreter();
 	const auto& keyboard = OUTER(Keyboard, msxcode2UnicodeCmd);
-	const auto& msxChars = keyboard.unicodeKeymap.getMsxChars();
+	const auto& msxChars = keyboard.keyboardInfo.getMsxChars();
 
 	auto msx = tokens[1].getBinary(getInterpreter());
 	auto fallback = [&] -> std::function<uint32_t(uint8_t)> {
@@ -2342,7 +2630,7 @@ void Keyboard::Unicode2MsxcodeCmd::execute(std::span<const TclObject> tokens, Tc
 
 	auto& interp = getInterpreter();
 	const auto& keyboard = OUTER(Keyboard, unicode2MsxcodeCmd);
-	const auto& msxChars = keyboard.unicodeKeymap.getMsxChars();
+	const auto& msxChars = keyboard.keyboardInfo.getMsxChars();
 
 	const auto& unicode = tokens[1].getString();
 	auto fallback = [&] -> std::function<uint8_t(uint32_t)> {

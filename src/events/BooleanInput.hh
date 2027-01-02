@@ -140,6 +140,7 @@ using BooleanInput = std::variant<
 	BooleanJoystickAxis>;
 
 
+[[nodiscard]] std::string toString(const BooleanKeyboard& k);
 [[nodiscard]] std::string toString(const BooleanInput& input);
 [[nodiscard]] std::optional<BooleanInput> parseBooleanInput(std::string_view text);
 /** Parse a Tcl list of host inputs (each in the syntax of parseBooleanInput()).

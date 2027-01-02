@@ -77,6 +77,10 @@ static uint8_t joysticksB(ReadJoy readJoy)
 	return 0xF0 | (joy2 >> 2);
 }
 
+// The keyboard of the SC-3000 / SK-1100 (Keyboard::Matrix::SEGA): port C bits
+// 0-2 select a row (7 selects the joysticks instead). Port A then gives the
+// keys of matrix rows 0-6, the low 4 bits of port B the keys of matrix rows
+// 7-D.
 uint8_t SC3000PPI::readA(EmuTime time)
 {
 	if (selectedRow == 7) {

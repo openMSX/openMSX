@@ -3,9 +3,9 @@
 
 #include "KeyboardSettings.hh"
 #include "KeyboardInfo.hh"
+#include "BooleanInput.hh"
 #include "MSXEventListener.hh"
 #include "StateChangeListener.hh"
-#include "UnicodeKeymap.hh"
 
 #include "EmuDuration.hh"
 #include "Event.hh"
@@ -13,6 +13,7 @@
 #include "RecordedCommand.hh"
 #include "Schedulable.hh"
 #include "SimpleDebuggable.hh"
+#include "StringSetting.hh"
 #include "serialize_meta.hh"
 
 #include <array>
@@ -20,6 +21,7 @@
 #include <deque>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -43,6 +45,7 @@ class MSXEventDistributor;
 class StateChangeDistributor;
 class TclObject;
 class Interpreter;
+class JoystickManager;
 
 struct KeyCodeMsxMapping {
 	SDL_Keycode hostKeyCode;
@@ -86,16 +89,51 @@ public:
 	[[nodiscard]] std::span<const uint8_t, KeyMatrixPosition::NUM_ROWS> getKeys() const;
 
 	[[nodiscard]] Matrix getMatrix() const { return matrixType; }
-	/** Does the MSX have a numeric keypad (or is it enabled anyway)? */
-	[[nodiscard]] bool isKeypadEnabled() const {
-		return hasKeypad || keyboardSettings.getAlwaysEnableKeypad();
-	}
-	[[nodiscard]] const UnicodeKeymap& getUnicodeKeymap() const { return unicodeKeymap; }
+	[[nodiscard]] const KeyboardInfo& getKeyboardInfo() const { return keyboardInfo; }
 	/** Mask (see UnicodeKeymap::KeyInfo) with the active modifiers: those of
 	  * which the key is pressed, or for lock keys (e.g. KANA on Japanese
 	  * machines) those of which the lock is on.
 	  */
 	[[nodiscard]] uint8_t getActiveModifiers() const;
+	/** The kbd_key_mapping_<family> setting, or nullptr for a machine
+	  * without a keyboard.
+	  */
+	[[nodiscard]] StringSetting* getKeyMappingSetting() {
+		return keyMappingSetting ? &*keyMappingSetting : nullptr;
+	}
+	/** The kbd_key_mapping_set_<family> setting (the loaded mapping set),
+	  * or nullptr for a machine without a keyboard.
+	  */
+	[[nodiscard]] StringSetting* getKeyMappingSetSetting() {
+		return keyMappingSetSetting ? &*keyMappingSetSetting : nullptr;
+	}
+	/** The host inputs of the loaded mapping set for this key name, if the
+	  * set has an entry for it: then that entry replaces the one of the
+	  * family mapping (an empty list switches the key off).
+	  */
+	[[nodiscard]] std::optional<TclObject> getMappingSetEntry(std::string_view name) const;
+	/** The matrix position of a key in the key mapping: a key name of this
+	  * MSX, or MATRIX_<row>_<bit>. An invalid position for a key that this
+	  * MSX doesn't have.
+	  */
+	[[nodiscard]] KeyMatrixPosition getMappedKeyPosition(std::string_view name) const;
+	/** The name of a matrix position in the key mapping:
+	  * MATRIX_<row>_<bit>. */
+	[[nodiscard]] static std::string matrixKeyName(KeyMatrixPosition pos);
+	/** How the key at 'pos' is pressed besides the key mapping, by the
+	  * built-in handling of the letters, digits, symbols and space in the current
+	  * mapping mode: in CHARACTER mode by typing a character that it types
+	  * ('viaTyping'), in KEY and POSITIONAL mode by these host keys (in the
+	  * syntax of the key mapping, e.g. "keyb Q"; host keys that are used in
+	  * the key mapping are left out, they only do what the mapping says).
+	  */
+	struct AutomaticInput {
+		bool viaTyping = false;
+		std::vector<std::string> hostKeys;
+
+		[[nodiscard]] bool empty() const { return !viaTyping && hostKeys.empty(); }
+	};
+	[[nodiscard]] AutomaticInput getAutomaticInput(KeyMatrixPosition pos) const;
 
 	void transferHostKeyMatrix(const Keyboard& source);
 	void setFocus(bool newFocus, EmuTime time);
@@ -127,8 +165,18 @@ private:
 	void releaseKeyMatrixEvent(EmuTime time, KeyMatrixPosition pos);
 	void changeKeyMatrixEvent (EmuTime time, uint8_t row, uint8_t newValue);
 
-	void processCapslockEvent(EmuTime time, bool down);
-	void processKeypadEnterKey(EmuTime time, bool down);
+	void checkKeyMapping(TclObject& value) const;
+	void parseKeyMapping(const TclObject& familyMapping, const TclObject& set);
+	[[nodiscard]] static std::optional<KeyMatrixPosition> parseMatrixKeyName(std::string_view name);
+	bool processKeyMapping(const Event& event, EmuTime time);
+	void setMappedInput(EmuTime time, KeyMatrixPosition pos, bool active);
+	void pressMappedKey(EmuTime time, KeyMatrixPosition pos, bool down);
+	void releaseMappedKeys(EmuTime time);
+	[[nodiscard]] std::pair<unsigned, UnicodeKeymap::KeyInfo> getCharacter(const KeyEvent& keyEvent) const;
+	/** The MSX key that a host key presses in POSITIONAL mode (or an
+	  * invalid position: none).
+	  */
+	[[nodiscard]] KeyMatrixPosition getPositionalKey(SDL_Keycode keyCode, SDL_Scancode scanCode) const;
 	void processSdlKey(EmuTime time, SDLKey key);
 	bool processQueuedEvent(const Event& event, EmuTime time);
 	bool processKeyEvent(EmuTime time, bool down, const KeyEvent& keyEvent);
@@ -170,14 +218,17 @@ private:
 	MSXEventDistributor& msxEventDistributor;
 	StateChangeDistributor& stateChangeDistributor;
 	EventDistributor& eventDistributor;
+	JoystickManager& joystickManager;
 
-	std::span<const KeyCodeMsxMapping> keyCodeTab;
-	// keyCodeTab adapted to the keyboard layout of this MSX, for CHARACTER mode
-	std::vector<KeyCodeMsxMapping> characterKeyCodeTab;
+	// The host keys of the character keys by keycode (KEY mode, and CHARACTER
+	// mode for keys that don't type a character, e.g. CTRL+letter): the keys
+	// of this MSX with the same character, or else their position on an
+	// international keyboard of the family (see adaptToKeymap()).
+	std::vector<KeyCodeMsxMapping> keyCodeTab;
 	std::span<const ScanCodeMsxMapping> scanCodeTab;
-	bool combinedShiftFlag;
 
-	const array_with_enum_index<UnicodeKeymap::KeyInfo::Modifier, KeyMatrixPosition>& modifierPos;
+	// the positions of the modifier keys (from the keyboard_info file)
+	array_with_enum_index<UnicodeKeymap::KeyInfo::Modifier, KeyMatrixPosition> modifierPos;
 
 	struct KeyMatrixUpCmd final : RecordedCommand {
 		KeyMatrixUpCmd(CommandController& commandController,
@@ -297,6 +348,29 @@ private:
 
 	KeyboardSettings keyboardSettings;
 
+	/** The mapping of host inputs to the MSX keys that have the same name
+	  * on all keyboards of this computer family (the
+	  * kbd_key_mapping_<family> setting). Not for a machine without a
+	  * keyboard. */
+	std::optional<StringSetting> keyMappingSetting;
+	/** The loaded mapping set (kbd_key_mapping_set_<family>): entries that
+	  * replace the ones in keyMappingSetting for the same keys. */
+	std::optional<StringSetting> keyMappingSetSetting;
+	struct KeyMapping {
+		struct Input {
+			BooleanInput input;
+			bool active = false;
+		};
+		std::string machineKeyName;
+		KeyMatrixPosition key;
+		std::vector<Input> inputs;
+	};
+	/** The entries of the setting for the keys that this MSX has. */
+	std::vector<KeyMapping> keyMappings;
+	/** Per matrix position: the number of active inputs of the key mapping
+	  * for that key (it's pressed while this isn't 0). */
+	std::array<std::array<unsigned, KeyMatrixPosition::NUM_COLS>, KeyMatrixPosition::NUM_ROWS> mappedInputCount = {};
+
 	class MsxKeyEventQueue final : public Schedulable {
 	public:
 		MsxKeyEventQueue(Scheduler& scheduler, Interpreter& interp);
@@ -383,7 +457,6 @@ private:
 		void readBlock(unsigned start, std::span<uint8_t> output) override;
 	} keybDebuggable;
 
-	UnicodeKeymap unicodeKeymap;
 	KeyboardInfo keyboardInfo;
 	const Matrix matrixType;
 
@@ -436,12 +509,6 @@ private:
 	};
 	std::vector<CharInfoOfHeldHostKey> charInfoOfHeldHostKeys;
 
-	/** True iff keyboard includes a numeric keypad. */
-	const bool hasKeypad;
-	/** True iff changes to keyboard row 11 must be rejected.
-	  * On MSX, row 11 contains the (Japanese) Yes/No keys.
-	  */
-	const bool blockRow11;
 	/** True iff pressing multiple keys at once can add ghost key presses. */
 	const bool keyGhosting;
 	/** True iff Shift, Graph and Code are protected against key ghosting. */
@@ -470,10 +537,6 @@ private:
 	HostKeyMap hostKeyMap = HostKeyMap::UNKNOWN;
 
 	bool focus = true;
-
-	/** Flag for tracking the combined state (OR) of left and right Shift keys */
-	bool leftShiftPressed= false;
-	bool rightShiftPressed = false;
 };
 SERIALIZE_CLASS_VERSION(Keyboard, 5);
 
