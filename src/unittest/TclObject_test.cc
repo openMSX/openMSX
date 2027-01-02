@@ -472,3 +472,36 @@ TEST_CASE("TclObject, operator==, operator!=")
 }
 
 // skipped XXTclHasher
+
+TEST_CASE("TclObject, removeDictKey")
+{
+	Interpreter interp;
+
+	TclObject t("one 1 two 2 three 3");
+	t.removeDictKey(interp, TclObject("two"));
+	CHECK(t.getDictKeys(interp) == std::vector<TclObject>{TclObject("one"), TclObject("three")});
+	t.removeDictKey(interp, TclObject("four")); // not in the dict: no error
+	CHECK(t.getListLength(interp) == 4);
+
+	TclObject t2 = t; // t is shared now: removing from t2 doesn't change t
+	t2.removeDictKey(interp, TclObject("one"));
+	CHECK(t2.getString() == "three 3");
+	CHECK(t.getString() == "one 1 three 3");
+
+	TclObject invalid("{foo");
+	CHECK_THROWS(invalid.removeDictKey(interp, TclObject("foo")));
+}
+
+TEST_CASE("TclObject, getDictKeys")
+{
+	Interpreter interp;
+
+	CHECK(TclObject().getDictKeys(interp).empty());
+	// in order, and each key once (a later value replaces an earlier one)
+	TclObject t("b 1 a 2 b 3");
+	CHECK(t.getDictKeys(interp) == std::vector<TclObject>{TclObject("b"), TclObject("a")});
+	CHECK(t.getDictValue(interp, TclObject("b")).getString() == "3");
+
+	TclObject invalid("{foo");
+	CHECK_THROWS(invalid.getDictKeys(interp));
+}
