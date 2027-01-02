@@ -49,6 +49,7 @@ public:
 	void updateScrollAYLow(EmuTime time) override;
 	void updateScrollBYLow(EmuTime time) override;
 	void updateLayerDisable(EmuTime time) override;
+	void updateVRAM(EmuTime time) override;
 
 private:
 	void sync(EmuTime time, bool force = false);
