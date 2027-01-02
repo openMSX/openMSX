@@ -8,6 +8,7 @@ register_lazy "_cashandler.tcl" {casload cassave caslist casrun caspos caseject 
 register_lazy "_cpuregs.tcl" {reg cpuregs get_active_cpu}
 register_lazy "_cycle.tcl" {cycle cycle_back toggle}
 register_lazy "_cycle_machine.tcl" {cycle_machine cycle_back_machine}
+register_lazy "_dev_hard_reset.tcl" dev_hard_reset
 register_lazy "_disasm.tcl" {
 	peek peek8 peek_u8 peek_s8 peek16 peek16_LE peek16_BE peek_u16
 	peek_u16_LE peek_u16_BE peek_s16 peek_s16_LE peek_s16_BE
