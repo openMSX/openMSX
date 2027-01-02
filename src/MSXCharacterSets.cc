@@ -4,8 +4,6 @@
  */
 
 #include "MSXCharacterSets.hh"
-#include "xrange.hh"
-#include <algorithm>
 #include <array>
 
 namespace openmsx {
@@ -491,43 +489,6 @@ static constexpr auto MSXJPFontRaw = []{
 std::span<const uint8_t, 8 * 256> getMSXJPFontRaw()
 {
 	return MSXJPFontRaw;
-}
-
-
-// Convert MSX printer font to Epson printer font
-// International MSX font, rotated 90 degrees and padded to 9 dots high.
-static constexpr auto MSXFontRotated = []{
-	std::array<uint8_t, 256 * 9> result = {};
-	for (auto i : xrange(256)) {
-		uint8_t oneBits = 0;
-		int start = -1;
-		int end = 0;
-
-		// Rotate MSX character
-		for (auto j : xrange(8)) {
-			uint8_t charBits = 0;
-			for (auto k : xrange(8)) {
-				charBits |= uint8_t(((MSXFontRaw[8 * i + 7 - k] >> (7 - j)) & 1) << k);
-			}
-
-			oneBits |= charBits;
-			if (oneBits  != 0 && start < 0) start = j;
-			if (charBits != 0) end = j;
-			result[9 * i + j + 1] = charBits;
-		}
-
-		end = end + 1;
-		if (start < 0 || start >= 7) start = 0;
-		if (end == 1) end = 5;
-		end = std::min(end, 7);
-		result[9 * i] = uint8_t((start << 4) | end);
-	}
-	return result;
-}();
-
-std::span<const uint8_t, 9 * 256> getMSXFontRotated()
-{
-	return MSXFontRotated;
 }
 
 } // namespace openmsx

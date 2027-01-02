@@ -1,7 +1,6 @@
 #include "Printer.hh"
 
 #include "Paper.hh"
-#include "MSXCharacterSets.hh"
 
 #include "IntegerSetting.hh"
 #include "MSXCliComm.hh"
@@ -9,7 +8,6 @@
 #include "MSXMotherBoard.hh"
 #include "serialize.hh"
 
-#include "Math.hh"
 #include "xrange.hh"
 
 #include <algorithm>
@@ -53,14 +51,13 @@ void PrinterCore::unplugHelper(EmuTime /*time*/)
 
 // class ImagePrinter
 
-ImagePrinter::ImagePrinter(MSXMotherBoard& motherBoard_, bool graphicsHiLo_)
+ImagePrinter::ImagePrinter(MSXMotherBoard& motherBoard_)
 	: motherBoard(motherBoard_)
 	, dpiSetting(motherBoard.getSharedStuff<IntegerSetting>(
 		"print-resolution",
 		motherBoard.getCommandController(), "print-resolution",
 		"resolution of the output image of emulated dot matrix printer in DPI",
 		300, 72, 1200))
-	, graphicsHiLo(graphicsHiLo_)
 {
 }
 
@@ -135,7 +132,7 @@ void ImagePrinter::printGraphicByte(uint8_t data)
 	double destHeight = pixelSizeY * 9.0;
 
 	// Print Data to high 8 bits
-	unsigned charBits = (graphicsHiLo ? Math::reverseByte(data) : data) << 1;
+	unsigned charBits = data << 1;
 
 	printAreaTop    = std::min(printAreaTop, destY);
 	printAreaBottom = std::max(printAreaBottom, destY + destHeight);
@@ -270,9 +267,63 @@ void ImagePrinter::printVisibleCharacter(uint8_t data)
 // class ImagePrinterMSX
 
 ImagePrinterMSX::ImagePrinterMSX(MSXMotherBoard& motherBoard_)
-	: ImagePrinter(motherBoard_, true)
+	: motherBoard(motherBoard_)
+	, dpiSetting(motherBoard.getSharedStuff<IntegerSetting>(
+		"print-resolution",
+		motherBoard.getCommandController(), "print-resolution",
+		"resolution of the output image of emulated dot matrix printer in DPI",
+		300, 72, 1200))
+	, paperTypeSetting(
+		motherBoard.getCommandController(), "print-paper",
+		"MSX printer: 'sheet' creates one image per page, 'fanfold' creates "
+		"one long image, that's saved when the printer is unplugged.",
+		PaperType::SHEET,
+		EnumSetting<PaperType>::Map{
+			{"sheet",   PaperType::SHEET},
+			{"fanfold", PaperType::FANFOLD}})
+	, pageLengthSetting(
+		motherBoard.getCommandController(), "print-page-length",
+		"MSX printer: initial page length in inches (DIP switches 1 and 2). "
+		"Used when the printer is plugged in or reset (ESC @). "
+		"Programs can overrule it with ESC O.",
+		12, EnumSetting<int>::Map{{"8", 8}, {"11", 11}, {"12", 12}, {"14", 14}})
+	, pitchSetting(
+		motherBoard.getCommandController(), "print-pitch",
+		"MSX printer: initial character width (DIP switches 4 and 5). "
+		"Used when the printer is plugged in or reset (ESC @). "
+		"Programs can overrule it with ESC N, E, Q or P.",
+		PhilipsPrinter::Pitch::PICA,
+		EnumSetting<PhilipsPrinter::Pitch>::Map{
+			{"pica",         PhilipsPrinter::Pitch::PICA},
+			{"elite",        PhilipsPrinter::Pitch::ELITE},
+			{"condensed",    PhilipsPrinter::Pitch::CONDENSED},
+			{"proportional", PhilipsPrinter::Pitch::PROPORTIONAL}})
+	, italicSetting(
+		motherBoard.getCommandController(), "print-italic",
+		"MSX printer: start with italic characters (DIP switch 3). "
+		"Used when the printer is plugged in or reset (ESC @). "
+		"Programs can overrule it with ESC C I or ESC C i.",
+		false)
+	, slashedZeroSetting(
+		motherBoard.getCommandController(), "print-slashed-zero",
+		"MSX printer: print zeros with a slash (DIP switch 6). "
+		"Used when the printer is plugged in or reset (ESC @).",
+		false)
+	, perforationSkipSetting(
+		motherBoard.getCommandController(), "print-perforation-skip",
+		"MSX printer: leave the last inch of each page empty (DIP switch 8). "
+		"Used when the printer is plugged in or reset (ESC @). "
+		"Programs can overrule it with ESC O S.",
+		false)
+	, printer(*this)
 {
-	resetEmulatedPrinter();
+	paperTypeSetting.attach(*this);
+}
+
+ImagePrinterMSX::~ImagePrinterMSX()
+{
+	paperTypeSetting.detach(*this);
+	forceFormFeed();
 }
 
 zstring_view ImagePrinterMSX::getName() const
@@ -282,259 +333,142 @@ zstring_view ImagePrinterMSX::getName() const
 
 zstring_view ImagePrinterMSX::getDescription() const
 {
-	// TODO which printer type
-	return "Emulate MSX printer, prints to image.";
+	return "Emulate Philips VW0030 / NMS 1431 MSX printer, prints to image.";
 }
 
-std::pair<unsigned, unsigned> ImagePrinterMSX::getNumberOfDots()
+void ImagePrinterMSX::plugHelper(Connector& /*connector*/, EmuTime /*time*/)
 {
-	return {825, 825};
+	onLine = true;
+	printer.reset();
 }
 
-void ImagePrinterMSX::resetSettings()
+bool ImagePrinterMSX::getStatus(EmuTime /*time*/)
 {
-	lineFeed     = 12.0;
-	leftBorder   = 48;
-	rightBorder  = 800;
-	graphDensity = 1.0;
-	fontDensity  = 1.0;
-	pageTop      = 48;
-	lines        = 72;
-	fontWidth    = 8;
-	eightBit     = -1;
-
-	// note: this only overwrites 9/12 of the fontInfo.rom array.
-	copy_to_range(getMSXFontRotated(), fontInfo.rom);
-	fontInfo.charWidth = 9;
-	fontInfo.pixelDelta = 1.0;
-	fontInfo.useRam = false;
+	return !onLine; // true = high = busy
 }
 
-
-unsigned ImagePrinterMSX::calcEscSequenceLength(uint8_t character)
+void ImagePrinterMSX::setOnLine(bool newOnLine)
 {
-	switch (character) {
-		case 'C':
-			return 1;
-		case 'T': case 'Z':
-			return 2;
-		case 'O': case '\\': case 'L': case '/':
-			return 3;
-		case 'S':
-			return 4;
-		case 'G':
-			return 7;
-		default:
-			return 0;
+	onLine = newOnLine;
+	if (!onLine) printer.printPending();
+}
+
+void ImagePrinterMSX::write(uint8_t data)
+{
+	if (!onLine) return; // sent without checking the status
+	printer.write(data);
+}
+
+void ImagePrinterMSX::forceFormFeed()
+{
+	printer.flush();
+	savePaper();
+}
+
+void ImagePrinterMSX::update(const Setting& /*setting*/) noexcept
+{
+	// Continue on the new type of paper.
+	savePaper();
+}
+
+bool ImagePrinterMSX::isFanfold() const
+{
+	return paperTypeSetting.getEnum() == PaperType::FANFOLD;
+}
+
+double ImagePrinterMSX::getPaperWidth() const
+{
+	// A4 width, or fan-fold paper without the strips with holes
+	return isFanfold() ? 8.5 : 210 / 25.4;
+}
+
+// Make sure there is paper, and that it has (at least) the given length.
+void ImagePrinterMSX::ensurePaper(int length)
+{
+	auto toPixels = [&](int units) {
+		return unsigned(std::ceil(units * dpi / PhilipsPrinter::UNITS_Y));
+	};
+	if (!paper) {
+		auto width = getPaperWidth();
+		dpi = dpiSetting->getInt();
+		leftMargin = (width - 8.0) / 2.0; // print area is centered
+		auto dotSize = dpi / 72.0;
+		paper = std::make_unique<Paper>(
+			unsigned(width * dpi), toPixels(length), dotSize, dotSize);
 	}
+	paper->growTo(toPixels(length));
 }
 
-unsigned ImagePrinterMSX::parseNumber(unsigned sizeStart, unsigned sizeChars)
+gl::vec2 ImagePrinterMSX::getPaperSize() const
 {
-	unsigned Value = 0;
-	while (sizeChars--) {
-		Value = Value * 10;
-		uint8_t data = abEscSeq[sizeStart++];
-		if (data >= '0' && data <= '9') {
-			Value += unsigned(data - '0');
-		}
-	}
-	return Value;
+	auto height = float(sheetStart + printer.getSheetLength()) / PhilipsPrinter::UNITS_Y;
+	if (!paper) return {float(getPaperWidth()), height};
+	return {float(paper->getSizeX() / dpi),
+	        std::max(height, float(paper->getSizeY() / dpi))};
 }
 
-void ImagePrinterMSX::processEscSequence()
+gl::vec2 ImagePrinterMSX::getHeadPosition() const
 {
-	switch (abEscSeq[0]) {
-		case 'N':
-			proportional = false;
-			fontDensity = 1.0;
-			break;
-		case 'E':
-			proportional = false;
-			fontDensity = 1.40;
-			break;
-		case 'Q':
-			proportional = false;
-			fontDensity = 1.72;
-			break;
-		case 'P':
-			proportional = true;
-			fontDensity = 0.90;
-			break;
-		case '!':
-			letterQuality = true;
-			break;
-		case '\"':
-			letterQuality = false;
-			break;
-		case 'C':
-			switch (abEscSeq[1]) {
-				case 'D':
-					doubleStrike = true;
-					break;
-				case 'd':
-					doubleStrike = false;
-					break;
-				case 'I':
-					italic = true;
-					break;
-				case 'i':
-					italic = false;
-					break;
-				case 'B':
-					bold = true;
-					break;
-				case 'b':
-					bold = false;
-					break;
-				case 'S':
-					superscript = true;
-					break;
-				case 's':
-					superscript = false;
-					break;
-				case 'U':
-					subscript = true;
-					break;
-				case 'u':
-					subscript = false;
-					break;
-			}
-			break;
-		case '(': // ???: Set a horizontal tab position
-			break;
-		case ')': // ???: Partially delete a horizontal tab position
-			break;
-		case '2': // ???: Clear horizontal tabs
-			break;
-		case 'O':
-			switch (abEscSeq[1]) {
-				case 'S':
-					perforationSkip = parseNumber(2, 2);
-					break;
-				case 'I': // ???: Set page-height(inches)
-					break;
-				default: // ???: Set page-height (lines)
-					break;
-			}
-			break;
-		case '/': // Right margin
-			break;
-		case 'L':
-			leftBorder = parseNumber(1, 3);
-			break;
-		case 'A': // ???: Line-feed 1/6"
-			lineFeed = 12.0;
-			break;
-		case 'B': // ???: Line-feed 1/9"
-			lineFeed = 8.0;
-			break;
-		case 'T': // ???: Line-feed nn/144"
-			lineFeed = parseNumber(1, 2) * (1.0 / 2.0);
-			break;
-		case 'Z': // ???: Line-feed nn/216"
-			lineFeed = parseNumber(1, 2) * (1.0 / 3.0);
-			break;
-		case '[': // ???: Uni-directional printing
-			break;
-		case ']': // ???: Bi-directional printing
-			break;
-		case 'p':
-			detectPaperOut = true;
-			break;
-		case 'q':
-			detectPaperOut = false;
-			break;
-		case 13: // (ESC, CR) Move printer-head to end-position
-			break;
-		case '@':
-			resetEmulatedPrinter();
-			break;
-		case '\\':
-			rightBorder = parseNumber(1, 3);
-			break;
-		case 'G':
-			graphDensity = std::max(0.1, parseNumber(1, 3) * (1.0 / 100.0));
-			sizeRemainingDataBytes = parseNumber(4, 4);
-			break;
-		case 'S': // Print graphics, density depending on font
-			sizeRemainingDataBytes = parseNumber(1, 4);
-			break;
-		case 'X':
-			underline = true;
-			break;
-		case 'Y':
-			underline = false;
-			break;
-		case '&':
-		case '$':
-			japanese = !japanese;
-			break;
-		case 'f': // ???: Scroll paper forward
-			break;
-		case 'r': // ???: Scroll paper back
-			break;
-	}
+	auto left = (getPaperSize().x - 8.0f) * 0.5f;
+	return {left + float(printer.getX()) / PhilipsPrinter::UNITS_X,
+	        float(sheetStart + printer.getY()) / PhilipsPrinter::UNITS_Y};
 }
 
-void ImagePrinterMSX::processCharacter(uint8_t data)
+void ImagePrinterMSX::savePaper()
 {
-	if (alternateChar) {
-		// Print SOH-preceded character
-		printVisibleCharacter(data & 0x1F);
-		alternateChar = false;
-	} else {
-		switch (data) {
-			case 1: // SOH: A symbol code preceding code
-				alternateChar = true;
-				break;
-			case 7: // BEL: Audible beep (buzzer, 0.3s)
-				break;
-			case 8: // BS: Backstep (1 Character)
-				// TODO: fix for other font-sizes
-				hpos = std::max(hpos - 8, double(leftBorder));
-				break;
-			case 9: // HAT: Horizontal tabulator
-				// TODO: fix for other font-sizes
-				hpos = ((unsigned(hpos) + 64 - leftBorder) & ~63)
-				     + leftBorder;
-				if (hpos < rightBorder) {
-					break;
-				}
-				hpos = leftBorder;
-				[[fallthrough]];
-			case 10: // LF: Carriage return + Line feed
-			case 11: // VT: Vertical tabulator (like LF)
-				//hpos = leftBorder;
-				vpos += lineFeed;
-				if (vpos >= pageHeight) {
-					flushEmulatedPrinter();
-				}
-				break;
-			case 12: // FF: Form feed
-				ensurePrintPage();
-				flushEmulatedPrinter();
-				break;
-			case 13: // CR: Carriage return
-				hpos = leftBorder;
-				break;
-			case 14: // SO: Double character-width on
-				doubleWidth = true;
-				break;
-			case 15: // SI: Double character-width off
-				doubleWidth = false;
-				break;
-			case 27:
-				escSequence = true;
-				break;
-			default:
-				if (data >= 32) {
-					// Yes, we can print it!
-					printVisibleCharacter(data);
-				}
-				break;
-		}
+	sheetStart = 0;
+	if (!paper) return;
+	try {
+		auto filename = paper->save();
+		motherBoard.getMSXCliComm().printInfo("Printed to ", filename);
+	} catch (MSXException& e) {
+		motherBoard.getMSXCliComm().printWarning(
+			"Failed to print: ", e.getMessage());
 	}
+	paper.reset();
+}
+
+void ImagePrinterMSX::dot(int x, int y)
+{
+	auto length = sheetStart + printer.getSheetLength();
+	if (isFanfold()) {
+		// The last dots of a page can stick out over the perforation.
+		length = std::max(length, sheetStart + y + PhilipsPrinter::DOT_ROW);
+	}
+	ensurePaper(length);
+
+	static constexpr double RADIUS = 0.5 / 72.0;
+	paper->plot((double(x) / PhilipsPrinter::UNITS_X + leftMargin + RADIUS) * dpi,
+	            (double(sheetStart + y) / PhilipsPrinter::UNITS_Y + RADIUS) * dpi);
+}
+
+void ImagePrinterMSX::sheetDone(int length, bool formFeed)
+{
+	if (formFeed) ensurePaper(sheetStart + length); // possibly an empty page
+	sheetStart += length;
+
+	// Limit the size (1 byte per pixel) of a strip of fan-fold paper: only
+	// continue when another sheet of the same length still fits.
+	static constexpr int MAX_LENGTH = 20 * 12 * PhilipsPrinter::UNITS_Y;
+	static constexpr double MAX_PIXELS = 128 * 1024 * 1024;
+	auto resolution = paper ? dpi : double(dpiSetting->getInt());
+	auto pixels = getPaperWidth() * resolution
+	            * resolution * (sheetStart + length) / PhilipsPrinter::UNITS_Y;
+	if (isFanfold() && sheetStart < MAX_LENGTH && pixels <= MAX_PIXELS) {
+		return;
+	}
+	savePaper();
+}
+
+PhilipsPrinter::DipSwitches ImagePrinterMSX::getDipSwitches() const
+{
+	return {
+		.pageInches      = pageLengthSetting.getEnum(),
+		.pitch           = pitchSetting.getEnum(),
+		.italic          = italicSetting.getBoolean(),
+		.slashedZero     = slashedZeroSetting.getBoolean(),
+		.perforationSkip = perforationSkipSetting.getBoolean(),
+	};
 }
 
 template<typename Archive>
@@ -808,7 +742,7 @@ static constexpr std::array<uint8_t, 12 * 256> EpsonFontRom = {
 };
 
 ImagePrinterEpson::ImagePrinterEpson(MSXMotherBoard& motherBoard_)
-	: ImagePrinter(motherBoard_, false)
+	: ImagePrinter(motherBoard_)
 {
 	resetEmulatedPrinter();
 }

@@ -17,9 +17,6 @@ namespace openmsx {
 // DIN MSX font (International with modified zero)
 [[nodiscard]] std::span<const uint8_t, 8 * 256> getMSXDINFontRaw();
 
-// International MSX font, rotated 90 degrees and padded to 9 dots high.
-[[nodiscard]] std::span<const uint8_t, 9 * 256> getMSXFontRotated();
-
 // Japanese MSX font (from Sony F1XV BIOS ROM)
 [[nodiscard]] std::span<const uint8_t, 8 * 256> getMSXJPFontRaw();
 

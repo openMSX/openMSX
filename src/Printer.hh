@@ -10,7 +10,14 @@
 #ifndef PRINTER_HH
 #define PRINTER_HH
 
+#include "PhilipsPrinter.hh"
 #include "PrinterCore.hh"
+
+#include "Observer.hh"
+#include "gl_vec.hh"
+
+#include "BooleanSetting.hh"
+#include "EnumSetting.hh"
 
 #include <array>
 #include <memory>
@@ -30,7 +37,7 @@ public:
 	void forceFormFeed() override;
 
 protected:
-	ImagePrinter(MSXMotherBoard& motherBoard, bool graphicsHiLo);
+	explicit ImagePrinter(MSXMotherBoard& motherBoard);
 	~ImagePrinter() override;
 
 	void resetEmulatedPrinter();
@@ -62,7 +69,6 @@ protected:
 	double pixelSizeX;
 	double pixelSizeY;
 	int  eightBit = 0;
-	unsigned perforationSkip = 0;
 	unsigned leftBorder;
 	unsigned rightBorder;
 	unsigned fontWidth;
@@ -97,7 +103,6 @@ protected:
 		bool useRam;
 	} fontInfo;
 
-	bool letterQuality = false;
 	bool bold = false;
 	bool proportional = false;
 	bool italic = false;
@@ -109,7 +114,6 @@ protected:
 	bool escSequence = false;
 	bool alternateChar = false;
 	bool detectPaperOut = false;
-	bool japanese = false;
 	bool normalAfterLine = false;
 	bool ninePinGraphics = false;
 	bool leftToRight = false;
@@ -122,31 +126,90 @@ private:
 	std::unique_ptr<Paper> paper;
 
 	std::shared_ptr<IntegerSetting> dpiSetting;
-
-	const bool graphicsHiLo;
 };
 
-// emulated MSX printer
-class ImagePrinterMSX final : public ImagePrinter
+// Emulated MSX printer: Philips VW0030 / NMS 1431
+class ImagePrinterMSX final : public PrinterCore, private PhilipsPrinter::Output
+                            , private Observer<Setting>
 {
 public:
+	enum class PaperType : uint8_t { SHEET, FANFOLD };
+
 	explicit ImagePrinterMSX(MSXMotherBoard& motherBoard);
+	ImagePrinterMSX(const ImagePrinterMSX&) = delete;
+	ImagePrinterMSX(ImagePrinterMSX&&) = delete;
+	ImagePrinterMSX& operator=(const ImagePrinterMSX&) = delete;
+	ImagePrinterMSX& operator=(ImagePrinterMSX&&) = delete;
+	~ImagePrinterMSX() override;
 
 	// Pluggable
 	[[nodiscard]] zstring_view getName() const override;
 	[[nodiscard]] zstring_view getDescription() const override;
+	void plugHelper(Connector& connector, EmuTime time) override;
+
+	[[nodiscard]] double getPaperWidth() const; // in inches
+
+	// PrinterPortDevice
+	[[nodiscard]] bool getStatus(EmuTime time) override;
+
+	// Front panel (for ImGui)
+	[[nodiscard]] bool isOnLine() const { return onLine; }
+	void setOnLine(bool newOnLine);
+	void ejectPaper() { forceFormFeed(); }
+	[[nodiscard]] PhilipsPrinter& getPrinter() { return printer; }
+
+	// Preview (for ImGui)
+	[[nodiscard]] bool isFanfold() const;
+	/** Returns nullptr when nothing is printed yet. */
+	[[nodiscard]] Paper* getPaper() { return paper.get(); }
+	/** Size of the paper, including the current page, in inches. */
+	[[nodiscard]] gl::vec2 getPaperSize() const;
+	/** Position of the print head on the paper, in inches. */
+	[[nodiscard]] gl::vec2 getHeadPosition() const;
+
+	// Access to settings (for ImGui)
+	[[nodiscard]] IntegerSetting& getResolutionSetting() { return *dpiSetting; }
+	[[nodiscard]] EnumSetting<PaperType>& getPaperTypeSetting() { return paperTypeSetting; }
+	[[nodiscard]] EnumSetting<int>& getPageLengthSetting() { return pageLengthSetting; }
+	[[nodiscard]] EnumSetting<PhilipsPrinter::Pitch>& getPitchSetting() { return pitchSetting; }
+	[[nodiscard]] BooleanSetting& getItalicSetting() { return italicSetting; }
+	[[nodiscard]] BooleanSetting& getSlashedZeroSetting() { return slashedZeroSetting; }
+	[[nodiscard]] BooleanSetting& getPerforationSkipSetting() { return perforationSkipSetting; }
 
 	template<typename Archive>
 	void serialize(Archive& ar, unsigned version);
 
 private:
-	[[nodiscard]] unsigned parseNumber(unsigned sizeStart, unsigned sizeChars);
+	// PrinterCore
+	void write(uint8_t data) override;
+	void forceFormFeed() override;
 
-	[[nodiscard]] std::pair<unsigned, unsigned> getNumberOfDots() override;
-	void resetSettings() override;
-	[[nodiscard]] unsigned calcEscSequenceLength(uint8_t character) override;
-	void processEscSequence() override;
-	void processCharacter(uint8_t data) override;
+	// PhilipsPrinter::Output
+	void dot(int x, int y) override;
+	void sheetDone(int length, bool formFeed) override;
+	[[nodiscard]] PhilipsPrinter::DipSwitches getDipSwitches() const override;
+
+	// Observer<Setting>
+	void update(const Setting& setting) noexcept override;
+
+	void ensurePaper(int length);
+	void savePaper();
+
+private:
+	MSXMotherBoard& motherBoard;
+	std::shared_ptr<IntegerSetting> dpiSetting;
+	EnumSetting<PaperType> paperTypeSetting;
+	EnumSetting<int> pageLengthSetting;
+	EnumSetting<PhilipsPrinter::Pitch> pitchSetting;
+	BooleanSetting italicSetting;
+	BooleanSetting slashedZeroSetting;
+	BooleanSetting perforationSkipSetting;
+	std::unique_ptr<Paper> paper;
+	double dpi = 0.0; // resolution of the current 'paper'
+	double leftMargin = 0.0; // of the current 'paper', in inches
+	int sheetStart = 0; // position of the current sheet on 'paper'
+	bool onLine = true;
+	PhilipsPrinter printer;
 };
 
 // emulated Epson printer

@@ -10,6 +10,7 @@
 #include "ImGuiMessages.hh"
 #include "ImGuiMsxMusicViewer.hh"
 #include "ImGuiPlotterViewer.hh"
+#include "ImGuiPrinterViewer.hh"
 #include "ImGuiSCCViewer.hh"
 #include "ImGuiSlotMap.hh"
 #include "ImGuiTrainer.hh"
@@ -153,6 +154,8 @@ void ImGuiTools::showMenu(MSXMotherBoard* motherBoard)
 		ImGui::MenuItem("Audio channel viewer", nullptr, &manager.waveViewer->show);
 		ImGui::MenuItem("Plotter viewer", nullptr, &manager.plotterViewer->show);
 		simpleToolTip("The plotter should be plugged into the printer port");
+		ImGui::MenuItem("Printer viewer", nullptr, &manager.printerViewer->show);
+		simpleToolTip("The MSX printer should be plugged into the printer port");
 		ImGui::MenuItem("Slot map", nullptr, &manager.slotMap->show);
 		simpleToolTip("Show which devices are visible in which slot/page. "
 		              "Same information as the 'slotmap' console command.");

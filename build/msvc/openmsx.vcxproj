@@ -520,6 +520,7 @@
     <ClCompile Include="$(OpenMSXSrcDir)\imgui\ImGuiPalette.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\imgui\ImGuiPlot.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\imgui\ImGuiPlotterViewer.cc" />
+    <ClCompile Include="$(OpenMSXSrcDir)\imgui\ImGuiPrinterViewer.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\imgui\ImGuiRasterViewer.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\imgui\ImGuiReverseBar.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\imgui\ImGuiSettings.cc" />
@@ -908,6 +909,8 @@
     <ClCompile Include="$(OpenMSXSrcDir)\PluggingController.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\Printer.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\Paper.cc" />
+    <ClCompile Include="$(OpenMSXSrcDir)\PhilipsPrinter.cc" />
+    <ClCompile Include="$(OpenMSXSrcDir)\PhilipsPrinterFont.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\Plotter.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\PlotterFont.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\PlotterPaper.cc" />
