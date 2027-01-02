@@ -7,6 +7,14 @@
 
 using namespace StringOp;
 
+static_assert(caseless{}("abc", "ABCdef"));
+static_assert(!caseless{}("ABC", "abc"));
+static_assert(inv_caseless{}("Z", "a"));
+static_assert(inv_caseless{}("abc", "AB"));
+static_assert(casecmp{}("AbC", "aBc"));
+static_assert(!casecmp{}("abc", "abd"));
+static_assert(!casecmp{}("ab", "ABC"));
+
 static void checkTrimRight(const std::string& s, char c, const std::string& expected)
 {
 	std::string test = s;
@@ -337,6 +345,13 @@ TEST_CASE("StringOp")
 
 		CHECK( op("abc", "ABCdef"));
 		CHECK(!op("AbcDef", "AbC"));
+	}
+	SECTION("inv_caseless") {
+		inv_caseless op;
+		CHECK( op("xyz", "ABC"));
+		CHECK(!op("ABC", "xyz"));
+		CHECK( op("AbcDef", "AbC"));
+		CHECK(!op("abc", "ABC"));
 	}
 	SECTION("casecmp") {
 		casecmp op;
