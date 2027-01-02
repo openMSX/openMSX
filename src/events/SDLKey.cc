@@ -163,6 +163,14 @@ SDL_Keycode SDLKey::keycodeFromString(zstring_view name)
 	if (auto key = getKeyFromSingleCharName(name)) return *key;
 
 	auto result = SDL_GetKeyFromName(name.c_str());
+	// KEEP-SDL2: SDL3 finds the keycode of a name like "Right Alt" via its
+	// scancode, on the current keyboard layout. With many layouts on Linux
+	// (X11 keysym ISO_Level3_Shift) that gives SDLK_MODE, but the key events
+	// of that key have SDLK_RALT (see altGrAsRightAlt() in
+	// InputEventGenerator), so a binding to it would never match.
+	if ((result == SDLK_MODE) && (SDL_GetScancodeFromName(name.c_str()) == SDL_SCANCODE_RALT)) {
+		result = SDLK_RALT;
+	}
 	if (result == SDLK_UNKNOWN) {
 		result = getKeyWithoutSdlKeycode(name);
 	}
